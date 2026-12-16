@@ -27,3 +27,7 @@ These themes use the colors of open-source editor themes. Only the color values 
 
 App glyphs are Apple SF Symbols, drawn by iOS on your own phone.
 App names belong to their owners. Plugd only makes shortcuts that open them.
+
+## Photo themes
+
+Photo themes use only pictures you pick on your phone. They stay in the app on your phone and are never uploaded.
