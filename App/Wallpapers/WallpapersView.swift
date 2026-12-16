@@ -180,7 +180,7 @@ struct WallpaperDetail: View {
     let spec: WallSpec
     @Environment(\.dismiss) private var dismiss
     @State private var lockMode = true
-    @State private var shareURL: URL?
+    @State private var rendered: UIImage?
 
     var body: some View {
         let t = ThemeLibrary.theme(id: spec.themeID, custom: state.customThemes)
@@ -196,6 +196,13 @@ struct WallpaperDetail: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
                             .background(.ultraThinMaterial, in: Circle())
+                    }
+                    if let img = rendered {
+                        ShareLink(item: Image(uiImage: img), preview: SharePreview("Plugd wallpaper", image: Image(uiImage: img))) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .accessibilityLabel("Share wallpaper")
                     }
                     Spacer()
                     Picker("", selection: $lockMode) {
@@ -234,5 +241,6 @@ struct WallpaperDetail: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task { rendered = WallpaperMaker.image(spec) }
     }
 }

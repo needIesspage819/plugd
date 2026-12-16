@@ -38,7 +38,7 @@ struct HomeScreenMock: View {
                         }
                     }
                     ForEach(0..<3, id: \.self) { row in
-                        HStack(spacing: gap) {
+                        HStack(spacing: showLabels ? max(0, gap - icon * 0.3) : gap) {
                             ForEach(0..<4, id: \.self) { col in
                                 let i = row * 4 + col
                                 if i < apps.count { appCell(apps[i], icon: icon) }
@@ -104,7 +104,7 @@ struct LockScreenMock: View {
                 Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
                     .foregroundStyle(.white.opacity(0.9))
-                Text(Date().formatted(date: .omitted, time: .shortened).replacingOccurrences(of: " AM", with: "").replacingOccurrences(of: " PM", with: ""))
+                Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
                     .font(.system(size: w * 0.26, weight: .bold, design: theme.fontDesign))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.2), radius: 10)

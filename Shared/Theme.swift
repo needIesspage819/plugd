@@ -241,3 +241,28 @@ extension PlugdTheme {
     /// Same theme with light text, for controls drawn over dark glass.
     var forcedDark: PlugdTheme { var t = self; t.isDark = true; return t }
 }
+
+// MARK: - Share codes
+
+extension PlugdTheme {
+    /// plugd://theme?d=... link that rebuilds this theme on another phone.
+    var shareURL: URL? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        let code = data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        return URL(string: "plugd://theme?d=\(code)")
+    }
+
+    static func fromShareURL(_ url: URL) -> PlugdTheme? {
+        guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              var code = comps.queryItems?.first(where: { $0.name == "d" })?.value else { return nil }
+        code = code.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while code.count % 4 != 0 { code += "=" }
+        guard let data = Data(base64Encoded: code), var t = try? JSONDecoder().decode(PlugdTheme.self, from: data),
+              t.palette.count == 4 else { return nil }
+        t.id = "custom-" + UUID().uuidString.prefix(8).lowercased()
+        t.isCustom = true
+        if !t.tags.contains("Mine") { t.tags.append("Mine") }
+        return t
+    }
+}

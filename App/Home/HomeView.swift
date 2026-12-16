@@ -99,6 +99,7 @@ struct HomeView: View {
         Button { app.tab = .themes } label: {
             ZStack(alignment: .bottomLeading) {
                 ThemeArt(theme: t).frame(height: 210)
+                LinearGradient(colors: [.clear, .black.opacity(t.isDark ? 0.35 : 0.55)], startPoint: .center, endPoint: .bottom)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("NOW USING").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.7))

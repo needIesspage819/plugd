@@ -180,6 +180,13 @@ struct ThemeDetailView: View {
                                 .frame(width: 38, height: 38).background(Circle().fill(.ultraThinMaterial))
                         }
                         Spacer()
+                        if let link = t.shareURL {
+                            ShareLink(item: link, subject: Text("\(t.name) for Plugd"), message: Text("Open this on your iPhone to get my \(t.name) theme in Plugd.")) {
+                                Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold))
+                                    .frame(width: 38, height: 38).background(Circle().fill(.ultraThinMaterial))
+                            }
+                            .accessibilityLabel("Share theme")
+                        }
                         Button { Haptics.tap(); app.toggleFavorite(t.id) } label: {
                             Image(systemName: app.favorites.contains(t.id) ? "heart.fill" : "heart").font(.system(size: 16, weight: .bold))
                                 .frame(width: 38, height: 38).background(Circle().fill(.ultraThinMaterial))
@@ -193,7 +200,7 @@ struct ThemeDetailView: View {
                         PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }.padding(.horizontal, 60).tag(1)
                     }
                     .tabViewStyle(.page(indexDisplayMode: .always))
-                    .frame(height: 520)
+                    .frame(height: 470)
 
                     VStack(spacing: 6) {
                         Text(t.name).font(.system(size: 32, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
@@ -365,9 +372,8 @@ struct ThemeMakerSheet: View {
     /// Random harmonious palette from one hue.
     private func shuffle() {
         let h = Double.random(in: 0...1)
-        let dark = true
-        let base = Color(hue: h, saturation: 0.55, brightness: dark ? 0.08 : 0.96)
-        let mid = Color(hue: h, saturation: 0.6, brightness: dark ? 0.28 : 0.85)
+        let base = Color(hue: h, saturation: 0.55, brightness: 0.08)
+        let mid = Color(hue: h, saturation: 0.6, brightness: 0.28)
         let glow = Color(hue: (h + 0.08).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.95)
         let pop = Color(hue: (h + 0.45).truncatingRemainder(dividingBy: 1), saturation: 0.7, brightness: 1)
         withAnimation(.smooth) {
