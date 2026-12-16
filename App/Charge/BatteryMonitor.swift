@@ -5,6 +5,7 @@ import Combine
 /// Watches battery % and charging, and learns how fast this charger fills the phone.
 @MainActor
 final class BatteryMonitor: ObservableObject {
+    static let shared = BatteryMonitor()
     @Published private(set) var level: Double = 0
     @Published private(set) var isCharging = false
     @Published private(set) var isFull = false
@@ -42,7 +43,16 @@ final class BatteryMonitor: ObservableObject {
         return ChargeMath.minutesToFull(level: level, rate: r)
     }
 
+    /// Session history for the chart: (time, level).
+    @Published private(set) var history: [BatteryPoint] = BatteryPoint.load()
+
     func read() {
+        if Snapshot.isOn {
+            level = 0.64; isCharging = true; isFull = false; rate = 0.011
+            if history.isEmpty { history = BatteryPoint.demo() }
+            return
+        }
+        defer { logPoint() }
         let device = UIDevice.current
         let raw = device.batteryLevel
         if raw >= 0 { level = Double(raw) }
@@ -73,5 +83,45 @@ final class BatteryMonitor: ObservableObject {
         let r = (first.level >= 0.8) ? (gained / minutes) / 0.4 : gained / minutes
         rate = r
         UserDefaults.standard.set(r, forKey: "plugd.lastRate")
+    }
+
+    private func logPoint() {
+        guard hasReading else { return }
+        let now = Date()
+        if let last = history.last, now.timeIntervalSince(last.date) < 300, last.charging == isCharging,
+           abs(last.level - level) < 0.01 { return }
+        history.append(BatteryPoint(date: now, level: level, charging: isCharging))
+        let cutoff = now.addingTimeInterval(-48 * 3600)
+        history.removeAll { $0.date < cutoff }
+        BatteryPoint.save(history)
+    }
+}
+
+/// One saved battery reading for the 48 h chart.
+struct BatteryPoint: Codable, Hashable, Identifiable {
+    var date: Date
+    var level: Double
+    var charging: Bool
+    var id: Date { date }
+
+    static let key = "plugd.history"
+    static func load() -> [BatteryPoint] {
+        guard let d = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([BatteryPoint].self, from: d)) ?? []
+    }
+    static func save(_ list: [BatteryPoint]) {
+        if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: key) }
+    }
+    static func demo() -> [BatteryPoint] {
+        let now = Date()
+        var out: [BatteryPoint] = []
+        var lvl = 0.92
+        for i in stride(from: 36, through: 0, by: -1) {
+            let d = now.addingTimeInterval(Double(-i) * 1800)
+            let charging = i < 4 || (i > 20 && i < 25)
+            lvl = charging ? min(1, lvl + 0.09) : max(0.12, lvl - 0.035)
+            out.append(BatteryPoint(date: d, level: i == 0 ? 0.64 : lvl, charging: charging))
+        }
+        return out
     }
 }

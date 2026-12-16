@@ -1,0 +1,105 @@
+import SwiftUI
+import Combine
+
+enum AppTab: Hashable { case home, themes, icons, walls, charge }
+
+/// App-wide settings and the current theme. Saved in UserDefaults.
+@MainActor
+final class AppState: ObservableObject {
+    static let shared = AppState()
+    private let d = UserDefaults.standard
+
+    @Published var tab: AppTab = .home
+    @Published var showCharging = false
+    @Published var toast: String?
+
+    @Published var themeID: String { didSet { d.set(themeID, forKey: "plugd.theme") } }
+    @Published var customThemes: [PlugdTheme] { didSet { saveCustom() } }
+    @Published var favorites: [String] { didSet { d.set(favorites, forKey: "plugd.favorites") } }
+    @Published var chargeStyle: ChargeStyle { didSet { d.set(chargeStyle.rawValue, forKey: "plugd.chargeStyle") } }
+    @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "plugd.onboarded") } }
+
+    @Published var autoChargeScreen: Bool { didSet { d.set(autoChargeScreen, forKey: "plugd.autoCharge") } }
+    @Published var liveActivity: Bool { didSet { d.set(liveActivity, forKey: "plugd.liveActivity") } }
+    @Published var notifyFull: Bool { didSet { d.set(notifyFull, forKey: "plugd.notifyFull") } }
+    @Published var notify80: Bool { didSet { d.set(notify80, forKey: "plugd.notify80") } }
+    @Published var keepAwake: Bool { didSet { d.set(keepAwake, forKey: "plugd.keepAwake") } }
+    @Published var haptics: Bool { didSet { d.set(haptics, forKey: "plugd.haptics") } }
+    @Published var showSeconds: Bool { didSet { d.set(showSeconds, forKey: "plugd.showSeconds") } }
+
+    init() {
+        func bool(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
+        themeID = d.string(forKey: "plugd.theme") ?? ThemeLibrary.fallback.id
+        favorites = d.stringArray(forKey: "plugd.favorites") ?? []
+        chargeStyle = ChargeStyle(rawValue: d.string(forKey: "plugd.chargeStyle") ?? "") ?? .liquid
+        onboarded = d.bool(forKey: "plugd.onboarded")
+        autoChargeScreen = bool("plugd.autoCharge", true)
+        liveActivity = bool("plugd.liveActivity", true)
+        notifyFull = bool("plugd.notifyFull", true)
+        notify80 = bool("plugd.notify80", false)
+        keepAwake = bool("plugd.keepAwake", true)
+        haptics = bool("plugd.haptics", true)
+        showSeconds = bool("plugd.showSeconds", false)
+        if let data = d.data(forKey: "plugd.customThemes"),
+           let list = try? JSONDecoder().decode([PlugdTheme].self, from: data) {
+            customThemes = list
+        } else {
+            customThemes = []
+        }
+        if Snapshot.isOn {
+            onboarded = Snapshot.screen != "onboarding"
+            themeID = Snapshot.themeID ?? ThemeLibrary.fallback.id
+            favorites = ["neonVolt", "sunsetDrive", "borealis"]
+        }
+    }
+
+    var theme: PlugdTheme { ThemeLibrary.theme(id: themeID, custom: customThemes) }
+    var allThemes: [PlugdTheme] { customThemes + ThemeLibrary.all }
+
+    func apply(_ theme: PlugdTheme, withChargeStyle: Bool = true) {
+        withAnimation(.spring(duration: 0.45)) {
+            themeID = theme.id
+            if withChargeStyle { chargeStyle = theme.chargeStyle }
+        }
+        flash("\(theme.name) applied")
+    }
+
+    func toggleFavorite(_ id: String) {
+        if let i = favorites.firstIndex(of: id) { favorites.remove(at: i) } else { favorites.append(id) }
+    }
+
+    func saveCustomTheme(_ theme: PlugdTheme) {
+        if let i = customThemes.firstIndex(where: { $0.id == theme.id }) { customThemes[i] = theme }
+        else { customThemes.insert(theme, at: 0) }
+    }
+
+    func deleteCustomTheme(_ id: String) {
+        customThemes.removeAll { $0.id == id }
+        if themeID == id { themeID = ThemeLibrary.fallback.id }
+    }
+
+    func flash(_ text: String) {
+        withAnimation(.spring(duration: 0.35)) { toast = text }
+        let current = text
+        Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if toast == current { withAnimation(.easeOut(duration: 0.3)) { toast = nil } }
+        }
+    }
+
+    private func saveCustom() {
+        if let data = try? JSONEncoder().encode(customThemes) { d.set(data, forKey: "plugd.customThemes") }
+    }
+}
+
+/// Launch arguments used by the GitHub build to take screenshots of every screen.
+enum Snapshot {
+    static let args = ProcessInfo.processInfo.arguments
+    static func value(_ key: String) -> String? {
+        guard let i = args.firstIndex(of: key), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+    static let screen: String? = value("-snapshot")
+    static let themeID: String? = value("-snapTheme")
+    static var isOn: Bool { screen != nil }
+}

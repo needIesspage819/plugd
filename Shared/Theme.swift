@@ -1,0 +1,243 @@
+import SwiftUI
+
+// MARK: - Style choices
+
+enum IconStyle: String, CaseIterable, Codable, Identifiable {
+    case gradient, glass, neon, mono, soft, outline
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .gradient: return "Gradient"
+        case .glass: return "Glass"
+        case .neon: return "Neon"
+        case .mono: return "Mono"
+        case .soft: return "Soft"
+        case .outline: return "Outline"
+        }
+    }
+}
+
+enum WallStyle: String, CaseIterable, Codable, Identifiable {
+    case mesh, aurora, orbs, waves, grid, dusk, minimal
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .mesh: return "Mesh"
+        case .aurora: return "Aurora"
+        case .orbs: return "Orbs"
+        case .waves: return "Waves"
+        case .grid: return "Grid"
+        case .dusk: return "Horizon"
+        case .minimal: return "Minimal"
+        }
+    }
+}
+
+enum ChargeStyle: String, CaseIterable, Codable, Identifiable {
+    case liquid, orb, rings, digits, bars
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .liquid: return "Liquid"
+        case .orb: return "Pulse Orb"
+        case .rings: return "Rings"
+        case .digits: return "Big Digits"
+        case .bars: return "Equalizer"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .liquid: return "drop.fill"
+        case .orb: return "circle.hexagongrid.fill"
+        case .rings: return "circle.circle"
+        case .digits: return "textformat.123"
+        case .bars: return "chart.bar.fill"
+        }
+    }
+}
+
+enum ThemeFont: String, CaseIterable, Codable, Identifiable {
+    case rounded, standard, serif, mono
+    var id: String { rawValue }
+    var design: Font.Design {
+        switch self {
+        case .rounded: return .rounded
+        case .standard: return .default
+        case .serif: return .serif
+        case .mono: return .monospaced
+        }
+    }
+    var label: String {
+        switch self {
+        case .rounded: return "Rounded"
+        case .standard: return "Classic"
+        case .serif: return "Serif"
+        case .mono: return "Mono"
+        }
+    }
+}
+
+// MARK: - Theme
+
+/// One look for the whole phone: wallpaper, icons, charging screen and widgets.
+struct PlugdTheme: Identifiable, Hashable, Codable {
+    var id: String
+    var name: String
+    var vibe: String
+    /// Four colors, darkest/base first.
+    var palette: [String]
+    var accentHex: String
+    var glyphHex: String
+    var iconStyle: IconStyle
+    var wallStyle: WallStyle
+    var chargeStyle: ChargeStyle
+    var font: ThemeFont
+    var isDark: Bool
+    var tags: [String] = []
+    var isCustom: Bool = false
+
+    var colors: [Color] { palette.map { Color(hex: $0) } }
+    var c0: Color { Color(hex: palette[0]) }
+    var c1: Color { Color(hex: palette[min(1, palette.count - 1)]) }
+    var c2: Color { Color(hex: palette[min(2, palette.count - 1)]) }
+    var c3: Color { Color(hex: palette[min(3, palette.count - 1)]) }
+    var accent: Color { Color(hex: accentHex) }
+    var glyph: Color { Color(hex: glyphHex) }
+    /// Text color that reads on the theme's base.
+    var ink: Color { isDark ? .white : Color(hex: "151515") }
+    var inkSoft: Color { ink.opacity(0.62) }
+    var scheme: ColorScheme { isDark ? .dark : .light }
+    var fontDesign: Font.Design { font.design }
+
+    var fill: LinearGradient {
+        LinearGradient(colors: [c2, accent], startPoint: .bottomLeading, endPoint: .topTrailing)
+    }
+    var base: LinearGradient {
+        LinearGradient(colors: [c0, c1], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+// MARK: - Library
+
+enum ThemeLibrary {
+    static let all: [PlugdTheme] = [
+        PlugdTheme(id: "neonVolt", name: "Neon Volt", vibe: "Electric lime on deep navy",
+                   palette: ["070B16", "13235E", "00D4FF", "7CFF4F"], accentHex: "7CFF4F", glyphHex: "7CFF4F",
+                   iconStyle: .neon, wallStyle: .mesh, chargeStyle: .liquid, font: .rounded, isDark: true,
+                   tags: ["Dark", "Neon"]),
+        PlugdTheme(id: "midnightGlass", name: "Midnight Glass", vibe: "Frosted glass at 2 a.m.",
+                   palette: ["05060A", "151A28", "36415C", "8FA6D6"], accentHex: "A9C1FF", glyphHex: "E6ECFF",
+                   iconStyle: .glass, wallStyle: .aurora, chargeStyle: .rings, font: .standard, isDark: true,
+                   tags: ["Dark", "Minimal"]),
+        PlugdTheme(id: "sunsetDrive", name: "Sunset Drive", vibe: "Purple dusk, orange glow",
+                   palette: ["1E0833", "7A2BC9", "FF6A3D", "FFC371"], accentHex: "FF8A5B", glyphHex: "FFFFFF",
+                   iconStyle: .gradient, wallStyle: .dusk, chargeStyle: .orb, font: .rounded, isDark: true,
+                   tags: ["Dark", "Warm"]),
+        PlugdTheme(id: "matcha", name: "Matcha", vibe: "Calm greens, soft paper",
+                   palette: ["EEF3E8", "C5D8B4", "7A9A66", "2F4A2A"], accentHex: "4F7A3F", glyphHex: "2F4A2A",
+                   iconStyle: .soft, wallStyle: .waves, chargeStyle: .digits, font: .serif, isDark: false,
+                   tags: ["Light", "Soft"]),
+        PlugdTheme(id: "cherryBlossom", name: "Cherry Blossom", vibe: "Pink petals, spring light",
+                   palette: ["FFF2F5", "FFCADA", "F38BA8", "A63D62"], accentHex: "E05A84", glyphHex: "A63D62",
+                   iconStyle: .soft, wallStyle: .orbs, chargeStyle: .orb, font: .rounded, isDark: false,
+                   tags: ["Light", "Soft", "Warm"]),
+        PlugdTheme(id: "oceanDeep", name: "Ocean Deep", vibe: "Teal water, cold depth",
+                   palette: ["00121A", "005F73", "0A9396", "94D2BD"], accentHex: "4FD1C5", glyphHex: "D8FFF6",
+                   iconStyle: .glass, wallStyle: .waves, chargeStyle: .liquid, font: .rounded, isDark: true,
+                   tags: ["Dark", "Cool"]),
+        PlugdTheme(id: "monoNoir", name: "Mono Noir", vibe: "Pure black, pure white",
+                   palette: ["000000", "0E0E0E", "2A2A2A", "FFFFFF"], accentHex: "FFFFFF", glyphHex: "FFFFFF",
+                   iconStyle: .mono, wallStyle: .grid, chargeStyle: .digits, font: .standard, isDark: true,
+                   tags: ["Dark", "Minimal"]),
+        PlugdTheme(id: "paperWhite", name: "Paper White", vibe: "Ink on warm paper",
+                   palette: ["FAF8F2", "EFECE3", "D6D1C2", "1C1C1C"], accentHex: "1C1C1C", glyphHex: "1C1C1C",
+                   iconStyle: .outline, wallStyle: .minimal, chargeStyle: .digits, font: .serif, isDark: false,
+                   tags: ["Light", "Minimal"]),
+        PlugdTheme(id: "vaporwave", name: "Vaporwave", vibe: "Retro grid, hot pink",
+                   palette: ["1E1147", "FF71CE", "01CDFE", "B967FF"], accentHex: "FF71CE", glyphHex: "01CDFE",
+                   iconStyle: .neon, wallStyle: .grid, chargeStyle: .bars, font: .mono, isDark: true,
+                   tags: ["Dark", "Neon"]),
+        PlugdTheme(id: "ember", name: "Ember", vibe: "Red heat, low light",
+                   palette: ["120704", "4A1004", "D7263D", "F46036"], accentHex: "FF5A36", glyphHex: "FFD3C4",
+                   iconStyle: .gradient, wallStyle: .aurora, chargeStyle: .bars, font: .rounded, isDark: true,
+                   tags: ["Dark", "Warm"]),
+        PlugdTheme(id: "borealis", name: "Borealis", vibe: "Northern lights over ice",
+                   palette: ["020617", "0F766E", "22C55E", "A78BFA"], accentHex: "5EEAD4", glyphHex: "E0FFF8",
+                   iconStyle: .glass, wallStyle: .aurora, chargeStyle: .rings, font: .rounded, isDark: true,
+                   tags: ["Dark", "Cool"]),
+        PlugdTheme(id: "lavenderHaze", name: "Lavender Haze", vibe: "Lilac fog, soft violet",
+                   palette: ["F5F0FF", "DCCFFF", "A78BFA", "5B21B6"], accentHex: "7C3AED", glyphHex: "5B21B6",
+                   iconStyle: .soft, wallStyle: .mesh, chargeStyle: .orb, font: .rounded, isDark: false,
+                   tags: ["Light", "Soft", "Cool"]),
+        PlugdTheme(id: "goldRush", name: "Gold Rush", vibe: "Black and brushed gold",
+                   palette: ["0D0B07", "2E240E", "C9A227", "F7E7A1"], accentHex: "E9C46A", glyphHex: "F7E7A1",
+                   iconStyle: .outline, wallStyle: .dusk, chargeStyle: .rings, font: .serif, isDark: true,
+                   tags: ["Dark", "Warm", "Minimal"]),
+        PlugdTheme(id: "forest", name: "Forest", vibe: "Moss, pine and fog",
+                   palette: ["0B1A12", "1F3D2B", "3E7C59", "C7E8B5"], accentHex: "8FD18A", glyphHex: "DDF5D2",
+                   iconStyle: .soft, wallStyle: .waves, chargeStyle: .liquid, font: .rounded, isDark: true,
+                   tags: ["Dark", "Soft"]),
+        PlugdTheme(id: "candyPop", name: "Candy Pop", vibe: "Bubblegum and sky blue",
+                   palette: ["FFF0F5", "FFB3C6", "8AC6FF", "FFD166"], accentHex: "FF4D8D", glyphHex: "FFFFFF",
+                   iconStyle: .gradient, wallStyle: .orbs, chargeStyle: .bars, font: .rounded, isDark: false,
+                   tags: ["Light", "Warm"]),
+        PlugdTheme(id: "cyberRed", name: "Cyber Red", vibe: "Black glass, red signal",
+                   palette: ["080808", "260006", "FF003C", "FF6B6B"], accentHex: "FF003C", glyphHex: "FF2D55",
+                   iconStyle: .neon, wallStyle: .grid, chargeStyle: .liquid, font: .mono, isDark: true,
+                   tags: ["Dark", "Neon"]),
+        PlugdTheme(id: "arctic", name: "Arctic", vibe: "Ice blue, clean air",
+                   palette: ["EEF7FF", "C4E4FF", "7CC4FF", "1D6FD6"], accentHex: "2C7BE5", glyphHex: "1D6FD6",
+                   iconStyle: .glass, wallStyle: .mesh, chargeStyle: .rings, font: .standard, isDark: false,
+                   tags: ["Light", "Cool", "Minimal"]),
+        PlugdTheme(id: "espresso", name: "Espresso", vibe: "Dark roast, cream foam",
+                   palette: ["17100B", "3C2A21", "8B5E3C", "E8CFAF"], accentHex: "D4A373", glyphHex: "F2E2CB",
+                   iconStyle: .soft, wallStyle: .dusk, chargeStyle: .digits, font: .serif, isDark: true,
+                   tags: ["Dark", "Warm"]),
+    ]
+
+    static var fallback: PlugdTheme { all[0] }
+
+    static func theme(id: String, custom: [PlugdTheme] = []) -> PlugdTheme {
+        custom.first { $0.id == id } ?? all.first { $0.id == id } ?? fallback
+    }
+
+    static let filters = ["All", "Dark", "Light", "Neon", "Soft", "Warm", "Cool", "Minimal"]
+}
+
+// MARK: - Color helpers
+
+extension Color {
+    init(hex: String) {
+        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("#") { s.removeFirst() }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        let r = Double((v >> 16) & 0xFF) / 255
+        let g = Double((v >> 8) & 0xFF) / 255
+        let b = Double(v & 0xFF) / 255
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: 1)
+    }
+
+    var hexString: String {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let ri = Int((min(max(r, 0), 1) * 255).rounded())
+        let gi = Int((min(max(g, 0), 1) * 255).rounded())
+        let bi = Int((min(max(b, 0), 1) * 255).rounded())
+        return String(format: "%02X%02X%02X", ri, gi, bi)
+    }
+
+    /// Rough brightness 0...1, used to pick readable text.
+    var luminance: Double {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return Double(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    }
+}
+
+extension PlugdTheme {
+    /// Same theme with light text, for controls drawn over dark glass.
+    var forcedDark: PlugdTheme { var t = self; t.isDark = true; return t }
+}

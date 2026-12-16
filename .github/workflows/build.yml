@@ -71,11 +71,70 @@ jobs:
           name: Plugd-ipa
           path: Plugd.ipa
 
+      - name: Build for simulator
+        id: sim
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Plugd.xcodeproj -scheme Plugd -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simbuild \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+            build | tee sim.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+
+      - name: Screenshots
+        if: steps.sim.outcome == 'success'
+        continue-on-error: true
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          pref=[x for x in c if x['name'] in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro')]
+          print((pref or c)[0]['udid'])")
+          echo "Device $DEV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+          mkdir -p shots
+          shoot() {
+            xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+            xcrun simctl launch "$DEV" com.plugd.app -snapshot "$1" -snapTheme "$2" >/dev/null
+            sleep "${3:-4}"
+            xcrun simctl io "$DEV" screenshot "shots/$1__$2.png" >/dev/null 2>&1
+          }
+          shoot onboarding neonVolt
+          for s in home themes theme-detail theme-create icons icons-export walls wall-detail charge charging settings; do
+            shoot "$s" neonVolt
+          done
+          shoot home paperWhite
+          shoot home sunsetDrive
+          shoot themes cherryBlossom
+          shoot icons vaporwave
+          shoot charge borealis
+          ls -l shots
+
+      - name: Upload screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            shots
+            sim.log
+          if-no-files-found: ignore
+
       - name: Publish release
+        if: contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.1.${{ github.run_number }}"
+          VER=$(grep MARKETING_VERSION project.yml | head -1 | sed -E 's/.*"([0-9.]+)".*/\1/')
+          TAG="v$VER.${{ github.run_number }}"
           gh release create "$TAG" Plugd.ipa \
             --title "Plugd $TAG" \
             --notes "Download Plugd.ipa and drag it into Sideloadly. Commit: ${{ github.sha }}" \

@@ -1,0 +1,319 @@
+import SwiftUI
+import UIKit
+import Network
+import Combine
+
+// MARK: - Themed icon view
+
+/// One themed app icon. `rounded` is off when exporting, because iOS rounds the corners itself.
+struct ThemedIcon: View {
+    let app: CatalogApp
+    let theme: PlugdTheme
+    var style: IconStyle? = nil
+    var size: CGFloat = 60
+    var rounded = true
+    var custom: UIImage? = nil
+    var monogram = false
+
+    var body: some View {
+        let s = style ?? theme.iconStyle
+        ZStack {
+            if let custom {
+                Image(uiImage: custom).resizable().scaledToFill()
+            } else {
+                IconBackground(theme: theme, style: s, size: size)
+                glyph(for: s)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func glyph(for s: IconStyle) -> some View {
+        let content = Group {
+            if monogram {
+                Text(app.initial).font(.system(size: size * 0.5, weight: .bold, design: theme.fontDesign))
+            } else {
+                Image(systemName: app.symbol).font(.system(size: size * 0.42, weight: s == .outline || s == .mono ? .regular : .semibold))
+            }
+        }
+        switch s {
+        case .gradient:
+            content.foregroundStyle(.white).shadow(color: .black.opacity(0.18), radius: size * 0.04, y: size * 0.02)
+        case .glass:
+            content.foregroundStyle(theme.glyph)
+        case .neon:
+            content.foregroundStyle(theme.accent)
+                .shadow(color: theme.accent.opacity(0.9), radius: size * 0.08)
+                .shadow(color: theme.accent.opacity(0.6), radius: size * 0.18)
+        case .mono:
+            content.foregroundStyle(theme.glyph)
+        case .soft:
+            content.foregroundStyle(theme.glyph)
+        case .outline:
+            content.foregroundStyle(theme.glyph)
+        }
+    }
+}
+
+private struct IconBackground: View {
+    let theme: PlugdTheme
+    let style: IconStyle
+    let size: CGFloat
+
+    var body: some View {
+        switch style {
+        case .gradient:
+            LinearGradient(colors: [theme.c2, theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center))
+        case .glass:
+            ZStack {
+                LinearGradient(colors: [theme.c1, theme.c0], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
+                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: max(1, size * 0.02))
+            }
+        case .neon:
+            ZStack {
+                theme.c0
+                RadialGradient(colors: [theme.accent.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: size * 0.6)
+                RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
+                    .strokeBorder(theme.accent.opacity(0.75), lineWidth: max(1, size * 0.025))
+                    .padding(size * 0.06)
+                    .shadow(color: theme.accent.opacity(0.8), radius: size * 0.05)
+            }
+        case .mono:
+            theme.c1
+        case .soft:
+            ZStack {
+                LinearGradient(colors: [theme.c1, theme.c1.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                Circle().fill(theme.c2.opacity(0.35)).frame(width: size * 0.9).offset(x: size * 0.3, y: size * 0.32)
+            }
+        case .outline:
+            ZStack {
+                theme.c0
+                RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+                    .strokeBorder(theme.glyph.opacity(0.85), lineWidth: max(1, size * 0.018))
+                    .padding(size * 0.1)
+            }
+        }
+    }
+}
+
+// MARK: - Store
+
+/// Which apps are picked, custom apps, custom photos and edited links. Saved to Documents.
+@MainActor
+final class IconStore: ObservableObject {
+    static let shared = IconStore()
+
+    struct Saved: Codable {
+        var selected: [String] = []
+        var customApps: [CatalogApp] = []
+        var urlOverrides: [String: String] = [:]
+        var labelOverrides: [String: String] = [:]
+        var style: IconStyle? = nil
+        var hideLabels = false
+        var monogram = false
+    }
+
+    @Published var saved = Saved() { didSet { persist() } }
+    @Published private(set) var photos: [String: UIImage] = [:]
+
+    private var folder: URL {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("icons", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    private var file: URL { folder.appendingPathComponent("iconstore.json") }
+
+    init() {
+        if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
+            saved = s
+        } else {
+            saved.selected = AppCatalog.all.filter { $0.popular }.prefix(24).map { $0.id }
+        }
+        if Snapshot.isOn {
+            saved.selected = AppCatalog.all.filter { $0.popular }.prefix(28).map { $0.id }
+        }
+        loadPhotos()
+    }
+
+    var allApps: [CatalogApp] { saved.customApps + AppCatalog.all }
+
+    func app(_ id: String) -> CatalogApp? { allApps.first { $0.id == id } }
+
+    var selectedApps: [CatalogApp] { saved.selected.compactMap { app($0) } }
+
+    func isSelected(_ id: String) -> Bool { saved.selected.contains(id) }
+
+    func toggle(_ id: String) {
+        if let i = saved.selected.firstIndex(of: id) { saved.selected.remove(at: i) } else { saved.selected.append(id) }
+    }
+
+    func url(for app: CatalogApp) -> String { saved.urlOverrides[app.id] ?? app.url }
+    func label(for app: CatalogApp) -> String { saved.labelOverrides[app.id] ?? app.name }
+
+    func setPhoto(_ image: UIImage?, for id: String) {
+        let path = folder.appendingPathComponent("\(id).png")
+        if let image, let data = image.squareCropped(to: 512).pngData() {
+            try? data.write(to: path)
+            photos[id] = UIImage(data: data)
+        } else {
+            try? FileManager.default.removeItem(at: path)
+            photos[id] = nil
+        }
+    }
+
+    func addCustom(name: String, url: String, symbol: String) {
+        var app = CatalogApp(id: "custom-" + UUID().uuidString.prefix(8).lowercased(), name: name, url: url, symbol: symbol, category: .custom, brandHex: "888888")
+        if app.name.isEmpty { app.name = "App" }
+        saved.customApps.insert(app, at: 0)
+        saved.selected.insert(app.id, at: 0)
+    }
+
+    func removeCustom(_ id: String) {
+        saved.customApps.removeAll { $0.id == id }
+        saved.selected.removeAll { $0 == id }
+        setPhoto(nil, for: id)
+    }
+
+    private func loadPhotos() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for f in files where f.pathExtension == "png" {
+            if let img = UIImage(contentsOfFile: f.path) { photos[f.deletingPathExtension().lastPathComponent] = img }
+        }
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(saved) { try? data.write(to: file) }
+    }
+}
+
+extension UIImage {
+    func squareCropped(to side: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let scale = max(side / size.width, side / size.height)
+            let w = size.width * scale, h = size.height * scale
+            draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
+    }
+}
+
+// MARK: - Profile (icon pack) builder
+
+enum IconPackBuilder {
+    /// Renders one icon to PNG at 180 px (what iOS uses for home screen web clips) times 2 for sharpness.
+    @MainActor
+    static func png(app: CatalogApp, theme: PlugdTheme, style: IconStyle, custom: UIImage?, monogram: Bool) -> Data? {
+        let view = ThemedIcon(app: app, theme: theme, style: style, size: 180, rounded: false, custom: custom, monogram: monogram)
+        let r = ImageRenderer(content: view)
+        r.scale = 2
+        return r.uiImage?.pngData()
+    }
+
+    /// Builds a .mobileconfig file with one home screen icon per app.
+    @MainActor
+    static func build(apps: [CatalogApp], theme: PlugdTheme, store: IconStore, fullScreen: Bool) -> Data? {
+        let style = store.saved.style ?? theme.iconStyle
+        var payloads: [[String: Any]] = []
+        for app in apps {
+            guard let png = png(app: app, theme: theme, style: style, custom: store.photos[app.id], monogram: store.saved.monogram) else { continue }
+            let uuid = UUID().uuidString
+            let label = store.saved.hideLabels ? "\u{2800}" : store.label(for: app)
+            payloads.append([
+                "PayloadType": "com.apple.webClip.managed",
+                "PayloadVersion": 1,
+                "PayloadIdentifier": "com.plugd.icon.\(app.id).\(uuid)",
+                "PayloadUUID": uuid,
+                "PayloadDisplayName": "\(store.label(for: app)) icon",
+                "Label": label,
+                "URL": store.url(for: app),
+                "Icon": png,
+                "IsRemovable": true,
+                "FullScreen": fullScreen,
+                "Precomposed": true,
+            ])
+        }
+        guard !payloads.isEmpty else { return nil }
+        let uuid = UUID().uuidString
+        let root: [String: Any] = [
+            "PayloadType": "Configuration",
+            "PayloadVersion": 1,
+            "PayloadIdentifier": "com.plugd.iconpack.\(uuid)",
+            "PayloadUUID": uuid,
+            "PayloadDisplayName": "Plugd · \(theme.name) icons",
+            "PayloadDescription": "\(payloads.count) themed home screen icons made in Plugd. Remove this profile in Settings > General > VPN & Device Management to delete them all at once.",
+            "PayloadOrganization": "Plugd",
+            "PayloadRemovalDisallowed": false,
+            "PayloadContent": payloads,
+        ]
+        return try? PropertyListSerialization.data(fromPropertyList: root, format: .xml, options: 0)
+    }
+
+    static func saveToTemp(_ data: Data, themeName: String) -> URL? {
+        let name = "Plugd-\(themeName.replacingOccurrences(of: " ", with: "-"))-icons.mobileconfig"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do { try data.write(to: url); return url } catch { return nil }
+    }
+}
+
+// MARK: - Tiny local web server so Safari can install the profile
+
+/// iOS only installs profiles opened in Safari, so Plugd serves the file on this phone for a minute.
+@MainActor
+final class ProfileServer {
+    static let shared = ProfileServer()
+    let port: UInt16 = 8833
+    private var listener: NWListener?
+    private var payload = Data()
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    private var stopTask: Task<Void, Never>?
+
+    func serve(_ data: Data) -> URL? {
+        stop()
+        payload = data
+        guard let nwPort = NWEndpoint.Port(rawValue: port), let l = try? NWListener(using: .tcp, on: nwPort) else { return nil }
+        let body = data
+        l.newConnectionHandler = { conn in ProfileServer.handle(conn, body: body) }
+        l.start(queue: .global(qos: .userInitiated))
+        listener = l
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "plugd-profile") { [weak self] in
+            Task { @MainActor in self?.stop() }
+        }
+        stopTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(120))
+            self?.stop()
+        }
+        return URL(string: "http://localhost:\(port)/plugd.mobileconfig")
+    }
+
+    nonisolated private static func handle(_ conn: NWConnection, body: Data) {
+        conn.start(queue: .global(qos: .userInitiated))
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { data, _, _, _ in
+            let request = String(data: data ?? Data(), encoding: .utf8) ?? ""
+            let firstLine = request.components(separatedBy: "\r\n").first ?? ""
+            var out: Data
+            if firstLine.contains("/plugd.mobileconfig") {
+                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/x-apple-aspen-config\r\nContent-Disposition: attachment; filename=\"Plugd-icons.mobileconfig\"\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+                out = Data(header.utf8)
+                out.append(body)
+            } else {
+                out = Data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+            }
+            conn.send(content: out, completion: .contentProcessed { _ in conn.cancel() })
+        }
+    }
+
+    func stop() {
+        stopTask?.cancel(); stopTask = nil
+        listener?.cancel(); listener = nil
+        if bgTask != .invalid {
+            UIApplication.shared.endBackgroundTask(bgTask)
+            bgTask = .invalid
+        }
+    }
+}

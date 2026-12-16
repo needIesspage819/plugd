@@ -1,0 +1,165 @@
+import SwiftUI
+import UserNotifications
+
+struct SettingsView: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var guide: AutomationGuide.Kind?
+    @State private var confirmReset = false
+
+    var body: some View {
+        let t = app.theme
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        Image("PlugdLogo").resizable().frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Plugd").font(.title3.weight(.bold))
+                            Text("Version \(version)").font(.subheadline).foregroundStyle(.secondary)
+                            if let d = ProvisionInfo.expiry {
+                                Text("Signed until \(d.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Widgets") {
+                    WidgetGallery(theme: t)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                    Text("Long-press your Home Screen › Edit › Add Widget › Plugd. Pick a theme in each widget's settings.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                Section("Automations") {
+                    row("Open Plugd on plug-in", "bolt.badge.automatic") { guide = .charging }
+                    row("Charging wallpaper", "photo.on.rectangle.angled") { guide = .wallpaper }
+                    row("Change theme on a schedule", "calendar.badge.clock") { guide = .theme }
+                }
+
+                Section("Feel") {
+                    Toggle("Haptics", isOn: $app.haptics)
+                    Toggle("Keep screen on while charging", isOn: $app.keepAwake)
+                    Toggle("Show seconds", isOn: $app.showSeconds)
+                }
+
+                Section("Alerts") {
+                    Toggle("Charged to 100%", isOn: $app.notifyFull)
+                    Toggle("Charged to 80%", isOn: $app.notify80)
+                    Button("Remind me before signing runs out") { scheduleExpiryReminder() }
+                }
+
+                Section("Help") {
+                    DisclosureGroup("Icons don't change?") {
+                        Text("iOS can't swap real app icons. Plugd makes themed shortcuts that open your apps. Install the pack, then move the real apps to the App Library.").font(.footnote)
+                    }
+                    DisclosureGroup("A shortcut icon opens Shortcuts first?") {
+                        Text("Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.").font(.footnote)
+                    }
+                    DisclosureGroup("App stops opening after 7 days") {
+                        Text("Free Apple IDs sign apps for 7 days. Plug into your PC and press Start in Sideloadly again. Your themes stay.").font(.footnote)
+                    }
+                }
+
+                Section {
+                    Button("Show welcome again") { app.onboarded = false; dismiss() }
+                    Button("Reset all settings", role: .destructive) { confirmReset = true }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ScreenBackground(theme: t))
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: Binding(get: { guide.map(GuideBox.init) }, set: { guide = $0?.kind })) { box in
+                AutomationGuide(kind: box.kind).environmentObject(app)
+            }
+            .confirmationDialog("Reset Plugd?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Reset", role: .destructive) { reset() }
+            } message: { Text("Your own themes and icon picks are kept.") }
+        }
+        .tint(t.accent)
+    }
+
+    private var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "\(v) (\(b))"
+    }
+
+    private func row(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack {
+                Label(title, systemImage: symbol).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func reset() {
+        app.autoChargeScreen = true; app.liveActivity = true; app.notifyFull = true; app.notify80 = false
+        app.keepAwake = true; app.haptics = true; app.showSeconds = false
+        app.themeID = ThemeLibrary.fallback.id
+        app.flash("Settings reset")
+    }
+
+    private func scheduleExpiryReminder() {
+        guard let exp = ProvisionInfo.expiry else { app.flash("No signing date found"); return }
+        let when = exp.addingTimeInterval(-24 * 3600)
+        guard when > Date() else { app.flash("Signing ends within a day"); return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let ok = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            guard ok else { app.flash("Turn on notifications for Plugd"); return }
+            let content = UNMutableNotificationContent()
+            content.title = "Plugd runs out tomorrow"
+            content.body = "Plug into your PC and re-sign it in Sideloadly."
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+            let req = UNNotificationRequest(identifier: "plugd.expiry", content: content,
+                                            trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+            try? await center.add(req)
+            app.flash("Reminder set for \(when.formatted(date: .abbreviated, time: .shortened))")
+        }
+    }
+}
+
+private struct GuideBox: Identifiable {
+    let kind: AutomationGuide.Kind
+    var id: String { "\(kind)" }
+}
+
+/// Previews of every Plugd widget in the current theme.
+struct WidgetGallery: View {
+    let theme: PlugdTheme
+    var body: some View {
+        let state = ChargeMath.state(level: 0.64, rate: 0.011, charging: true)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                tile("Battery", 158) { BatterySmallFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
+                tile("Battery wide", 338) { BatteryMediumFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
+                tile("Date", 158) { DateFace(theme: theme, date: Date()) }
+                tile("Art", 158, art: true) { ArtFace(theme: theme, date: Date()) }
+                tile("Lock Screen", 338, dark: true) { ChargeLockFace(theme: theme.forcedDark, state: state) }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func tile<C: View>(_ name: String, _ width: CGFloat, art: Bool = false, dark: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                if art { ThemeArt(theme: theme) } else if dark { Color.black.opacity(0.85) } else { theme.c0 }
+                c().padding(16)
+            }
+            .frame(width: width, height: 158)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.1)))
+            .scaleEffect(0.7)
+            .frame(width: width * 0.7, height: 158 * 0.7)
+            Text(name).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

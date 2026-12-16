@@ -1,0 +1,181 @@
+import SwiftUI
+import WidgetKit
+import AppIntents
+import ActivityKit
+
+@main
+struct PlugdWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        BatteryWidget()
+        DateWidget()
+        ArtWidget()
+        ChargeLiveActivity()
+        ChargeControl()
+    }
+}
+
+// MARK: - Config
+
+struct ThemeWidgetIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Theme"
+    static var description = IntentDescription("Pick the Plugd theme for this widget.")
+    @Parameter(title: "Theme", default: .current) var theme: ThemeChoice
+}
+
+struct PlugdEntry: TimelineEntry {
+    let date: Date
+    let theme: PlugdTheme
+    let level: Double?
+    let charging: Bool
+}
+
+struct PlugdProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> PlugdEntry {
+        PlugdEntry(date: .now, theme: ThemeLibrary.fallback, level: 0.64, charging: true)
+    }
+
+    func snapshot(for configuration: ThemeWidgetIntent, in context: Context) async -> PlugdEntry {
+        entry(configuration, date: .now, preview: context.isPreview)
+    }
+
+    func timeline(for configuration: ThemeWidgetIntent, in context: Context) async -> Timeline<PlugdEntry> {
+        let now = Date()
+        let entries = (0..<4).map { i in entry(configuration, date: now.addingTimeInterval(Double(i) * 900), preview: false) }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600)))
+    }
+
+    private func entry(_ c: ThemeWidgetIntent, date: Date, preview: Bool) -> PlugdEntry {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let raw = UIDevice.current.batteryLevel
+        let state = UIDevice.current.batteryState
+        let level: Double? = raw >= 0 ? Double(raw) : (preview ? 0.64 : nil)
+        return PlugdEntry(date: date, theme: c.theme.theme, level: level,
+                          charging: state == .charging || state == .full || (preview && raw < 0))
+    }
+}
+
+// MARK: - Widgets
+
+struct BatteryWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdBattery", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            BatteryWidgetView(entry: e)
+        }
+        .configurationDisplayName("Battery")
+        .description("Battery ring in your theme.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct BatteryWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: PlugdEntry
+    var body: some View {
+        let t = entry.theme
+        Group {
+            switch family {
+            case .systemMedium:
+                BatteryMediumFace(theme: t, level: entry.level, charging: entry.charging)
+            case .accessoryCircular:
+                Gauge(value: entry.level ?? 0) {
+                    Image(systemName: entry.charging ? "bolt.fill" : "battery.100")
+                } currentValueLabel: {
+                    Text("\(Int(((entry.level ?? 0) * 100).rounded()))")
+                }
+                .gaugeStyle(.accessoryCircular)
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(entry.charging ? "Charging" : "Battery", systemImage: entry.charging ? "bolt.fill" : "battery.100")
+                        .font(.caption.weight(.semibold))
+                    Text("\(Int(((entry.level ?? 0) * 100).rounded()))%").font(.title2.weight(.bold))
+                    ProgressView(value: entry.level ?? 0)
+                }
+            case .accessoryInline:
+                Label("\(Int(((entry.level ?? 0) * 100).rounded()))%", systemImage: entry.charging ? "bolt.fill" : "battery.100")
+            default:
+                BatterySmallFace(theme: t, level: entry.level, charging: entry.charging)
+            }
+        }
+        .containerBackground(for: .widget) { t.c0 }
+        .widgetURL(URL(string: "plugd://charge"))
+    }
+}
+
+struct DateWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdDate", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            DateFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { e.theme.c0 }
+        }
+        .configurationDisplayName("Date")
+        .description("Big date in your theme.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct ArtWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            ArtFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { ThemeArt(theme: e.theme) }
+        }
+        .configurationDisplayName("Theme art")
+        .description("Your theme's art with the time.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Live Activity
+
+struct ChargeLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: ChargeAttributes.self) { ctx in
+            let t = ThemeLibrary.theme(id: ctx.attributes.themeName).forcedDark
+            ChargeLockFace(theme: t, state: ctx.state)
+                .activityBackgroundTint(Color.black.opacity(0.6))
+                .activitySystemActionForegroundColor(t.accent)
+        } dynamicIsland: { ctx in
+            let t = ThemeLibrary.theme(id: ctx.attributes.themeName).forcedDark
+            let s = ctx.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("\(Int((s.level * 100).rounded()))%", systemImage: "bolt.fill")
+                        .font(.title3.weight(.bold)).foregroundStyle(t.accent)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval: s.updatedAt...max(s.fullAt, s.updatedAt.addingTimeInterval(1)), countsDown: true)
+                        .font(.title3.weight(.bold)).monospacedDigit().multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 90)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    ProgressView(timerInterval: s.fillStart...max(s.fullAt, s.fillStart.addingTimeInterval(1)), countsDown: false) {
+                        EmptyView()
+                    } currentValueLabel: { EmptyView() }
+                        .tint(t.accent)
+                }
+            } compactLeading: {
+                Image(systemName: "bolt.fill").foregroundStyle(t.accent)
+            } compactTrailing: {
+                Text("\(Int((s.level * 100).rounded()))%").font(.caption.weight(.bold)).monospacedDigit()
+            } minimal: {
+                Image(systemName: "bolt.fill").foregroundStyle(t.accent)
+            }
+            .widgetURL(URL(string: "plugd://charge"))
+        }
+    }
+}
+
+// MARK: - Control Center
+
+struct ChargeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "PlugdChargeControl") {
+            ControlWidgetButton(action: OpenChargeIntent()) {
+                Label("Plugd Charge", systemImage: "bolt.fill")
+            }
+        }
+        .displayName("Charging Screen")
+        .description("Opens Plugd's charging show.")
+    }
+}

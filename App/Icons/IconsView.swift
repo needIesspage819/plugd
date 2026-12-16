@@ -1,0 +1,511 @@
+import SwiftUI
+import PhotosUI
+
+struct IconsView: View {
+    @EnvironmentObject var state: AppState
+    @StateObject private var store = IconStore.shared
+    @State private var category: AppCategory? = .popular
+    @State private var search = ""
+    @State private var editing: CatalogApp?
+    @State private var showAdd = false
+    @State private var showExport = Snapshot.screen == "icons-export"
+
+    private var theme: PlugdTheme { state.theme }
+    private var style: IconStyle { store.saved.style ?? theme.iconStyle }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 4)
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .bottom) {
+                ScreenBackground(theme: theme)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        ScreenTitle(theme: theme, title: "Icons", subtitle: "\(store.saved.selected.count) apps picked · \(style.label) style")
+                        preview
+                        styleRow
+                        optionsRow
+                        searchAndFilters
+                        grid
+                        tipCard
+                        Spacer(minLength: 110)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                }
+                .scrollDismissesKeyboard(.immediately)
+                buildBar
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Haptics.tap(); showAdd = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add any app")
+                }
+            }
+            .sheet(item: $editing) { app in IconEditSheet(app: app, store: store).environmentObject(state) }
+            .sheet(isPresented: $showAdd) { AddAppSheet(store: store).environmentObject(state) }
+            .sheet(isPresented: $showExport) { IconExportSheet(store: store).environmentObject(state) }
+        }
+        .tint(theme.accent)
+    }
+
+    // A mini home screen with the picked icons.
+    private var preview: some View {
+        let apps = Array(store.selectedApps.prefix(12))
+        return ZStack {
+            ThemeArt(theme: theme)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 12) {
+                ForEach(apps) { app in
+                    ThemedIcon(app: app, theme: theme, style: style, size: 42, custom: store.photos[app.id], monogram: store.saved.monogram)
+                }
+            }
+            .padding(16)
+        }
+        .frame(height: 140)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .animation(.spring(duration: 0.35), value: style)
+    }
+
+    private var styleRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(IconStyle.allCases) { s in
+                    Button {
+                        Haptics.select()
+                        store.saved.style = (s == theme.iconStyle) ? nil : s
+                    } label: {
+                        VStack(spacing: 6) {
+                            ThemedIcon(app: AppCatalog.all[0], theme: theme, style: s, size: 52)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 52 * 0.225 + 4, style: .continuous)
+                                        .strokeBorder(style == s ? theme.accent : .clear, lineWidth: 2.5)
+                                        .padding(-4)
+                                )
+                            Text(s.label)
+                                .font(.system(size: 12, weight: .semibold, design: theme.fontDesign))
+                                .foregroundStyle(style == s ? theme.ink : theme.inkSoft)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private var optionsRow: some View {
+        HStack(spacing: 10) {
+            Chip(theme: theme, label: "Letters", symbol: "textformat", selected: store.saved.monogram) { store.saved.monogram.toggle() }
+            Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
+            Spacer()
+            Menu {
+                Button("Pick popular apps") {
+                    store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id }
+                }
+                Button("Pick all in this list") {
+                    let ids = AppCatalog.filtered(store.allApps, category: category, search: search).map { $0.id }
+                    for id in ids where !store.isSelected(id) { store.saved.selected.append(id) }
+                }
+                Button("Clear picks", role: .destructive) { store.saved.selected.removeAll() }
+            } label: {
+                Image(systemName: "ellipsis.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(theme.ink.opacity(0.7))
+            }
+        }
+    }
+
+    private var searchAndFilters: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(theme.inkSoft)
+                TextField("Search \(store.allApps.count) apps", text: $search)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .foregroundStyle(theme.ink)
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(theme.inkSoft) }
+                }
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.ink.opacity(0.08)))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Chip(theme: theme, label: "All", selected: category == nil) { category = nil }
+                    ForEach(AppCategory.allCases) { c in
+                        if c != .custom || !store.saved.customApps.isEmpty {
+                            Chip(theme: theme, label: c.rawValue, selected: category == c) { category = c }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var grid: some View {
+        let apps = AppCatalog.filtered(store.allApps, category: search.isEmpty ? category : nil, search: search)
+        return LazyVGrid(columns: columns, spacing: 18) {
+            ForEach(apps) { app in
+                let picked = store.isSelected(app.id)
+                Button {
+                    Haptics.select()
+                    withAnimation(.spring(duration: 0.25)) { store.toggle(app.id) }
+                } label: {
+                    VStack(spacing: 6) {
+                        ThemedIcon(app: app, theme: theme, style: style, size: 62, custom: store.photos[app.id], monogram: store.saved.monogram)
+                            .opacity(picked ? 1 : 0.55)
+                            .overlay(alignment: .topTrailing) {
+                                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundStyle(picked ? theme.accent : theme.ink.opacity(0.5))
+                                    .background(Circle().fill(theme.c0).padding(2))
+                                    .offset(x: 6, y: -6)
+                            }
+                        Text(store.label(for: app))
+                            .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
+                            .foregroundStyle(theme.ink.opacity(picked ? 0.95 : 0.6))
+                            .lineLimit(1)
+                    }
+                }
+                .buttonStyle(PressStyle())
+                .contextMenu {
+                    Button { editing = app } label: { Label("Edit icon, name or link", systemImage: "slider.horizontal.3") }
+                    if app.category == .custom {
+                        Button(role: .destructive) { store.removeCustom(app.id) } label: { Label("Remove app", systemImage: "trash") }
+                    }
+                }
+            }
+        }
+        .overlay {
+            if apps.isEmpty {
+                VStack(spacing: 10) {
+                    Text("No app named \"\(search)\"").foregroundStyle(theme.inkSoft)
+                    Button("Add it yourself") { showAdd = true }.buttonStyle(SecondaryButtonStyle(theme: theme, wide: false))
+                }
+                .padding(.vertical, 30)
+            }
+        }
+    }
+
+    private var tipCard: some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconBadge(theme: theme, symbol: "hand.tap.fill")
+            Text("Press and hold any icon to change its name, link or picture. Tap + to add an app that isn't listed.")
+                .font(.system(size: 14, design: theme.fontDesign))
+                .foregroundStyle(theme.inkSoft)
+        }
+        .card(theme)
+    }
+
+    private var buildBar: some View {
+        Button {
+            Haptics.tap(.medium)
+            showExport = true
+        } label: {
+            Label("Build icon pack · \(store.saved.selected.count)", systemImage: "square.grid.3x3.fill")
+        }
+        .buttonStyle(PrimaryButtonStyle(theme: theme))
+        .disabled(store.saved.selected.isEmpty)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
+    }
+}
+
+// MARK: - Export
+
+struct IconExportSheet: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject var store: IconStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var fileURL: URL?
+    @State private var building = false
+    @State private var fullScreen = false
+    @State private var error: String?
+
+    private var theme: PlugdTheme { state.theme }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                ScreenBackground(theme: theme)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        ScreenTitle(theme: theme, title: "Install icons", subtitle: "\(store.selectedApps.count) icons in your \(theme.name) look")
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 10) {
+                            ForEach(store.selectedApps.prefix(30)) { app in
+                                ThemedIcon(app: app, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 44, custom: store.photos[app.id], monogram: store.saved.monogram)
+                            }
+                        }
+                        .card(theme)
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            step(1, "Tap Install below. Safari opens and asks to download a profile. Tap Allow.")
+                            step(2, "Open Settings. Tap Profile Downloaded at the top, then Install.")
+                            step(3, "Your new icons land on the Home Screen. Hide the old ones in the App Library.")
+                        }
+                        .card(theme)
+
+                        Toggle(isOn: $fullScreen) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Open apps without Safari flash").foregroundStyle(theme.ink)
+                                Text("Beta. Turn off if an icon stops opening its app.").font(.footnote).foregroundStyle(theme.inkSoft)
+                            }
+                        }
+                        .tint(theme.accent)
+                        .card(theme)
+
+                        if let error {
+                            Text(error).font(.footnote).foregroundStyle(.red)
+                        }
+
+                        Button {
+                            install()
+                        } label: {
+                            Label(building ? "Building…" : "Install with Safari", systemImage: "safari.fill")
+                        }
+                        .buttonStyle(PrimaryButtonStyle(theme: theme))
+                        .disabled(building)
+
+                        if let fileURL {
+                            ShareLink(item: fileURL) {
+                                Label("Save or AirDrop the file", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(theme: theme))
+                        }
+
+                        Text("To remove these icons later: Settings > General > VPN & Device Management > Plugd profile > Remove. Your real apps stay.")
+                            .font(.footnote)
+                            .foregroundStyle(theme.inkSoft)
+                    }
+                    .padding(20)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
+            }
+        }
+        .tint(theme.accent)
+        .presentationDragIndicator(.visible)
+        .onAppear { prepare() }
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(n)")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(theme.onAccent)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(theme.accent))
+            Text(text)
+                .font(.system(size: 15, design: theme.fontDesign))
+                .foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func prepare() {
+        guard fileURL == nil, !Snapshot.isOn else { return }
+        if let data = IconPackBuilder.build(apps: store.selectedApps, theme: theme, store: store, fullScreen: fullScreen) {
+            fileURL = IconPackBuilder.saveToTemp(data, themeName: theme.name)
+        }
+    }
+
+    private func install() {
+        building = true
+        error = nil
+        Haptics.tap(.medium)
+        guard let data = IconPackBuilder.build(apps: store.selectedApps, theme: theme, store: store, fullScreen: fullScreen) else {
+            building = false
+            error = "Couldn't build the icons. Pick at least one app."
+            return
+        }
+        fileURL = IconPackBuilder.saveToTemp(data, themeName: theme.name)
+        guard let url = ProfileServer.shared.serve(data) else {
+            building = false
+            error = "Couldn't start the installer. Use Save or AirDrop the file instead."
+            return
+        }
+        building = false
+        Haptics.success()
+        openURL(url)
+    }
+}
+
+// MARK: - Edit one icon
+
+struct IconEditSheet: View {
+    @EnvironmentObject var state: AppState
+    let app: CatalogApp
+    @ObservedObject var store: IconStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var label = ""
+    @State private var link = ""
+    @State private var pick: PhotosPickerItem?
+    @State private var testResult: String?
+
+    private var theme: PlugdTheme { state.theme }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Spacer()
+                        ThemedIcon(app: app, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 96, custom: store.photos[app.id], monogram: store.saved.monogram)
+                            .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Section("Name under the icon") {
+                    TextField(app.name, text: $label)
+                }
+                Section {
+                    TextField("app://", text: $link)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    Button("Test this link") { test() }
+                    if let testResult { Text(testResult).font(.footnote).foregroundStyle(.secondary) }
+                } header: {
+                    Text("Link it opens")
+                } footer: {
+                    Text("Most apps open with a short link like spotify://. A website link works too.")
+                }
+                Section("Picture") {
+                    PhotosPicker(selection: $pick, matching: .images) {
+                        Label("Use my own picture", systemImage: "photo")
+                    }
+                    if store.photos[app.id] != nil {
+                        Button("Use theme icon again", role: .destructive) { store.setPhoto(nil, for: app.id) }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ScreenBackground(theme: theme))
+            .navigationTitle(app.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save") { save() }.fontWeight(.semibold)
+                }
+            }
+            .onAppear {
+                label = store.label(for: app)
+                link = store.url(for: app)
+            }
+            .onChange(of: pick) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                        store.setPhoto(img, for: app.id)
+                    }
+                }
+            }
+        }
+        .tint(theme.accent)
+        .preferredColorScheme(theme.scheme)
+    }
+
+    private func test() {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespaces)) else {
+            testResult = "That link isn't valid."
+            return
+        }
+        UIApplication.shared.open(url) { ok in
+            testResult = ok ? "It opened. This link works." : "Nothing opened. The app may not be installed, or the link is wrong."
+        }
+    }
+
+    private func save() {
+        let l = label.trimmingCharacters(in: .whitespaces)
+        let u = link.trimmingCharacters(in: .whitespaces)
+        store.saved.labelOverrides[app.id] = (l.isEmpty || l == app.name) ? nil : l
+        store.saved.urlOverrides[app.id] = (u.isEmpty || u == app.url) ? nil : u
+        if !store.isSelected(app.id) { store.toggle(app.id) }
+        Haptics.success()
+        dismiss()
+    }
+}
+
+// MARK: - Add any app
+
+struct AddAppSheet: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject var store: IconStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var link = ""
+    @State private var symbol = "app.fill"
+
+    private let symbols = ["app.fill", "star.fill", "heart.fill", "bolt.fill", "flame.fill", "leaf.fill", "moon.fill", "sun.max.fill",
+                           "gamecontroller.fill", "music.note", "camera.fill", "cart.fill", "book.fill", "globe", "briefcase.fill", "sparkles",
+                           "paperplane.fill", "bubble.left.fill", "film.fill", "dumbbell.fill", "car.fill", "house.fill", "creditcard.fill", "link"]
+
+    private var theme: PlugdTheme { state.theme }
+    private var preview: CatalogApp {
+        CatalogApp(id: "preview", name: name.isEmpty ? "App" : name, url: link, symbol: symbol, category: .custom, brandHex: "888888")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Spacer()
+                        ThemedIcon(app: preview, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 88)
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Section("App") {
+                    TextField("Name", text: $name)
+                    TextField("Link, like myapp:// or https://", text: $link)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                }
+                Section("Symbol") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
+                        ForEach(symbols, id: \.self) { s in
+                            Button { Haptics.select(); symbol = s } label: {
+                                Image(systemName: s)
+                                    .font(.system(size: 20))
+                                    .frame(width: 42, height: 42)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(symbol == s ? theme.accent.opacity(0.3) : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                Section {
+                    Text("Tip: search the app's name plus \"URL scheme\" to find its link. Any website link works too.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ScreenBackground(theme: theme))
+            .navigationTitle("Add an app")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add") {
+                        store.addCustom(name: name.trimmingCharacters(in: .whitespaces), url: link.trimmingCharacters(in: .whitespaces), symbol: symbol)
+                        Haptics.success()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .tint(theme.accent)
+        .preferredColorScheme(theme.scheme)
+    }
+}

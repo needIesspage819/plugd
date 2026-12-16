@@ -1,41 +1,140 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct PlugdApp: App {
-    @StateObject private var battery = BatteryMonitor()
-    @StateObject private var router = AppRouter.shared
+    @StateObject private var app = AppState.shared
+    @StateObject private var battery = BatteryMonitor.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(battery)
-                .environmentObject(router)
-                .preferredColorScheme(.dark)
+            RootView()
+                .environmentObject(app)
                 .onOpenURL { url in
-                    // plugd://charge opens the charging screen.
-                    if url.host == "charge" { router.showCharging = true }
+                    switch url.host {
+                    case "charge": app.showCharging = true
+                    case "themes": app.tab = .themes
+                    case "icons": app.tab = .icons
+                    case "walls", "wallpapers": app.tab = .walls
+                    default: app.tab = .home
+                    }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: .plugdShowCharging)) { _ in app.showCharging = true }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { syncCharging() }
+                    if phase == .active { syncCharging(opening: true) }
                 }
-                .onChange(of: battery.isCharging) { _, _ in syncCharging() }
-                .onChange(of: battery.level) { _, _ in
-                    if battery.isCharging { LiveActivityManager.startOrUpdate(battery.state) }
-                }
-                .onChange(of: battery.rate) { _, _ in
-                    if battery.isCharging { LiveActivityManager.startOrUpdate(battery.state) }
-                }
+                .onChange(of: battery.isCharging) { _, _ in syncCharging(opening: false) }
+                .onChange(of: battery.level) { _, _ in updateActivity() }
+                .onChange(of: battery.rate) { _, _ in updateActivity() }
         }
     }
 
-    private func syncCharging() {
+    private func syncCharging(opening: Bool) {
+        guard !Snapshot.isOn else { return }
         battery.read()
+        if UserDefaults.standard.bool(forKey: "plugd.pendingCharge") {
+            UserDefaults.standard.set(false, forKey: "plugd.pendingCharge")
+            app.showCharging = true
+        }
         if battery.isCharging {
-            router.showCharging = true
-            LiveActivityManager.startOrUpdate(battery.state)
+            if opening && app.autoChargeScreen && app.onboarded { app.showCharging = true }
+            updateActivity()
         } else {
             LiveActivityManager.endAll()
+            ChargeNotifier.cancel()
         }
+    }
+
+    private func updateActivity() {
+        guard !Snapshot.isOn, battery.isCharging else { return }
+        if app.liveActivity { LiveActivityManager.startOrUpdate(battery.state) } else { LiveActivityManager.endAll() }
+        ChargeNotifier.schedule(level: battery.level, minutesToFull: battery.minutesToFull, rate: battery.rate,
+                                full: app.notifyFull, eighty: app.notify80)
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var app: AppState
+
+    var body: some View {
+        let t = app.theme
+        ZStack(alignment: .top) {
+            if app.onboarded {
+                TabView(selection: $app.tab) {
+                    Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }
+                    Tab("Themes", systemImage: "paintpalette.fill", value: AppTab.themes) { ThemesView() }
+                    Tab("Icons", systemImage: "square.grid.2x2.fill", value: AppTab.icons) { IconsView() }
+                    Tab("Walls", systemImage: "photo.fill", value: AppTab.walls) { WallpapersView() }
+                    Tab("Charge", systemImage: "bolt.fill", value: AppTab.charge) { ChargeView() }
+                }
+                .tint(t.accent)
+                .onChange(of: app.tab) { _, _ in Haptics.select() }
+            } else {
+                OnboardingView().transition(.opacity)
+            }
+
+            if let toast = app.toast {
+                ToastView(theme: t, text: toast)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(10)
+            }
+        }
+        .preferredColorScheme(t.scheme)
+        .fontDesign(t.fontDesign)
+        .fullScreenCover(isPresented: $app.showCharging) { ChargingScreenView().environmentObject(app) }
+        .onAppear(perform: applySnapshot)
+    }
+
+    /// GitHub screenshot runs pick a screen with launch arguments.
+    private func applySnapshot() {
+        guard let s = Snapshot.screen else { return }
+        switch s {
+        case "themes", "theme-detail", "theme-create": app.tab = .themes
+        case "icons", "icons-export": app.tab = .icons
+        case "walls", "wall-detail": app.tab = .walls
+        case "charge": app.tab = .charge
+        case "charging": app.showCharging = true
+        default: app.tab = .home
+        }
+    }
+}
+
+/// Local alerts at 80% and 100%, scheduled from the time-to-full guess.
+@MainActor
+enum ChargeNotifier {
+    private static var asked = false
+
+    static func schedule(level: Double, minutesToFull: Double?, rate: Double?, full: Bool, eighty: Bool) {
+        let center = UNUserNotificationCenter.current()
+        guard full || eighty, let minutes = minutesToFull else { cancel(); return }
+        let needsAsk = !asked
+        asked = true
+        Task {
+            if needsAsk { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+            center.removePendingNotificationRequests(withIdentifiers: ["plugd.full", "plugd.80"])
+            if full, minutes > 1 {
+                add(center, "plugd.full", "Fully charged", "Your iPhone is at 100%.", minutes * 60)
+            }
+            if eighty, level < 0.8 {
+                let r = max(rate ?? ChargeMath.defaultRate, 0.001)
+                let m = (0.8 - level) / r
+                if m > 1 { add(center, "plugd.80", "80% charged", "Unplug now to go easy on your battery.", m * 60) }
+            }
+        }
+    }
+
+    static func cancel() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["plugd.full", "plugd.80"])
+    }
+
+    private static func add(_ c: UNUserNotificationCenter, _ id: String, _ title: String, _ body: String, _ secs: Double) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        c.add(UNNotificationRequest(identifier: id, content: content,
+                                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(secs, 5), repeats: false)))
     }
 }

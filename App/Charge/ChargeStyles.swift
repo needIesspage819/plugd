@@ -1,0 +1,170 @@
+import SwiftUI
+
+/// The big animated charging art. One view per ChargeStyle.
+struct ChargeAnimation: View {
+    let style: ChargeStyle
+    let theme: PlugdTheme
+    let level: Double
+    var compact = false
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: compact ? 1 / 30 : 1 / 60)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate
+            switch style {
+            case .liquid: LiquidCharge(theme: theme, level: level, t: t)
+            case .orb: OrbCharge(theme: theme, level: level, t: t)
+            case .rings: RingsCharge(theme: theme, level: level, t: t)
+            case .digits: DigitsCharge(theme: theme, level: level, t: t)
+            case .bars: BarsCharge(theme: theme, level: level, t: t)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Wavy liquid filling a rounded tank.
+private struct LiquidCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                RoundedRectangle(cornerRadius: w * 0.22, style: .continuous).fill(theme.ink.opacity(0.06))
+                Canvas { ctx, size in
+                    for layer in 0..<3 {
+                        let amp = size.height * (0.018 + Double(layer) * 0.008)
+                        let speed = 1.4 + Double(layer) * 0.5
+                        let y0 = size.height * (1 - level)
+                        var p = Path()
+                        p.move(to: CGPoint(x: 0, y: size.height))
+                        for x in stride(from: 0.0, through: size.width, by: 4) {
+                            let y = y0 + sin(x / size.width * .pi * 2 * 1.3 + t * speed + Double(layer)) * amp
+                            p.addLine(to: CGPoint(x: x, y: y))
+                        }
+                        p.addLine(to: CGPoint(x: size.width, y: size.height))
+                        p.closeSubpath()
+                        let colors = [theme.c2, theme.accent, theme.c3]
+                        ctx.fill(p, with: .linearGradient(Gradient(colors: [colors[layer].opacity(0.55 + 0.15 * Double(layer)), theme.c1.opacity(0.9)]),
+                                                          startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: size.height)))
+                    }
+                    // Bubbles
+                    for i in 0..<14 {
+                        let seed = Double(i) * 12.9898
+                        let x = (sin(seed) * 0.5 + 0.5) * size.width
+                        let speed = 0.08 + (cos(seed) * 0.5 + 0.5) * 0.12
+                        let phase = (t * speed + Double(i) * 0.137).truncatingRemainder(dividingBy: 1)
+                        let top = size.height * (1 - level)
+                        let y = size.height - phase * (size.height - top)
+                        let r = 2 + (sin(seed * 3) * 0.5 + 0.5) * 4
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.25 * (1 - phase))))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: w * 0.22, style: .continuous))
+                RoundedRectangle(cornerRadius: w * 0.22, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+            }
+            .frame(width: w, height: h)
+            .shadow(color: theme.accent.opacity(0.35), radius: 30)
+        }
+    }
+}
+
+/// Breathing glow orb whose size follows the level.
+private struct OrbCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let pulse = 1 + sin(t * 2.2) * 0.04
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    let p = (t * 0.45 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                    Circle().stroke(theme.accent.opacity(0.45 * (1 - p)), lineWidth: 2)
+                        .frame(width: s * (0.45 + p * 0.55), height: s * (0.45 + p * 0.55))
+                }
+                Circle()
+                    .fill(RadialGradient(colors: [theme.accent, theme.c2, theme.c1.opacity(0.2)], center: .center, startRadius: 2, endRadius: s * 0.38))
+                    .frame(width: s * (0.38 + level * 0.3) * pulse, height: s * (0.38 + level * 0.3) * pulse)
+                    .blur(radius: 6)
+                    .shadow(color: theme.accent.opacity(0.8), radius: 40)
+                Circle().fill(.white.opacity(0.85)).frame(width: s * 0.06, height: s * 0.06).blur(radius: 4)
+                    .offset(x: -s * 0.08, y: -s * 0.1)
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// Three rotating arcs plus the level ring.
+private struct RingsCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    let d = s * (1 - Double(i) * 0.16)
+                    Circle().trim(from: 0, to: 0.18 + Double(i) * 0.08)
+                        .stroke(theme.colors[min(i + 1, 3)].opacity(0.75), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .frame(width: d, height: d)
+                        .rotationEffect(.degrees(t * (40 + Double(i) * 25) * (i % 2 == 0 ? 1 : -1)))
+                }
+                BatteryRing(theme: theme, level: level, lineWidth: s * 0.06)
+                    .frame(width: s * 0.58, height: s * 0.58)
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// Huge gradient number with a moving sheen.
+private struct DigitsCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let sheen = (t * 0.35).truncatingRemainder(dividingBy: 1)
+            Text("\(Int((level * 100).rounded()))")
+                .font(.system(size: g.size.height * 0.62, weight: .black, design: theme.fontDesign))
+                .monospacedDigit()
+                .minimumScaleFactor(0.3)
+                .lineLimit(1)
+                .foregroundStyle(LinearGradient(colors: [theme.c2, theme.accent], startPoint: .bottom, endPoint: .top))
+                .overlay {
+                    LinearGradient(stops: [.init(color: .clear, location: max(0, sheen - 0.15)),
+                                           .init(color: .white.opacity(0.7), location: sheen),
+                                           .init(color: .clear, location: min(1, sheen + 0.15))],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .mask(Text("\(Int((level * 100).rounded()))")
+                            .font(.system(size: g.size.height * 0.62, weight: .black, design: theme.fontDesign))
+                            .monospacedDigit().minimumScaleFactor(0.3).lineLimit(1))
+                }
+                .shadow(color: theme.accent.opacity(0.5), radius: 30)
+                .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// Bouncing equalizer bars, lit up to the level.
+private struct BarsCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let n = 14
+            let gap = g.size.width * 0.018
+            let bw = (g.size.width - gap * Double(n - 1)) / Double(n)
+            HStack(alignment: .bottom, spacing: gap) {
+                ForEach(0..<n, id: \.self) { i in
+                    let lit = Double(i) / Double(n) < level
+                    let bounce = (sin(t * 3 + Double(i) * 0.7) * 0.5 + 0.5)
+                    let h = g.size.height * (0.25 + 0.6 * bounce * (lit ? 1 : 0.35))
+                    Capsule()
+                        .fill(lit ? AnyShapeStyle(LinearGradient(colors: [theme.c2, theme.accent], startPoint: .bottom, endPoint: .top))
+                                  : AnyShapeStyle(theme.ink.opacity(0.1)))
+                        .frame(width: bw, height: h)
+                        .shadow(color: lit ? theme.accent.opacity(0.5) : .clear, radius: 8)
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
+        }
+    }
+}

@@ -17,7 +17,7 @@ enum LiveActivityManager {
         guard enabled else { return }
         do {
             _ = try Activity<ChargeAttributes>.request(
-                attributes: ChargeAttributes(themeName: PlugdTheme.name),
+                attributes: ChargeAttributes(themeName: AppState.shared.theme.id),
                 content: content,
                 pushType: nil)
         } catch {
