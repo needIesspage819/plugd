@@ -123,11 +123,28 @@ jobs:
           for s in home themes theme-detail theme-create icons icons-export walls wall-detail charge charging settings; do
             shoot "$s" neonVolt
           done
-          shoot home paperWhite
-          shoot home sunsetDrive
-          shoot themes cherryBlossom
-          shoot icons vaporwave
-          shoot charge borealis
+          shoot home northPole
+          shoot home heroSplash
+          shoot home blockBuilder
+          shoot home brainrot
+          shoot home pixelQuest
+          shoot home sketchbook
+          shoot themes northPole
+          shoot theme-detail heroSplash
+          shoot theme-detail blockNight
+          shoot apply-all northPole
+          shoot walls northPole
+          shoot live-detail northPole 5
+          shoot live-detail twinkle 5
+          shoot live-detail haunt 5
+          shoot live-detail countdown 6
+          shoot icons heroSplash
+          shoot icons blockBuilder
+          shoot icons pixelQuest
+          shoot icons stickerBomb
+          shoot icons sketchbook
+          shoot charging northPole 5
+          shoot home dracula
           ls -l shots
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 

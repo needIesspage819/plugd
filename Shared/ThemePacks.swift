@@ -1,0 +1,154 @@
+import Foundation
+
+private func T(_ id: String, _ name: String, _ vibe: String, _ p: [String], accent: String, glyph: String,
+               icon: IconStyle, wall: WallStyle, charge: ChargeStyle, font: ThemeFont, dark: Bool,
+               tags: [String], live: LiveScene? = nil, credit: String? = nil) -> PlugdTheme {
+    PlugdTheme(id: id, name: name, vibe: vibe, palette: p, accentHex: accent, glyphHex: glyph,
+               iconStyle: icon, wallStyle: wall, chargeStyle: charge, font: font, isDark: dark,
+               tags: tags, live: live, credit: credit)
+}
+
+extension ThemeLibrary {
+    /// Holiday and season themes. All art is drawn in code by Plugd.
+    static let seasonal: [PlugdTheme] = [
+        // Christmas
+        T("northPole", "North Pole", "Snow at midnight, red and pine", ["07140F", "0F2A1E", "C8102E", "F4F1E8"], accent: "E63946", glyph: "F4F1E8",
+          icon: .glass, wall: .snow, charge: .liquid, font: .rounded, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Warm"], live: .snowfall),
+        T("candyCane", "Candy Cane", "Peppermint stripes on snow", ["FFF7F7", "FFD6DA", "E5383B", "9D0208"], accent: "E5383B", glyph: "FFFFFF",
+          icon: .gradient, wall: .snow, charge: .bars, font: .rounded, dark: false, tags: ["Christmas", "Seasonal", "Light", "Warm"], live: .snowfall),
+        T("silentNight", "Silent Night", "Deep blue sky, one bright star", ["040814", "0B1A3A", "3557A6", "F7D774"], accent: "F7D774", glyph: "F7E9B8",
+          icon: .outline, wall: .stars, charge: .rings, font: .serif, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Cool"], live: .snowfall),
+        T("twinkle", "Twinkle Lights", "Warm bulbs on a dark window", ["0C0A09", "1C1917", "F59E0B", "EF4444"], accent: "FBBF24", glyph: "FDE68A",
+          icon: .neon, wall: .bokeh, charge: .orb, font: .rounded, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Warm", "Neon"], live: .holidayLights),
+        T("gingerbread", "Gingerbread", "Spice cookies and icing", ["2A160C", "5C3317", "C68642", "FFF4E0"], accent: "E8A15A", glyph: "FFF4E0",
+          icon: .soft, wall: .bokeh, charge: .digits, font: .rounded, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Warm"], live: .holidayLights),
+        T("evergreen", "Evergreen", "Pine needles and gold ribbon", ["03120B", "0B3D2E", "1B7A55", "E9C46A"], accent: "E9C46A", glyph: "F1E3B5",
+          icon: .gradient, wall: .snow, charge: .liquid, font: .serif, dark: true, tags: ["Christmas", "Seasonal", "Dark"], live: .snowfall),
+        T("frostbite", "Frostbite", "Ice crystals and silver", ["EAF4FB", "CFE6F5", "8EC5E8", "2A6F97"], accent: "2A6F97", glyph: "2A6F97",
+          icon: .glass, wall: .snow, charge: .rings, font: .standard, dark: false, tags: ["Christmas", "Seasonal", "Light", "Cool", "Minimal"], live: .snowfall),
+
+        // New Year
+        T("countdown", "Countdown", "Gold sparks at midnight", ["050505", "171206", "D4AF37", "FFF1B8"], accent: "FFD54A", glyph: "FFE9A3",
+          icon: .outline, wall: .stars, charge: .digits, font: .standard, dark: true, tags: ["Seasonal", "Dark", "Warm"], live: .fireworks),
+
+        // Valentine's
+        T("loveLetter", "Love Letter", "Blush pink and deep rose", ["FFF1F2", "FECDD3", "FB7185", "9F1239"], accent: "E11D48", glyph: "9F1239",
+          icon: .soft, wall: .orbs, charge: .orb, font: .serif, dark: false, tags: ["Seasonal", "Light", "Soft", "Warm"], live: .hearts),
+        T("crush", "Crush", "Hot pink glow after dark", ["14030B", "3B0A21", "FF2E88", "FF9EC7"], accent: "FF2E88", glyph: "FF9EC7",
+          icon: .neon, wall: .bokeh, charge: .liquid, font: .rounded, dark: true, tags: ["Seasonal", "Dark", "Neon", "Warm"], live: .hearts),
+
+        // Spring
+        T("bloom", "Bloom", "Fresh petals and new leaves", ["F7FBF2", "DDF0D0", "F4A6C1", "5E8C4A"], accent: "E86A92", glyph: "5E8C4A",
+          icon: .soft, wall: .orbs, charge: .orb, font: .rounded, dark: false, tags: ["Seasonal", "Light", "Soft"], live: .petals),
+        T("rainyDay", "Rainy Day", "Grey glass, slow drops", ["0D1117", "1E2632", "4B5D73", "A9C2DB"], accent: "8FB8DE", glyph: "D5E4F2",
+          icon: .glass, wall: .waves, charge: .liquid, font: .standard, dark: true, tags: ["Seasonal", "Dark", "Cool", "Minimal"], live: .rain),
+
+        // Summer
+        T("poolDay", "Pool Day", "Bright water, hot sun", ["E6FBFF", "9BE7F5", "00B4D8", "FFB703"], accent: "0096C7", glyph: "FFFFFF",
+          icon: .gradient, wall: .waves, charge: .liquid, font: .rounded, dark: false, tags: ["Seasonal", "Light", "Cool"], live: .liquid),
+        T("tropical", "Tropical", "Mango, lime and lagoon", ["062A2A", "0B5D52", "FF9F1C", "C6F432"], accent: "FFBF3C", glyph: "FFF4D6",
+          icon: .gradient, wall: .dusk, charge: .bars, font: .rounded, dark: true, tags: ["Seasonal", "Dark", "Warm"], live: .fireflies),
+        T("goldenHour", "Golden Hour", "Late sun on the coast", ["2B0F0E", "7A2E1F", "F08A4B", "FFD39A"], accent: "FFB067", glyph: "FFF1DE",
+          icon: .gradient, wall: .dusk, charge: .orb, font: .serif, dark: true, tags: ["Seasonal", "Dark", "Warm"], live: .embers),
+
+        // Autumn
+        T("harvest", "Harvest", "Pumpkin, wheat and wool", ["1E120A", "4A2C17", "D97706", "FCD9A5"], accent: "F59E0B", glyph: "FCE7C8",
+          icon: .soft, wall: .waves, charge: .digits, font: .serif, dark: true, tags: ["Seasonal", "Dark", "Warm"], live: .leaves),
+        T("maple", "Maple", "Red leaves on cool air", ["FFF8F1", "FAD6BF", "D9480F", "7C2D12"], accent: "C2410C", glyph: "7C2D12",
+          icon: .soft, wall: .orbs, charge: .bars, font: .rounded, dark: false, tags: ["Seasonal", "Light", "Warm"], live: .leaves),
+
+        // Halloween
+        T("pumpkinNight", "Pumpkin Night", "Orange glow, black sky", ["080605", "1A0F06", "FF7518", "FFB347"], accent: "FF7518", glyph: "FFB347",
+          icon: .neon, wall: .stars, charge: .orb, font: .rounded, dark: true, tags: ["Seasonal", "Dark", "Warm", "Neon"], live: .embers),
+        T("haunt", "Haunt", "Purple fog and slime green", ["0B0614", "24133D", "7B2CBF", "9EF01A"], accent: "9EF01A", glyph: "C77DFF",
+          icon: .neon, wall: .aurora, charge: .liquid, font: .mono, dark: true, tags: ["Seasonal", "Dark", "Neon"], live: .fireflies),
+
+        // Everyday cool
+        T("tokyoNeon", "City Neon", "Wet streets and signs", ["05040A", "140F2D", "FF2A6D", "05D9E8"], accent: "05D9E8", glyph: "FF8FB3",
+          icon: .neon, wall: .grid, charge: .bars, font: .mono, dark: true, tags: ["Dark", "Neon", "Cool"], live: .rain),
+        T("deepSpace", "Deep Space", "Stars, dust and violet", ["010104", "0B0B24", "5B4BDB", "C9C3FF"], accent: "8B7CFF", glyph: "DAD5FF",
+          icon: .glass, wall: .stars, charge: .rings, font: .standard, dark: true, tags: ["Dark", "Cool", "Minimal"], live: .starfield),
+        T("lavaLamp", "Lava Lamp", "Slow blobs, warm wax", ["12030A", "3D0A2A", "FF4D6D", "FFB347"], accent: "FF6B6B", glyph: "FFE0C2",
+          icon: .gradient, wall: .orbs, charge: .orb, font: .rounded, dark: true, tags: ["Dark", "Warm"], live: .lava),
+        T("campfire", "Campfire", "Sparks over pine", ["0B0704", "26160B", "E85D04", "FFBA08"], accent: "FFBA08", glyph: "FFE6A7",
+          icon: .soft, wall: .dusk, charge: .bars, font: .serif, dark: true, tags: ["Dark", "Warm"], live: .embers),
+    ]
+
+    /// Art themes: comic, blocky game, pixel, meme and sketch looks. All original art drawn in code.
+    static let art: [PlugdTheme] = [
+        T("heroSplash", "Hero Splash", "Comic panels, big POW energy", ["0B1F4D", "1D4ED8", "FACC15", "FDE68A"], accent: "EF4444", glyph: "FFFFFF",
+          icon: .comic, wall: .comic, charge: .orb, font: .rounded, dark: true, tags: ["Comic", "Art", "Dark", "Warm"], live: .fireworks),
+        T("villainHour", "Villain Hour", "Purple menace, green glow", ["0A0612", "2E1065", "6D28D9", "A3E635"], accent: "84CC16", glyph: "FFFFFF",
+          icon: .comic, wall: .comic, charge: .liquid, font: .rounded, dark: true, tags: ["Comic", "Art", "Dark", "Neon"], live: .lava),
+        T("popArt", "Pop Art", "Halftone pink and yellow", ["FFF7CC", "FF4FA3", "FFD400", "00B8F5"], accent: "00B8F5", glyph: "FFFFFF",
+          icon: .comic, wall: .comic, charge: .bars, font: .rounded, dark: false, tags: ["Comic", "Art", "Light", "Warm"], live: .hearts),
+        T("blockBuilder", "Block Builder", "Grass blocks and blue sky", ["BFE6FF", "7CC6F2", "8B5A2B", "6BBF3A"], accent: "5DBB2F", glyph: "FFFFFF",
+          icon: .blocky, wall: .blocks, charge: .bars, font: .mono, dark: false, tags: ["Gaming", "Art", "Light"], live: .starfield),
+        T("blockNight", "Block Night", "Blocky world after dark", ["060B1A", "142347", "4B3621", "3FA34D"], accent: "3FA34D", glyph: "FFFFFF",
+          icon: .blocky, wall: .blocks, charge: .bars, font: .mono, dark: true, tags: ["Gaming", "Art", "Dark"], live: .starfield),
+        T("toyBox", "Toy Box", "Bright toy-shelf colors", ["FFF8EE", "FFE0B8", "FF6B35", "2EC4B6"], accent: "7B61FF", glyph: "FFFFFF",
+          icon: .blocky, wall: .blocks, charge: .bars, font: .rounded, dark: false, tags: ["Gaming", "Art", "Light", "Warm"], live: .fireworks),
+        T("pixelQuest", "Pixel Quest", "8-bit sunset adventure", ["120E2E", "3B1F6B", "E85D75", "FFD166"], accent: "FF8C42", glyph: "FFFFFF",
+          icon: .pixel, wall: .pixel, charge: .bars, font: .mono, dark: true, tags: ["Gaming", "Art", "Dark", "Warm"], live: .starfield),
+        T("arcade", "Arcade", "Coin-op glow, scanlines", ["05010F", "1A0B3D", "00F0FF", "FF00E5"], accent: "FFF200", glyph: "00F0FF",
+          icon: .pixel, wall: .pixel, charge: .bars, font: .mono, dark: true, tags: ["Gaming", "Art", "Dark", "Neon"], live: .starfield),
+        T("handheldGreen", "Handheld Green", "Four shades of retro green", ["0F380F", "306230", "8BAC0F", "9BBC0F"], accent: "9BBC0F", glyph: "0F380F",
+          icon: .pixel, wall: .pixel, charge: .digits, font: .mono, dark: true, tags: ["Gaming", "Art", "Minimal"], live: .rain),
+        T("brainrot", "Brainrot", "Maximum chaos, zero thoughts", ["1A0033", "7B2FF7", "F72585", "FFEA00"], accent: "00F5D4", glyph: "FFFFFF",
+          icon: .sticker, wall: .chaos, charge: .bars, font: .rounded, dark: true, tags: ["Memes", "Art", "Dark", "Neon"], live: .hearts),
+        T("auraFarm", "Aura Farm", "+9999 aura, locked in", ["000000", "1F1F1F", "C0C0C0", "FFFFFF"], accent: "FFD700", glyph: "000000",
+          icon: .sticker, wall: .chaos, charge: .digits, font: .standard, dark: true, tags: ["Memes", "Art", "Dark", "Minimal"], live: .embers),
+        T("stickerBomb", "Sticker Bomb", "Laptop-lid sticker pile", ["FFE5EC", "FFC2D1", "4CC9F0", "7209B7"], accent: "F72585", glyph: "FFFFFF",
+          icon: .sticker, wall: .chaos, charge: .orb, font: .rounded, dark: false, tags: ["Memes", "Art", "Light", "Warm"], live: .hearts),
+        T("sketchbook", "Sketchbook", "Pen doodles on lined paper", ["FBF8EF", "F1ECDD", "9BB7D4", "1E3A5F"], accent: "E4572E", glyph: "1E3A5F",
+          icon: .doodle, wall: .doodle, charge: .digits, font: .serif, dark: false, tags: ["Art", "Light", "Minimal"], live: .petals),
+        T("chalkboard", "Chalkboard", "Chalk on slate", ["1F2A24", "2D3B33", "6B8F7B", "F4F1E8"], accent: "FFD166", glyph: "F4F1E8",
+          icon: .doodle, wall: .doodle, charge: .digits, font: .rounded, dark: true, tags: ["Art", "Dark", "Minimal"], live: .snowfall),
+    ]
+
+    /// Palettes from popular open-source color schemes (all MIT licensed), turned into full phone themes.
+    static let openSource: [PlugdTheme] = [
+        T("dracula", "Dracula", "Purple night, pastel neon", ["282A36", "44475A", "BD93F9", "FF79C6"], accent: "BD93F9", glyph: "F8F8F2",
+          icon: .glass, wall: .mesh, charge: .liquid, font: .mono, dark: true, tags: ["Open source", "Dark", "Neon"], live: .liquid,
+          credit: "Palette: Dracula Theme, MIT License"),
+        T("nord", "Nord", "Arctic blue, quiet frost", ["2E3440", "3B4252", "5E81AC", "88C0D0"], accent: "88C0D0", glyph: "ECEFF4",
+          icon: .soft, wall: .aurora, charge: .rings, font: .standard, dark: true, tags: ["Open source", "Dark", "Cool", "Minimal"], live: .aurora,
+          credit: "Palette: Nord by Arctic Ice Studio, MIT License"),
+        T("catppuccin", "Catppuccin Mocha", "Soft pastels on warm dark", ["1E1E2E", "313244", "CBA6F7", "F5C2E7"], accent: "CBA6F7", glyph: "CDD6F4",
+          icon: .soft, wall: .mesh, charge: .orb, font: .rounded, dark: true, tags: ["Open source", "Dark", "Soft"], live: .lava,
+          credit: "Palette: Catppuccin, MIT License"),
+        T("catppuccinLatte", "Catppuccin Latte", "Pastels on cream", ["EFF1F5", "DCE0E8", "EA76CB", "8839EF"], accent: "8839EF", glyph: "4C4F69",
+          icon: .soft, wall: .orbs, charge: .orb, font: .rounded, dark: false, tags: ["Open source", "Light", "Soft"], live: .petals,
+          credit: "Palette: Catppuccin, MIT License"),
+        T("gruvbox", "Gruvbox", "Retro warm, earthy", ["282828", "3C3836", "D65D0E", "FABD2F"], accent: "FABD2F", glyph: "EBDBB2",
+          icon: .outline, wall: .dusk, charge: .digits, font: .mono, dark: true, tags: ["Open source", "Dark", "Warm"], live: .embers,
+          credit: "Palette: gruvbox by Pavel Pertsev, MIT License"),
+        T("tokyoNight", "Tokyo Night", "City lights in blue", ["1A1B26", "24283B", "7AA2F7", "BB9AF7"], accent: "7AA2F7", glyph: "C0CAF5",
+          icon: .glass, wall: .grid, charge: .bars, font: .mono, dark: true, tags: ["Open source", "Dark", "Cool", "Neon"], live: .rain,
+          credit: "Palette: Tokyo Night by enkia, MIT License"),
+        T("rosePine", "Rosé Pine", "Soho vibes, muted rose", ["191724", "26233A", "EB6F92", "C4A7E7"], accent: "EBBCBA", glyph: "E0DEF4",
+          icon: .soft, wall: .aurora, charge: .orb, font: .serif, dark: true, tags: ["Open source", "Dark", "Soft"], live: .fireflies,
+          credit: "Palette: Rosé Pine, MIT License"),
+        T("rosePineDawn", "Rosé Pine Dawn", "Morning rose on linen", ["FAF4ED", "F2E9E1", "D7827E", "286983"], accent: "B4637A", glyph: "575279",
+          icon: .outline, wall: .minimal, charge: .digits, font: .serif, dark: false, tags: ["Open source", "Light", "Soft", "Minimal"], live: .petals,
+          credit: "Palette: Rosé Pine, MIT License"),
+        T("solarized", "Solarized", "Classic teal and amber", ["002B36", "073642", "268BD2", "B58900"], accent: "2AA198", glyph: "EEE8D5",
+          icon: .mono, wall: .waves, charge: .rings, font: .mono, dark: true, tags: ["Open source", "Dark", "Cool"], live: .liquid,
+          credit: "Palette: Solarized by Ethan Schoonover, MIT License"),
+        T("everforest", "Everforest", "Green and soft, easy on eyes", ["2D353B", "343F44", "A7C080", "DBBC7F"], accent: "A7C080", glyph: "D3C6AA",
+          icon: .soft, wall: .waves, charge: .liquid, font: .rounded, dark: true, tags: ["Open source", "Dark", "Soft"], live: .fireflies,
+          credit: "Palette: Everforest by sainnhe, MIT License"),
+        T("kanagawa", "Kanagawa", "Ink wave and sakura", ["1F1F28", "223249", "7E9CD8", "D27E99"], accent: "E6C384", glyph: "DCD7BA",
+          icon: .outline, wall: .waves, charge: .digits, font: .serif, dark: true, tags: ["Open source", "Dark", "Cool"], live: .petals,
+          credit: "Palette: kanagawa.nvim by rebelot, MIT License"),
+        T("synthwave84", "Synthwave '84", "Hot pink chrome sunset", ["241B2F", "2A2139", "FF7EDB", "36F9F6"], accent: "FF7EDB", glyph: "36F9F6",
+          icon: .neon, wall: .grid, charge: .bars, font: .mono, dark: true, tags: ["Open source", "Dark", "Neon"], live: .starfield,
+          credit: "Palette: SynthWave '84 by Robb Owen, MIT License"),
+        T("oneDark", "One Dark", "The coder's classic", ["21252B", "282C34", "61AFEF", "C678DD"], accent: "61AFEF", glyph: "ABB2BF",
+          icon: .mono, wall: .minimal, charge: .rings, font: .mono, dark: true, tags: ["Open source", "Dark", "Minimal"], live: .starfield,
+          credit: "Palette: Atom One Dark, MIT License"),
+        T("nightOwl", "Night Owl", "Midnight blue for late work", ["011627", "0B2942", "82AAFF", "C792EA"], accent: "7FDBCA", glyph: "D6DEEB",
+          icon: .glass, wall: .stars, charge: .liquid, font: .mono, dark: true, tags: ["Open source", "Dark", "Cool"], live: .aurora,
+          credit: "Palette: Night Owl by Sarah Drasner, MIT License"),
+    ]
+}

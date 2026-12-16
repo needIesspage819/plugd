@@ -26,6 +26,8 @@ final class AppState: ObservableObject {
     @Published var keepAwake: Bool { didSet { d.set(keepAwake, forKey: "plugd.keepAwake") } }
     @Published var haptics: Bool { didSet { d.set(haptics, forKey: "plugd.haptics") } }
     @Published var showSeconds: Bool { didSet { d.set(showSeconds, forKey: "plugd.showSeconds") } }
+    /// Live screen behind the charging show. nil uses the theme's own live screen.
+    @Published var liveCharging: Bool { didSet { d.set(liveCharging, forKey: "plugd.liveCharging") } }
 
     init() {
         let d = UserDefaults.standard
@@ -41,6 +43,7 @@ final class AppState: ObservableObject {
         keepAwake = bool("plugd.keepAwake", true)
         haptics = bool("plugd.haptics", true)
         showSeconds = bool("plugd.showSeconds", false)
+        liveCharging = bool("plugd.liveCharging", true)
         if let data = d.data(forKey: "plugd.customThemes"),
            let list = try? JSONDecoder().decode([PlugdTheme].self, from: data) {
             customThemes = list

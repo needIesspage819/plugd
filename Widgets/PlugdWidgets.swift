@@ -19,7 +19,7 @@ struct PlugdWidgetBundle: WidgetBundle {
 struct ThemeWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Theme"
     static var description = IntentDescription("Pick the Plugd theme for this widget.")
-    @Parameter(title: "Theme", default: .current) var theme: ThemeChoice
+    @Parameter(title: "Theme") var theme: ThemeEntity?
 }
 
 struct PlugdEntry: TimelineEntry {
@@ -49,7 +49,7 @@ struct PlugdProvider: AppIntentTimelineProvider {
         let raw = UIDevice.current.batteryLevel
         let state = UIDevice.current.batteryState
         let level: Double? = raw >= 0 ? Double(raw) : (preview ? 0.64 : nil)
-        return PlugdEntry(date: date, theme: c.theme.theme, level: level,
+        return PlugdEntry(date: date, theme: c.theme?.theme ?? ThemeEntity.current, level: level,
                           charging: state == .charging || state == .full || (preview && raw < 0))
     }
 }

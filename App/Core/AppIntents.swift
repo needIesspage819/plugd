@@ -32,12 +32,11 @@ struct SetThemeIntent: AppIntent {
     static var title: LocalizedStringResource = "Set Plugd Theme"
     static var description = IntentDescription("Changes Plugd's theme.")
 
-    @Parameter(title: "Theme") var theme: ThemeChoice
+    @Parameter(title: "Theme") var theme: ThemeEntity
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard theme != .current else { return .result(dialog: "Theme unchanged.") }
-        AppState.shared.themeID = theme.rawValue
+        AppState.shared.themeID = theme.id
         return .result(dialog: "Plugd is now \(theme.theme.name).")
     }
 }

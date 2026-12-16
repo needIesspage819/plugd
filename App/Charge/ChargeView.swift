@@ -12,7 +12,12 @@ struct ChargingScreenView: View {
         let t = app.theme.forcedDark
         ZStack {
             Color.black.ignoresSafeArea()
-            ThemeArt(theme: t).opacity(0.28).blur(radius: 40).ignoresSafeArea()
+            if app.liveCharging {
+                LiveSceneView(scene: app.theme.liveScene, theme: t, fps: 30).opacity(0.55).ignoresSafeArea()
+                LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            } else {
+                ThemeArt(theme: t).opacity(0.28).blur(radius: 40).ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 TimelineView(.periodic(from: .now, by: 1)) { tl in
                     VStack(spacing: 2) {
@@ -123,6 +128,7 @@ struct ChargeView: View {
                             toggle(t, "Notify at 80%", "leaf", $app.notify80)
                             Divider().opacity(0.4)
                             toggle(t, "Show seconds", "clock", $app.showSeconds)
+                            toggle(t, "Live background", "sparkles", $app.liveCharging)
                         }
                         .card(t, padding: 6)
                         Button { showGuide = true } label: {

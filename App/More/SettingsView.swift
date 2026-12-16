@@ -63,6 +63,17 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Credits") {
+                    DisclosureGroup("Art and licenses") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("All wallpapers, live screens, icon looks and widgets are drawn in code by Plugd. Themes are original looks, not tied to any game, studio or brand.")
+                            Text("Open-source palettes (MIT): Dracula, Nord, Catppuccin, gruvbox, Tokyo Night, Rosé Pine, Solarized, Everforest, Kanagawa, SynthWave '84, Atom One Dark, Night Owl.")
+                            Text("App glyphs are Apple SF Symbols. App names belong to their owners.")
+                        }
+                        .font(.footnote)
+                    }
+                }
+
                 Section {
                     Button("Show welcome again") { app.onboarded = false; dismiss() }
                     Button("Reset all settings", role: .destructive) { confirmReset = true }
@@ -101,7 +112,7 @@ struct SettingsView: View {
 
     private func reset() {
         app.autoChargeScreen = true; app.liveActivity = true; app.notifyFull = true; app.notify80 = false
-        app.keepAwake = true; app.haptics = true; app.showSeconds = false
+        app.keepAwake = true; app.haptics = true; app.showSeconds = false; app.liveCharging = true
         app.themeID = ThemeLibrary.fallback.id
         app.flash("Settings reset")
     }

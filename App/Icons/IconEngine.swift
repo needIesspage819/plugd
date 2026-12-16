@@ -53,6 +53,33 @@ struct ThemedIcon: View {
             content.foregroundStyle(theme.glyph)
         case .outline:
             content.foregroundStyle(theme.glyph)
+        case .comic:
+            ZStack {
+                content.foregroundStyle(.black).offset(x: size * 0.035, y: size * 0.04)
+                content.foregroundStyle(.white)
+                    .shadow(color: .black, radius: 0, x: 1, y: 0).shadow(color: .black, radius: 0, x: -1, y: 0)
+                    .shadow(color: .black, radius: 0, x: 0, y: 1).shadow(color: .black, radius: 0, x: 0, y: -1)
+            }
+            .rotationEffect(.degrees(-6))
+        case .blocky:
+            ZStack {
+                content.foregroundStyle(.black.opacity(0.45)).offset(x: size * 0.03, y: size * 0.03)
+                content.foregroundStyle(.white)
+            }
+        case .pixel:
+            ZStack {
+                content.foregroundStyle(theme.c0).offset(x: size * 0.035, y: size * 0.035)
+                content.foregroundStyle(theme.accent)
+            }
+            .fontDesign(.monospaced)
+        case .sticker:
+            content.foregroundStyle(theme.c2)
+                .shadow(color: .white, radius: 0, x: size * 0.025, y: 0).shadow(color: .white, radius: 0, x: -size * 0.025, y: 0)
+                .shadow(color: .white, radius: 0, x: 0, y: size * 0.025).shadow(color: .white, radius: 0, x: 0, y: -size * 0.025)
+                .shadow(color: .black.opacity(0.35), radius: size * 0.03, y: size * 0.03)
+                .rotationEffect(.degrees(-8))
+        case .doodle:
+            content.foregroundStyle(theme.c3).rotationEffect(.degrees(-5))
         }
     }
 }
@@ -96,6 +123,55 @@ private struct IconBackground: View {
                 RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
                     .strokeBorder(theme.glyph.opacity(0.85), lineWidth: max(1, size * 0.018))
                     .padding(size * 0.1)
+            }
+        case .comic:
+            ZStack {
+                theme.accent
+                Canvas { ctx, sz in
+                    let step = sz.width / 7
+                    for r in 0..<8 { for c in 0..<8 {
+                        let rad = step * 0.32 * CGFloat(r + c) / 14
+                        let x = CGFloat(c) * step + (r % 2 == 0 ? 0 : step / 2), y = CGFloat(r) * step
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2)), with: .color(.black.opacity(0.22)))
+                    } }
+                }
+                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+                    .strokeBorder(.black, lineWidth: max(2, size * 0.06))
+            }
+        case .blocky:
+            ZStack {
+                theme.c2
+                LinearGradient(colors: [.white.opacity(0.35), .clear], startPoint: .topLeading, endPoint: .center)
+                Rectangle().strokeBorder(theme.c2.mix(with: .black, by: 0.45), lineWidth: max(2, size * 0.09))
+                Rectangle().strokeBorder(.white.opacity(0.25), lineWidth: max(1, size * 0.03)).padding(size * 0.09)
+            }
+        case .pixel:
+            ZStack {
+                theme.c1
+                Canvas { ctx, sz in
+                    let n = 10, p = sz.width / CGFloat(n)
+                    for r in 0..<n { for c in 0..<n where (r + c) % 2 == 0 {
+                        ctx.fill(Path(CGRect(x: CGFloat(c) * p, y: CGFloat(r) * p, width: p, height: p)), with: .color(.white.opacity(0.05)))
+                    } }
+                    // Stepped pixel frame
+                    for i in 0..<n {
+                        for (x, y) in [(i, 0), (i, n - 1), (0, i), (n - 1, i)] {
+                            ctx.fill(Path(CGRect(x: CGFloat(x) * p, y: CGFloat(y) * p, width: p, height: p)), with: .color(theme.accent.opacity(0.9)))
+                        }
+                    }
+                }
+            }
+        case .sticker:
+            ZStack {
+                LinearGradient(colors: [theme.c1, theme.c0], startPoint: .top, endPoint: .bottom)
+                Circle().fill(theme.c3.opacity(0.35)).frame(width: size * 0.5).offset(x: -size * 0.28, y: -size * 0.3)
+            }
+        case .doodle:
+            ZStack {
+                theme.c0
+                VStack(spacing: size * 0.14) { ForEach(0..<6, id: \.self) { _ in Rectangle().fill(theme.c2.opacity(0.35)).frame(height: 1) } }
+                Circle().stroke(theme.accent.opacity(0.8), style: StrokeStyle(lineWidth: max(1.5, size * 0.03), lineCap: .round, dash: [size * 0.5, size * 0.04]))
+                    .padding(size * 0.12).rotationEffect(.degrees(20))
             }
         }
     }

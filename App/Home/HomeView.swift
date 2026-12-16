@@ -26,6 +26,7 @@ struct HomeView: View {
     @ObservedObject var icons = IconStore.shared
     @State private var showSettings = false
     @State private var tipIndex = 0
+    @State private var seasonOpen: PlugdTheme?
 
     private let tips = [
         ("hand.tap.fill", "Hold any theme to save or apply it fast."),
@@ -56,6 +57,8 @@ struct HomeView: View {
                             action(t, "Wallpapers", "photo.fill", "Made for \(t.name)") { app.tab = .walls }
                             action(t, "Charging", "bolt.fill", app.chargeStyle.label) { app.showCharging = true }
                         }
+                        SectionHeader(theme: t, title: seasonTitle, action: "All") { app.tab = .themes }
+                        seasonRow(t)
                         SectionHeader(theme: t, title: "Favorites", action: app.favorites.isEmpty ? nil : "All") { app.tab = .themes }
                         favorites(t)
                         tip(t)
@@ -68,6 +71,46 @@ struct HomeView: View {
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
             .onAppear { if Snapshot.screen == "settings" { showSettings = true } }
         }
+    }
+
+    /// What's in season right now, by month.
+    private var seasonTags: (String, [String]) {
+        switch Calendar.current.component(.month, from: .now) {
+        case 12: return ("Christmas picks", ["Christmas"])
+        case 1: return ("Winter picks", ["countdown", "frostbite", "silentNight", "nord", "deepSpace"])
+        case 2: return ("Valentine's picks", ["loveLetter", "crush", "candyPop", "stickerBomb"])
+        case 3, 4, 5: return ("Spring picks", ["bloom", "cherryBlossom", "rainyDay", "catppuccinLatte", "matcha"])
+        case 6, 7, 8: return ("Summer picks", ["poolDay", "tropical", "goldenHour", "candyPop"])
+        case 10: return ("Halloween picks", ["pumpkinNight", "haunt", "villainHour", "dracula"])
+        default: return ("Fall picks", ["harvest", "maple", "campfire", "gruvbox", "espresso"])
+        }
+    }
+    private var seasonTitle: String { seasonTags.0 }
+    private var seasonThemes: [PlugdTheme] {
+        let keys = seasonTags.1
+        if keys == ["Christmas"] { return ThemeLibrary.all.filter { $0.tags.contains("Christmas") } }
+        return keys.map { ThemeLibrary.theme(id: $0) }
+    }
+
+    private func seasonRow(_ t: PlugdTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 12) {
+                ForEach(seasonThemes) { th in
+                    Button { Haptics.tap(); seasonOpen = th } label: {
+                        ZStack(alignment: .bottomLeading) {
+                            LiveSceneView(scene: th.liveScene, theme: th, fps: 15)
+                            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                            Text(th.name).font(.system(size: 13, weight: .bold, design: th.fontDesign)).foregroundStyle(.white).padding(10)
+                        }
+                        .frame(width: 120, height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+        }
+        .scrollClipDisabled()
+        .sheet(item: $seasonOpen) { th in ThemeDetailView(theme: th).environmentObject(app) }
     }
 
     private func header(_ t: PlugdTheme) -> some View {

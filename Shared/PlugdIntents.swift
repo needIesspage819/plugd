@@ -1,41 +1,30 @@
 import AppIntents
 import SwiftUI
 
-/// Built-in themes as a Shortcuts / widget choice. Raw values match theme ids.
-enum ThemeChoice: String, AppEnum {
-    case current, neonVolt, midnightGlass, sunsetDrive, matcha, cherryBlossom, oceanDeep, monoNoir, paperWhite, vaporwave, ember, borealis, lavenderHaze, goldRush, forest, candyPop, cyberRed, arctic, espresso
-
+/// Any built-in theme as a Shortcuts / widget choice. Grows with the library, no code change needed.
+struct ThemeEntity: AppEntity {
+    let id: String
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Theme" }
-    static var caseDisplayRepresentations: [ThemeChoice: DisplayRepresentation] { [
-        .current: "Current theme",
-        .neonVolt: "Neon Volt",
-        .midnightGlass: "Midnight Glass",
-        .sunsetDrive: "Sunset Drive",
-        .matcha: "Matcha",
-        .cherryBlossom: "Cherry Blossom",
-        .oceanDeep: "Ocean Deep",
-        .monoNoir: "Mono Noir",
-        .paperWhite: "Paper White",
-        .vaporwave: "Vaporwave",
-        .ember: "Ember",
-        .borealis: "Borealis",
-        .lavenderHaze: "Lavender Haze",
-        .goldRush: "Gold Rush",
-        .forest: "Forest",
-        .candyPop: "Candy Pop",
-        .cyberRed: "Cyber Red",
-        .arctic: "Arctic",
-        .espresso: "Espresso",
-    ] }
-
-    /// The theme for widgets. "current" uses the last theme the app saved.
-    var theme: PlugdTheme {
-        if self == .current {
-            let id = UserDefaults.standard.string(forKey: "plugd.theme") ?? ""
-            return ThemeLibrary.theme(id: id)
-        }
-        return ThemeLibrary.theme(id: rawValue)
+    static var defaultQuery = ThemeEntityQuery()
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(ThemeLibrary.theme(id: id).name)", subtitle: "\(ThemeLibrary.theme(id: id).vibe)")
     }
+    var theme: PlugdTheme { ThemeLibrary.theme(id: id) }
+
+    /// The theme for widgets when none is picked: the last theme the app saved.
+    static var current: PlugdTheme { ThemeLibrary.theme(id: UserDefaults.standard.string(forKey: "plugd.theme") ?? "") }
+}
+
+struct ThemeEntityQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [ThemeEntity] {
+        identifiers.filter { id in ThemeLibrary.all.contains { $0.id == id } }.map(ThemeEntity.init(id:))
+    }
+    func entities(matching string: String) async throws -> [ThemeEntity] {
+        let q = string.lowercased()
+        return ThemeLibrary.all.filter { $0.name.lowercased().contains(q) || $0.tags.contains { $0.lowercased().contains(q) } }
+            .map { ThemeEntity(id: $0.id) }
+    }
+    func suggestedEntities() async throws -> [ThemeEntity] { ThemeLibrary.all.map { ThemeEntity(id: $0.id) } }
 }
 
 /// Opens Plugd's full-screen charging show. Used by the Control Center button and Shortcuts.

@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Style choices
 
 enum IconStyle: String, CaseIterable, Codable, Identifiable {
-    case gradient, glass, neon, mono, soft, outline
+    case gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -13,12 +13,17 @@ enum IconStyle: String, CaseIterable, Codable, Identifiable {
         case .mono: return "Mono"
         case .soft: return "Soft"
         case .outline: return "Outline"
+        case .comic: return "Comic"
+        case .blocky: return "Blocky"
+        case .pixel: return "Pixel"
+        case .sticker: return "Sticker"
+        case .doodle: return "Doodle"
         }
     }
 }
 
 enum WallStyle: String, CaseIterable, Codable, Identifiable {
-    case mesh, aurora, orbs, waves, grid, dusk, minimal
+    case mesh, aurora, orbs, waves, grid, dusk, minimal, snow, bokeh, stars, comic, blocks, pixel, chaos, doodle
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -29,6 +34,14 @@ enum WallStyle: String, CaseIterable, Codable, Identifiable {
         case .grid: return "Grid"
         case .dusk: return "Horizon"
         case .minimal: return "Minimal"
+        case .snow: return "Snowfall"
+        case .bokeh: return "Lights"
+        case .stars: return "Night Sky"
+        case .comic: return "Comic"
+        case .blocks: return "Block World"
+        case .pixel: return "Pixel"
+        case .chaos: return "Brainrot"
+        case .doodle: return "Doodle"
         }
     }
 }
@@ -52,6 +65,65 @@ enum ChargeStyle: String, CaseIterable, Codable, Identifiable {
         case .rings: return "circle.circle"
         case .digits: return "textformat.123"
         case .bars: return "chart.bar.fill"
+        }
+    }
+}
+
+/// Code-made animated screens. Drawn live in the app and exported as Live Photos or videos.
+enum LiveScene: String, CaseIterable, Codable, Identifiable {
+    case snowfall, holidayLights, fireworks, aurora, fireflies, liquid, starfield, rain, embers, lava, petals, leaves, hearts
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .snowfall: return "Snowfall"
+        case .holidayLights: return "Holiday Lights"
+        case .fireworks: return "Fireworks"
+        case .aurora: return "Aurora"
+        case .fireflies: return "Fireflies"
+        case .liquid: return "Liquid"
+        case .starfield: return "Warp"
+        case .rain: return "Night Rain"
+        case .embers: return "Embers"
+        case .lava: return "Lava Lamp"
+        case .petals: return "Petals"
+        case .leaves: return "Falling Leaves"
+        case .hearts: return "Hearts"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .snowfall: return "snowflake"
+        case .holidayLights: return "lightbulb.fill"
+        case .fireworks: return "sparkles"
+        case .aurora: return "wind"
+        case .fireflies: return "sparkle"
+        case .liquid: return "drop.fill"
+        case .starfield: return "star.fill"
+        case .rain: return "cloud.rain.fill"
+        case .embers: return "flame.fill"
+        case .lava: return "circle.hexagongrid.fill"
+        case .petals: return "camera.macro"
+        case .leaves: return "leaf.fill"
+        case .hearts: return "heart.fill"
+        }
+    }
+    static func suggested(for wall: WallStyle) -> LiveScene {
+        switch wall {
+        case .mesh: return .liquid
+        case .aurora: return .aurora
+        case .orbs: return .lava
+        case .waves: return .liquid
+        case .grid: return .starfield
+        case .dusk: return .embers
+        case .minimal: return .fireflies
+        case .snow: return .snowfall
+        case .bokeh: return .holidayLights
+        case .stars: return .starfield
+        case .comic: return .fireworks
+        case .blocks: return .starfield
+        case .pixel: return .starfield
+        case .chaos: return .hearts
+        case .doodle: return .petals
         }
     }
 }
@@ -95,6 +167,12 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     var isDark: Bool
     var tags: [String] = []
     var isCustom: Bool = false
+    /// Animated live screen that suits this theme.
+    var live: LiveScene? = nil
+    /// Where an open-source palette came from, with its license.
+    var credit: String? = nil
+
+    var liveScene: LiveScene { live ?? LiveScene.suggested(for: wallStyle) }
 
     var colors: [Color] { palette.map { Color(hex: $0) } }
     var c0: Color { Color(hex: palette[0]) }
@@ -120,7 +198,9 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
 // MARK: - Library
 
 enum ThemeLibrary {
-    static let all: [PlugdTheme] = [
+    static let all: [PlugdTheme] = core + seasonal + art + openSource
+
+    static let core: [PlugdTheme] = [
         PlugdTheme(id: "neonVolt", name: "Neon Volt", vibe: "Electric lime on deep navy",
                    palette: ["070B16", "13235E", "00D4FF", "7CFF4F"], accentHex: "7CFF4F", glyphHex: "7CFF4F",
                    iconStyle: .neon, wallStyle: .mesh, chargeStyle: .liquid, font: .rounded, isDark: true,
@@ -201,7 +281,7 @@ enum ThemeLibrary {
         custom.first { $0.id == id } ?? all.first { $0.id == id } ?? fallback
     }
 
-    static let filters = ["All", "Dark", "Light", "Neon", "Soft", "Warm", "Cool", "Minimal"]
+    static let filters = ["All", "Christmas", "Seasonal", "Gaming", "Comic", "Memes", "Art", "Open source", "Dark", "Light", "Neon", "Soft", "Warm", "Cool", "Minimal"]
 }
 
 // MARK: - Color helpers

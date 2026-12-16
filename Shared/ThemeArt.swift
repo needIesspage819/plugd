@@ -31,6 +31,14 @@ struct ThemeArt: View {
                 case .grid: GridArt(theme: theme, variant: variant)
                 case .dusk: DuskArt(theme: theme, variant: variant, size: geo.size)
                 case .minimal: MinimalArt(theme: theme, variant: variant, size: geo.size)
+                case .snow: SnowArt(theme: theme, variant: variant)
+                case .bokeh: BokehArt(theme: theme, variant: variant)
+                case .stars: StarsArt(theme: theme, variant: variant)
+                case .comic: ComicArt(theme: theme, variant: variant)
+                case .blocks: BlocksArt(theme: theme, variant: variant)
+                case .pixel: PixelArt(theme: theme, variant: variant)
+                case .chaos: ChaosArt(theme: theme, variant: variant)
+                case .doodle: DoodleArt(theme: theme, variant: variant)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -255,3 +263,411 @@ private struct MinimalArt: View {
         }
     }
 }
+
+// MARK: - Scene art (drawn in code, no image files)
+
+private func skyFill(_ ctx: inout GraphicsContext, _ size: CGSize, _ colors: [Color]) {
+    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+        Gradient(colors: colors), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+}
+
+private func pine(_ ctx: inout GraphicsContext, x: CGFloat, base: CGFloat, h: CGFloat, color: Color, snow: Color?) {
+    let w = h * 0.55
+    for k in 0..<3 {
+        let top = base - h + CGFloat(k) * h * 0.26
+        let bw = w * (0.55 + 0.22 * CGFloat(k))
+        var p = Path()
+        p.move(to: CGPoint(x: x, y: top))
+        p.addLine(to: CGPoint(x: x - bw / 2, y: top + h * 0.42))
+        p.addLine(to: CGPoint(x: x + bw / 2, y: top + h * 0.42))
+        p.closeSubpath()
+        ctx.fill(p, with: .color(color))
+        if let snow {
+            var cap = Path()
+            cap.move(to: CGPoint(x: x, y: top))
+            cap.addLine(to: CGPoint(x: x - bw * 0.16, y: top + h * 0.09))
+            cap.addLine(to: CGPoint(x: x + bw * 0.16, y: top + h * 0.09))
+            cap.closeSubpath()
+            ctx.fill(cap, with: .color(snow))
+        }
+    }
+    ctx.fill(Path(CGRect(x: x - w * 0.06, y: base - h * 0.08, width: w * 0.12, height: h * 0.1)), with: .color(color))
+}
+
+/// Night village in the snow: moon, pines, drifts and flakes.
+struct SnowArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 501)
+            skyFill(&ctx, size, theme.isDark ? [theme.c0, theme.c1, theme.c1] : [theme.c1, theme.c0])
+            let moon = CGPoint(x: w * rng.range(0.25, 0.75), y: h * rng.range(0.14, 0.26))
+            let mr = w * 0.11
+            ctx.fill(Path(ellipseIn: CGRect(x: moon.x - mr * 3, y: moon.y - mr * 3, width: mr * 6, height: mr * 6)),
+                     with: .radialGradient(Gradient(colors: [theme.c3.opacity(0.35), .clear]), center: moon, startRadius: 0, endRadius: mr * 3))
+            ctx.fill(Path(ellipseIn: CGRect(x: moon.x - mr, y: moon.y - mr, width: mr * 2, height: mr * 2)), with: .color(theme.c3.opacity(0.95)))
+            let snowC = theme.isDark ? Color.white : Color.white
+            // Back hills
+            for layer in 0..<2 {
+                var p = Path()
+                let base = h * (0.70 + 0.07 * CGFloat(layer))
+                p.move(to: CGPoint(x: 0, y: h))
+                p.addLine(to: CGPoint(x: 0, y: base))
+                var x: CGFloat = 0
+                while x < w {
+                    let nx = x + w * rng.range(0.25, 0.45)
+                    p.addQuadCurve(to: CGPoint(x: nx, y: base + h * rng.range(-0.02, 0.02)), control: CGPoint(x: (x + nx) / 2, y: base - h * rng.range(0.03, 0.07)))
+                    x = nx
+                }
+                p.addLine(to: CGPoint(x: w, y: h)); p.closeSubpath()
+                ctx.fill(p, with: .color(snowC.opacity(layer == 0 ? 0.35 : 0.9)))
+                // Trees on this ridge
+                let count = layer == 0 ? 7 : 4
+                for _ in 0..<count {
+                    let tx = w * rng.range(0.02, 0.98)
+                    let th = h * (layer == 0 ? rng.range(0.07, 0.11) : rng.range(0.12, 0.19))
+                    pine(&ctx, x: tx, base: base + h * 0.015, h: th, color: theme.c2.mix(with: .black, by: layer == 0 ? 0.55 : 0.3), snow: snowC)
+                }
+            }
+            // Flakes
+            for _ in 0..<160 {
+                let r = rng.range(0.6, 2.8)
+                let p = CGPoint(x: w * rng.range(0, 1), y: h * rng.range(0, 1))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(rng.range(0.35, 0.95))))
+            }
+        }
+    }
+}
+
+/// Soft out-of-focus holiday lights.
+struct BokehArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 611)
+            skyFill(&ctx, size, [theme.c0, theme.c1])
+            let colors = [theme.c2, theme.c3, theme.accent, .white]
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: w * 0.012))
+                l.blendMode = .plusLighter
+                for i in 0..<42 {
+                    let r = w * rng.range(0.03, 0.12)
+                    let p = CGPoint(x: w * rng.range(-0.05, 1.05), y: h * rng.range(0.0, 1.0))
+                    let c = colors[i % colors.count]
+                    l.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                           with: .radialGradient(Gradient(colors: [c.opacity(0.75), c.opacity(0.18)]), center: p, startRadius: 0, endRadius: r))
+                }
+            }
+            // A sharp string of bulbs across the top
+            var wire = Path()
+            let y0 = h * 0.16
+            wire.move(to: CGPoint(x: -10, y: y0))
+            wire.addQuadCurve(to: CGPoint(x: w + 10, y: y0 - h * 0.02), control: CGPoint(x: w / 2, y: y0 + h * 0.09))
+            ctx.stroke(wire, with: .color(.black.opacity(0.6)), lineWidth: 2)
+            for i in 0..<9 {
+                let t = (CGFloat(i) + 0.5) / 9
+                let x = -10 + (w + 20) * t
+                let y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (y0 + h * 0.09) + t * t * (y0 - h * 0.02)
+                let c = colors[i % 3]
+                let b = CGRect(x: x - w * 0.018, y: y + 2, width: w * 0.036, height: w * 0.055)
+                ctx.fill(Path(ellipseIn: b.insetBy(dx: -w * 0.03, dy: -w * 0.03)), with: .radialGradient(Gradient(colors: [c.opacity(0.6), .clear]), center: CGPoint(x: b.midX, y: b.midY), startRadius: 0, endRadius: w * 0.06))
+                ctx.fill(Path(ellipseIn: b), with: .color(c))
+            }
+        }
+    }
+}
+
+/// Starry sky with a moon and a mountain line.
+struct StarsArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 711)
+            skyFill(&ctx, size, [theme.c0, theme.c1, theme.c2.opacity(0.9)])
+            // Milky band
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: w * 0.08))
+                l.rotate(by: .degrees(-28))
+                l.fill(Path(ellipseIn: CGRect(x: -w * 0.4, y: h * 0.38, width: w * 1.9, height: h * 0.12)), with: .color(theme.c3.opacity(0.22)))
+            }
+            for _ in 0..<260 {
+                let r = pow(rng.next(), 4) * 2.2 + 0.4
+                let p = CGPoint(x: w * rng.range(0, 1), y: h * rng.range(0, 0.8))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(rng.range(0.4, 1))))
+            }
+            // Crescent moon
+            let m = CGPoint(x: w * 0.72, y: h * 0.2), r = w * 0.09
+            ctx.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)), with: .color(theme.accent))
+            ctx.fill(Path(ellipseIn: CGRect(x: m.x - r * 0.55, y: m.y - r * 1.15, width: r * 2, height: r * 2)), with: .color(theme.c0.mix(with: theme.c1, by: 0.3)))
+            // Mountains
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: h))
+            var x: CGFloat = 0
+            p.addLine(to: CGPoint(x: 0, y: h * 0.82))
+            while x < w {
+                let nx = x + w * rng.range(0.1, 0.22)
+                p.addLine(to: CGPoint(x: (x + nx) / 2, y: h * rng.range(0.7, 0.8)))
+                p.addLine(to: CGPoint(x: nx, y: h * rng.range(0.8, 0.86)))
+                x = nx
+            }
+            p.addLine(to: CGPoint(x: w, y: h)); p.closeSubpath()
+            ctx.fill(p, with: .color(theme.c0))
+        }
+    }
+}
+
+/// Comic book splash: rays, halftone dots and a sound-effect burst.
+struct ComicArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 811)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(theme.c2))
+            let center = CGPoint(x: w * rng.range(0.35, 0.65), y: h * rng.range(0.32, 0.45))
+            // Speed rays
+            let rays = 28
+            for i in 0..<rays where i % 2 == 0 {
+                let a0 = Double(i) / Double(rays) * .pi * 2, a1 = Double(i + 1) / Double(rays) * .pi * 2
+                var p = Path()
+                p.move(to: center)
+                p.addLine(to: CGPoint(x: center.x + cos(a0) * h * 1.2, y: center.y + sin(a0) * h * 1.2))
+                p.addLine(to: CGPoint(x: center.x + cos(a1) * h * 1.2, y: center.y + sin(a1) * h * 1.2))
+                p.closeSubpath()
+                ctx.fill(p, with: .color(theme.c3.opacity(0.85)))
+            }
+            // Halftone dots, bigger toward the bottom
+            let step = w / 22
+            var y = step / 2
+            while y < h {
+                var x = (Int(y / step) % 2 == 0) ? step / 2 : step
+                let r = step * 0.42 * max(0, (y / h - 0.45) / 0.55)
+                if r > 0.4 {
+                    while x < w {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(theme.c0.opacity(0.55)))
+                        x += step
+                    }
+                }
+                y += step
+            }
+            // Burst
+            var burst = Path()
+            let spikes = 14
+            for i in 0..<(spikes * 2) {
+                let a = Double(i) / Double(spikes * 2) * .pi * 2 - .pi / 2
+                let rr = (i % 2 == 0 ? w * 0.42 : w * 0.27) * rng.range(0.9, 1.1)
+                let pt = CGPoint(x: center.x + cos(a) * rr, y: center.y + sin(a) * rr * 0.82)
+                if i == 0 { burst.move(to: pt) } else { burst.addLine(to: pt) }
+            }
+            burst.closeSubpath()
+            ctx.fill(burst.offsetBy(dx: 7, dy: 9), with: .color(.black))
+            ctx.fill(burst, with: .color(theme.accent))
+            ctx.stroke(burst, with: .color(.black), style: StrokeStyle(lineWidth: max(3, w * 0.012), lineJoin: .round))
+            let words = ["POW!", "ZAP!", "BOOM!", "WHAM!", "KRAK!"]
+            let word = words[abs(variant) % words.count]
+            ctx.drawLayer { l in
+                l.translateBy(x: center.x, y: center.y)
+                l.rotate(by: .degrees(-9))
+                let f = Font.system(size: w * 0.15, weight: .black, design: .rounded).italic()
+                l.draw(Text(word).font(f).foregroundColor(.black), at: CGPoint(x: 4, y: 5))
+                l.draw(Text(word).font(f).foregroundColor(.white), at: .zero)
+            }
+            // Panel cuts
+            for k in 0..<2 {
+                var line = Path()
+                let yy = h * (k == 0 ? 0.66 : 0.82)
+                line.move(to: CGPoint(x: -10, y: yy + h * 0.03))
+                line.addLine(to: CGPoint(x: w + 10, y: yy - h * 0.03))
+                ctx.stroke(line, with: .color(.white), lineWidth: w * 0.03)
+                ctx.stroke(line, with: .color(.black), lineWidth: w * 0.012)
+            }
+        }
+    }
+}
+
+/// Blocky voxel world: grass, dirt, clouds and floating cubes.
+struct BlocksArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 911)
+            let sky = theme.isDark ? [theme.c0, theme.c1] : [theme.c1, theme.c0]
+            skyFill(&ctx, size, sky)
+            let b = w / 9
+            // Square clouds
+            for _ in 0..<4 {
+                let cx = w * rng.range(-0.1, 0.9), cy = h * rng.range(0.06, 0.4)
+                for j in 0..<Int(rng.range(3, 6)) {
+                    ctx.fill(Path(CGRect(x: cx + CGFloat(j) * b * 0.5, y: cy + (j % 2 == 0 ? 0 : -b * 0.25), width: b * 0.6, height: b * 0.4)), with: .color(.white.opacity(theme.isDark ? 0.18 : 0.85)))
+                }
+            }
+            // Floating cubes (three faces)
+            func cube(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ c: Color) {
+                var top = Path(); top.move(to: CGPoint(x: x, y: y)); top.addLine(to: CGPoint(x: x + s, y: y - s * 0.5)); top.addLine(to: CGPoint(x: x + s * 2, y: y)); top.addLine(to: CGPoint(x: x + s, y: y + s * 0.5)); top.closeSubpath()
+                var left = Path(); left.move(to: CGPoint(x: x, y: y)); left.addLine(to: CGPoint(x: x + s, y: y + s * 0.5)); left.addLine(to: CGPoint(x: x + s, y: y + s * 1.6)); left.addLine(to: CGPoint(x: x, y: y + s * 1.1)); left.closeSubpath()
+                var right = Path(); right.move(to: CGPoint(x: x + s, y: y + s * 0.5)); right.addLine(to: CGPoint(x: x + s * 2, y: y)); right.addLine(to: CGPoint(x: x + s * 2, y: y + s * 1.1)); right.addLine(to: CGPoint(x: x + s, y: y + s * 1.6)); right.closeSubpath()
+                ctx.fill(top, with: .color(c.mix(with: .white, by: 0.25)))
+                ctx.fill(left, with: .color(c))
+                ctx.fill(right, with: .color(c.mix(with: .black, by: 0.3)))
+                for p in [top, left, right] { ctx.stroke(p, with: .color(.black.opacity(0.35)), lineWidth: 1.5) }
+            }
+            cube(w * 0.12, h * 0.42, b * 0.7, theme.accent)
+            cube(w * 0.62, h * 0.33, b * 0.55, theme.c3)
+            cube(w * 0.44, h * 0.5, b * 0.4, theme.c2)
+            // Terrain columns
+            var col = 0
+            var x: CGFloat = 0
+            var height = Int(rng.range(5, 8))
+            while x < w {
+                let top = h - CGFloat(height) * b
+                for r in 0..<height {
+                    let yy = top + CGFloat(r) * b
+                    let rect = CGRect(x: x, y: yy, width: b, height: b)
+                    let isGrass = r == 0
+                    let c = isGrass ? theme.accent : theme.c2.mix(with: .black, by: 0.35 + 0.05 * Double(r % 2))
+                    ctx.fill(Path(rect), with: .color(c))
+                    if isGrass { ctx.fill(Path(CGRect(x: x, y: yy + b * 0.72, width: b, height: b * 0.28)), with: .color(theme.c2.mix(with: .black, by: 0.3))) }
+                    ctx.fill(Path(CGRect(x: x + b * 0.2, y: yy + b * 0.25, width: b * 0.18, height: b * 0.18)), with: .color(.black.opacity(0.12)))
+                    ctx.stroke(Path(rect), with: .color(.black.opacity(0.28)), lineWidth: 1)
+                }
+                x += b; col += 1
+                height = max(3, min(9, height + Int(rng.range(-1.4, 1.6))))
+            }
+        }
+    }
+}
+
+/// 8-bit sunset made of chunky pixels.
+struct PixelArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 1011)
+            let cols = 30
+            let px = w / CGFloat(cols)
+            let rows = Int(ceil(h / px))
+            let bands = [theme.c0, theme.c1, theme.c2, theme.accent, theme.c3]
+            let horizon = Int(Double(rows) * 0.62)
+            let sun = (x: Double(cols) * rng.range(0.35, 0.65), y: Double(horizon) - 2, r: 6.5)
+            var stars = Set<Int>()
+            for _ in 0..<40 { stars.insert(Int(rng.range(0, Double(cols * horizon / 2)))) }
+            var ridge: [Int] = []
+            var hgt = Double(horizon) - 4
+            for _ in 0..<cols { hgt = min(Double(horizon), max(Double(horizon) - 9, hgt + rng.range(-1.6, 1.6))); ridge.append(Int(hgt)) }
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    var color: Color
+                    if r < horizon {
+                        let band = min(bands.count - 2, r * (bands.count - 1) / horizon)
+                        color = bands[band]
+                        if stars.contains(r * cols + c) && r < horizon / 2 { color = .white }
+                        let dx = Double(c) + 0.5 - sun.x, dy = Double(r) + 0.5 - sun.y
+                        if dx * dx + dy * dy < sun.r * sun.r && !(r > Int(sun.y) - 3 && r % 2 == 0) { color = theme.c3 }
+                        if r >= ridge[c] { color = theme.c0.mix(with: theme.c1, by: 0.4) }
+                    } else {
+                        // Water with sun reflection stripes
+                        color = theme.c0.mix(with: theme.c1, by: 0.25)
+                        if abs(Double(c) + 0.5 - sun.x) < Double(7 - (r - horizon) / 2) && (r + c) % 3 == 0 { color = theme.accent }
+                    }
+                    ctx.fill(Path(CGRect(x: CGFloat(c) * px, y: CGFloat(r) * px, width: px + 0.5, height: px + 0.5)), with: .color(color))
+                }
+            }
+        }
+    }
+}
+
+/// Loud meme sticker wall. Words and emoji, no characters from anywhere else.
+struct ChaosArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 1111)
+            skyFill(&ctx, size, [theme.c1, theme.c2])
+            // Glitch bars
+            for _ in 0..<14 {
+                let y = h * rng.range(0, 1)
+                ctx.fill(Path(CGRect(x: 0, y: y, width: w, height: h * rng.range(0.003, 0.02))), with: .color([theme.c3, theme.accent, .white][Int(rng.range(0, 2.99))].opacity(0.35)))
+            }
+            let emoji = ["💀", "🔥", "😭", "🗿", "🧠", "‼️", "🤑", "👁️", "🚀", "🥶", "🍞", "😤"]
+            for i in 0..<16 {
+                let e = emoji[(i + variant) % emoji.count]
+                let s = w * rng.range(0.09, 0.2)
+                ctx.drawLayer { l in
+                    l.translateBy(x: w * rng.range(0.05, 0.95), y: h * rng.range(0.05, 0.95))
+                    l.rotate(by: .degrees(rng.range(-30, 30)))
+                    l.draw(Text(e).font(.system(size: s)), at: .zero)
+                }
+            }
+            let words = ["NO CAP", "AURA +9999", "BRUH", "W", "LOCKED IN", "SIGMA", "IT'S GIVING", "MAIN CHARACTER", "LOW BATTERY ARC", "SUS"]
+            for i in 0..<7 {
+                let word = words[(i * 3 + variant) % words.count]
+                let fs = w * rng.range(0.07, 0.12)
+                let bg = [theme.c3, theme.accent, .white, .black][i % 4]
+                let fg: Color = (i % 4 == 3) ? theme.accent : .black
+                ctx.drawLayer { l in
+                    l.translateBy(x: w * rng.range(0.15, 0.85), y: h * (0.08 + 0.13 * Double(i)))
+                    l.rotate(by: .degrees(rng.range(-14, 14)))
+                    let t = l.resolve(Text(word).font(.system(size: fs, weight: .black, design: .default).width(.condensed)).foregroundColor(fg))
+                    let sz = t.measure(in: CGSize(width: w * 2, height: 400))
+                    let r = CGRect(x: -sz.width / 2 - 10, y: -sz.height / 2 - 4, width: sz.width + 20, height: sz.height + 8)
+                    l.fill(Path(roundedRect: r.offsetBy(dx: 4, dy: 5), cornerRadius: 8), with: .color(.black.opacity(0.6)))
+                    l.fill(Path(roundedRect: r, cornerRadius: 8), with: .color(bg))
+                    l.stroke(Path(roundedRect: r, cornerRadius: 8), with: .color(.black), lineWidth: 3)
+                    l.draw(t, at: .zero)
+                }
+            }
+        }
+    }
+}
+
+/// Sketchbook page: notebook lines and hand-drawn doodles.
+struct DoodleArt: View {
+    let theme: PlugdTheme
+    let variant: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var rng = SeededRandom(seed: variant + 1211)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(theme.c0))
+            var y = h * 0.08
+            while y < h { ctx.fill(Path(CGRect(x: 0, y: y, width: w, height: 1)), with: .color(theme.c2.opacity(0.35))); y += h * 0.035 }
+            ctx.fill(Path(CGRect(x: w * 0.12, y: 0, width: 1.5, height: h)), with: .color(theme.accent.opacity(0.45)))
+            let ink = theme.c3
+            func wobble(_ pts: [CGPoint]) -> Path {
+                var p = Path(); p.move(to: pts[0])
+                for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.x + rng.range(-1.5, 1.5), y: q.y + rng.range(-1.5, 1.5))) }
+                return p
+            }
+            for i in 0..<14 {
+                let c = CGPoint(x: w * rng.range(0.15, 0.9), y: h * rng.range(0.05, 0.95))
+                let s = w * rng.range(0.05, 0.11)
+                var pts: [CGPoint] = []
+                switch i % 4 {
+                case 0: // star
+                    for k in 0...10 { let a = Double(k) / 10 * .pi * 2 - .pi / 2; let r = k % 2 == 0 ? s : s * 0.45; pts.append(CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)) }
+                case 1: // heart
+                    for k in 0...40 { let t = Double(k) / 40 * .pi * 2; pts.append(CGPoint(x: c.x + s * 0.06 * 16 * pow(sin(t), 3), y: c.y - s * 0.06 * (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)))) }
+                case 2: // spiral
+                    for k in 0...60 { let t = Double(k) / 60 * .pi * 5; pts.append(CGPoint(x: c.x + cos(t) * s * t / 16, y: c.y + sin(t) * s * t / 16)) }
+                default: // zigzag
+                    for k in 0...6 { pts.append(CGPoint(x: c.x - s + CGFloat(k) * s / 3, y: c.y + (k % 2 == 0 ? -s * 0.3 : s * 0.3))) }
+                }
+                ctx.stroke(wobble(pts), with: .color(i % 3 == 0 ? theme.accent : ink), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+}
+

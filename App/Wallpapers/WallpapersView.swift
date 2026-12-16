@@ -49,6 +49,7 @@ struct WallpapersView: View {
     @State private var open: WallSpec?
     @State private var showAllThemes = false
     @State private var showGuide = false
+    @State private var openLive: LiveScene?
 
     private var theme: PlugdTheme { state.theme }
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -85,6 +86,7 @@ struct WallpapersView: View {
                                 }
                             }
                         }
+                        LiveRow(open: $openLive)
                         chargingSwitchCard
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(specs) { spec in
@@ -99,9 +101,11 @@ struct WallpapersView: View {
                 }
             }
             .fullScreenCover(item: $open) { spec in WallpaperDetail(spec: spec).environmentObject(state) }
+            .fullScreenCover(item: $openLive) { s in LiveDetail(scene: s).environmentObject(state) }
             .sheet(isPresented: $showGuide) { AutomationGuide(kind: .wallpaper).environmentObject(state) }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
+                if Snapshot.screen == "live-detail" && openLive == nil { openLive = theme.liveScene }
                 if Snapshot.screen == "wall-detail" && open == nil {
                     open = WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)
                 }

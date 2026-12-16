@@ -79,7 +79,7 @@ struct ThemesView: View {
             .sheet(item: $detail) { th in ThemeDetailView(theme: th).environmentObject(app) }
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
             .onAppear {
-                if Snapshot.screen == "theme-detail" { detail = ThemeLibrary.theme(id: "sunsetDrive") }
+                if Snapshot.screen == "theme-detail" || Snapshot.screen == "apply-all" { detail = ThemeLibrary.theme(id: Snapshot.themeID ?? "sunsetDrive") }
                 if Snapshot.screen == "theme-create" { showMaker = true }
             }
         }
@@ -166,6 +166,7 @@ struct ThemeDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let theme: PlugdTheme
     @State private var page = 0
+    @State private var applyAll = false
 
     var body: some View {
         let t = theme
@@ -205,22 +206,27 @@ struct ThemeDetailView: View {
                     VStack(spacing: 6) {
                         Text(t.name).font(.system(size: 32, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
                         Text(t.vibe).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                        if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
                     }
 
                     HStack(spacing: 10) {
                         spec("Icons", t.iconStyle.label, "app.fill")
                         spec("Wallpaper", t.wallStyle.label, "photo.fill")
-                        spec("Charging", t.chargeStyle.label, t.chargeStyle.symbol)
+                        spec("Live", t.liveScene.label, t.liveScene.symbol)
                     }
 
                     VStack(spacing: 10) {
                         Button {
-                            Haptics.success(); app.apply(t); dismiss()
+                            Haptics.tap(.medium); applyAll = true
                         } label: {
-                            Label(app.themeID == t.id ? "In use" : "Apply theme", systemImage: "checkmark.circle.fill")
+                            Label("Put on my phone", systemImage: "wand.and.stars")
                         }
                         .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark))
                         HStack(spacing: 10) {
+                            Button {
+                                Haptics.success(); app.apply(t); dismiss()
+                            } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
+                                .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                             Button {
                                 let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
                                 app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
@@ -239,6 +245,8 @@ struct ThemeDetailView: View {
         }
         .preferredColorScheme(.dark)
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: theme).environmentObject(app) }
+        .onAppear { if Snapshot.screen == "apply-all" { applyAll = true } }
     }
 
     private func spec(_ title: String, _ value: String, _ symbol: String) -> some View {

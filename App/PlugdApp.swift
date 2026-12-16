@@ -95,9 +95,9 @@ struct RootView: View {
     private func applySnapshot() {
         guard let s = Snapshot.screen else { return }
         switch s {
-        case "themes", "theme-detail", "theme-create": app.tab = .themes
+        case "themes", "theme-detail", "theme-create", "apply-all": app.tab = .themes
         case "icons", "icons-export": app.tab = .icons
-        case "walls", "wall-detail": app.tab = .walls
+        case "walls", "wall-detail", "live-detail": app.tab = .walls
         case "charge": app.tab = .charge
         case "charging": app.showCharging = true
         default: app.tab = .home
