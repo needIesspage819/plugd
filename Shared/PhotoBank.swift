@@ -1,0 +1,95 @@
+import SwiftUI
+import UIKit
+
+/// Stores the photos behind photo themes, small and cached, so previews stay fast.
+enum PhotoBank {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 24
+        return c
+    }()
+
+    static var folder: URL {
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PhotoThemes", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: u.path) {
+            try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        }
+        return u
+    }
+
+    static func image(_ name: String) -> UIImage? {
+        if let i = cache.object(forKey: name as NSString) { return i }
+        guard let i = UIImage(contentsOfFile: folder.appendingPathComponent(name).path) else { return nil }
+        cache.setObject(i, forKey: name as NSString)
+        return i
+    }
+
+    /// Shrinks to phone size and saves as JPEG. Returns the file name.
+    static func save(_ img: UIImage, name: String) -> String? {
+        let small = downscale(img, maxSide: 1600)
+        guard let data = small.jpegData(compressionQuality: 0.82) else { return nil }
+        do {
+            try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+            cache.setObject(small, forKey: name as NSString)
+            return name
+        } catch { return nil }
+    }
+
+    static func delete(_ names: [String]) {
+        for n in names {
+            cache.removeObject(forKey: n as NSString)
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(n))
+        }
+    }
+
+    static func downscale(_ img: UIImage, maxSide: CGFloat) -> UIImage {
+        let s = img.size
+        let k = min(1, maxSide / max(s.width, s.height, 1))
+        let target = CGSize(width: (s.width * k).rounded(), height: (s.height * k).rounded())
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: target, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: target)) }
+    }
+
+    /// Theme colors pulled from photos: base, mid, glow, pop, plus an accent.
+    static func palette(from images: [UIImage]) -> (palette: [String], accent: String) {
+        var px: [(h: CGFloat, s: CGFloat, b: CGFloat)] = []
+        for img in images.prefix(6) {
+            guard let cg = img.cgImage else { continue }
+            let n = 8
+            var raw = [UInt8](repeating: 0, count: n * n * 4)
+            guard let ctx = CGContext(data: &raw, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            ctx.interpolationQuality = .medium
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+            for i in stride(from: 0, to: raw.count, by: 4) {
+                var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                UIColor(red: CGFloat(raw[i]) / 255, green: CGFloat(raw[i + 1]) / 255, blue: CGFloat(raw[i + 2]) / 255, alpha: 1)
+                    .getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+                px.append((h, s, b))
+            }
+        }
+        guard !px.isEmpty else { return (["0E0E14", "23233A", "7A5CFF", "FF5C8A"], "FF5C8A") }
+        let dark = px.min { $0.b < $1.b }!
+        let vivid = px.sorted { $0.s * $0.b > $1.s * $1.b }
+        let glow = vivid[0]
+        // Pop: the most vivid color whose hue is far from glow.
+        let pop = vivid.first { hueGap($0.h, glow.h) > 0.18 && $0.s > 0.25 } ?? (h: (glow.h + 0.5).truncatingRemainder(dividingBy: 1), s: 0.7, b: 1)
+        func hex(_ h: CGFloat, _ s: CGFloat, _ b: CGFloat) -> String {
+            var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, a: CGFloat = 0
+            UIColor(hue: h, saturation: min(1, s), brightness: min(1, b), alpha: 1).getRed(&r, green: &g, blue: &bl, alpha: &a)
+            return String(format: "%02X%02X%02X", Int(r * 255), Int(g * 255), Int(bl * 255))
+        }
+        let base = hex(dark.h, min(0.6, dark.s), 0.09)
+        let mid = hex(glow.h, min(0.55, glow.s), 0.24)
+        let g = hex(glow.h, max(0.55, glow.s), max(0.85, glow.b))
+        let p = hex(pop.h, max(0.5, pop.s), max(0.9, pop.b))
+        return ([base, mid, g, p], g)
+    }
+
+    private static func hueGap(_ a: CGFloat, _ b: CGFloat) -> CGFloat {
+        let d = abs(a - b)
+        return min(d, 1 - d)
+    }
+}

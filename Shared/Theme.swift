@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Style choices
 
 enum IconStyle: String, CaseIterable, Codable, Identifiable {
-    case gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle
+    case gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle, photo
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -18,6 +18,7 @@ enum IconStyle: String, CaseIterable, Codable, Identifiable {
         case .pixel: return "Pixel"
         case .sticker: return "Sticker"
         case .doodle: return "Doodle"
+        case .photo: return "Photo"
         }
     }
 }
@@ -171,6 +172,15 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     var live: LiveScene? = nil
     /// Where an open-source palette came from, with its license.
     var credit: String? = nil
+    /// Photo themes: file names in Documents/PhotoThemes. First is the wallpaper, the rest fill widgets.
+    var photos: [String]? = nil
+
+    var hasPhotos: Bool { !(photos ?? []).isEmpty }
+    /// The nth photo, wrapping. Nil in the widget extension (it can't see the app's files).
+    func photo(_ n: Int) -> UIImage? {
+        guard let p = photos, !p.isEmpty else { return nil }
+        return PhotoBank.image(p[((n % p.count) + p.count) % p.count])
+    }
 
     var liveScene: LiveScene { live ?? LiveScene.suggested(for: wallStyle) }
 

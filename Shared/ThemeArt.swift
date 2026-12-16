@@ -23,6 +23,9 @@ struct ThemeArt: View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
             ZStack {
+                if style == nil || style == theme.wallStyle, let img = theme.photo(variant) {
+                    PhotoArt(image: img, theme: theme, variant: variant)
+                } else {
                 switch s {
                 case .mesh: MeshArt(theme: theme, variant: variant)
                 case .aurora: AuroraArt(theme: theme, variant: variant, size: geo.size)
@@ -39,6 +42,7 @@ struct ThemeArt: View {
                 case .pixel: PixelArt(theme: theme, variant: variant)
                 case .chaos: ChaosArt(theme: theme, variant: variant)
                 case .doodle: DoodleArt(theme: theme, variant: variant)
+                }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -671,3 +675,19 @@ struct DoodleArt: View {
     }
 }
 
+
+
+/// A user's own photo as wallpaper, with a soft shade so icons and the clock read on it.
+struct PhotoArt: View {
+    let image: UIImage
+    let theme: PlugdTheme
+    var variant: Int = 0
+    var body: some View {
+        GeometryReader { g in
+            Image(uiImage: image).resizable().scaledToFill()
+                .frame(width: g.size.width, height: g.size.height)
+                .clipped()
+                .overlay(LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.32)], startPoint: .top, endPoint: .bottom))
+        }
+    }
+}

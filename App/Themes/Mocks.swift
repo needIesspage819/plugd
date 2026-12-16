@@ -11,7 +11,58 @@ enum PreviewApps {
     }
 }
 
-/// A small fake home screen in a theme. Scales to any width.
+/// Widgets a theme puts on the home screen, drawn at any size.
+struct ThemeWidgetView: View {
+    enum Kind { case art, battery, date, wide }
+    let theme: PlugdTheme
+    let kind: Kind
+    var level: Double = 0.64
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let r = min(w, h) * 0.22
+            ZStack {
+                switch kind {
+                case .art:
+                    if let img = theme.photo(1) { PhotoArt(image: img, theme: theme) } else { ThemeArt(theme: theme, variant: 2) }
+                case .wide:
+                    ZStack(alignment: .leading) {
+                        if let img = theme.photo(2) { PhotoArt(image: img, theme: theme) } else { ThemeArt(theme: theme, variant: 3) }
+                        LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        VStack(alignment: .leading, spacing: h * 0.02) {
+                            Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
+                                .font(.system(size: h * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                                .font(.system(size: h * 0.36, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                                .minimumScaleFactor(0.5).lineLimit(1)
+                            HStack(spacing: h * 0.04) {
+                                Image(systemName: "bolt.fill")
+                                Text("\(Int(level * 100))%")
+                            }
+                            .font(.system(size: h * 0.1, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                        }
+                        .padding(.leading, w * 0.07)
+                    }
+                case .battery:
+                    theme.c0.opacity(0.82)
+                    BatterySmallFace(theme: theme, level: level, charging: true, fullText: "Full in 34 min")
+                        .frame(width: 158, height: 158).scaleEffect(w / 186)
+                case .date:
+                    theme.c0.opacity(0.82)
+                    DateFace(theme: theme, date: Date())
+                        .frame(width: 158, height: 158).scaleEffect(w / 186)
+                }
+            }
+            .frame(width: w, height: h)
+            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        }
+    }
+}
+
+/// A small fake home screen in a theme, laid out like a real setup:
+/// photo widget + battery, icons, a wide clock widget, more icons, dock.
 struct HomeScreenMock: View {
     let theme: PlugdTheme
     var showWallpaper = true
@@ -24,30 +75,23 @@ struct HomeScreenMock: View {
             let pad = w * 0.075
             let icon = (w - pad * 2) / 4 * 0.70
             let gap = (w - pad * 2 - icon * 4) / 3
+            let big = icon * 2 + gap
             let apps = PreviewApps.list
             ZStack(alignment: .top) {
                 if showWallpaper { ThemeArt(theme: theme) }
-                VStack(spacing: icon * 0.42) {
-                    Spacer().frame(height: g.size.height * 0.07)
+                VStack(spacing: icon * 0.36) {
+                    Spacer().frame(height: g.size.height * 0.065)
                     HStack(spacing: gap) {
-                        widgetTile(size: icon * 2 + gap) {
-                            BatterySmallFace(theme: theme, level: level, charging: true, fullText: "Full in 34 min")
-                        }
-                        widgetTile(size: icon * 2 + gap) {
-                            DateFace(theme: theme, date: Date())
-                        }
+                        ThemeWidgetView(theme: theme, kind: .art, level: level).frame(width: big, height: big)
+                        ThemeWidgetView(theme: theme, kind: .battery, level: level).frame(width: big, height: big)
                     }
-                    ForEach(0..<3, id: \.self) { row in
-                        HStack(spacing: showLabels ? max(0, gap - icon * 0.3) : gap) {
-                            ForEach(0..<4, id: \.self) { col in
-                                let i = row * 4 + col
-                                if i < apps.count { appCell(apps[i], icon: icon) }
-                            }
-                        }
-                    }
+                    iconRow(apps, from: 0, icon: icon, gap: gap)
+                    iconRow(apps, from: 4, icon: icon, gap: gap)
+                    ThemeWidgetView(theme: theme, kind: .wide, level: level).frame(width: w - pad * 2, height: big * 0.92)
+                    iconRow(apps, from: 8, icon: icon, gap: gap)
                     Spacer(minLength: 0)
                     dock(apps: Array(apps.dropFirst(12).prefix(4)), icon: icon, width: w - pad)
-                        .padding(.bottom, g.size.height * 0.025)
+                        .padding(.bottom, g.size.height * 0.022)
                 }
                 .padding(.horizontal, pad)
             }
@@ -55,16 +99,12 @@ struct HomeScreenMock: View {
         }
     }
 
-    private func widgetTile<C: View>(size: CGFloat, @ViewBuilder content: () -> C) -> some View {
-        content()
-            .scaleEffect(size / 158)
-            .frame(width: 158, height: 158)
-            .padding(14)
-            .frame(width: 158 + 28, height: 158 + 28)
-            .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(theme.c0.opacity(0.78)))
-            .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-            .scaleEffect(size / 186)
-            .frame(width: size, height: size)
+    private func iconRow(_ apps: [CatalogApp], from: Int, icon: CGFloat, gap: CGFloat) -> some View {
+        HStack(spacing: showLabels ? max(0, gap - icon * 0.3) : gap) {
+            ForEach(from..<from + 4, id: \.self) { i in
+                if i < apps.count { appCell(apps[i], icon: icon) }
+            }
+        }
     }
 
     private func appCell(_ app: CatalogApp, icon: CGFloat) -> some View {

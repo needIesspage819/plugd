@@ -78,6 +78,7 @@ final class AppState: ObservableObject {
     }
 
     func deleteCustomTheme(_ id: String) {
+        if let t = customThemes.first(where: { $0.id == id }), let p = t.photos { PhotoBank.delete(p) }
         customThemes.removeAll { $0.id == id }
         if themeID == id { themeID = ThemeLibrary.fallback.id }
     }

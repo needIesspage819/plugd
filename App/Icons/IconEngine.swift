@@ -21,7 +21,7 @@ struct ThemedIcon: View {
             if let custom {
                 Image(uiImage: custom).resizable().scaledToFill()
             } else {
-                IconBackground(theme: theme, style: s, size: size)
+                IconBackground(theme: theme, style: s, size: size, seed: app.id.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) })
                 glyph(for: s)
             }
         }
@@ -80,6 +80,9 @@ struct ThemedIcon: View {
                 .rotationEffect(.degrees(-8))
         case .doodle:
             content.foregroundStyle(theme.c3).rotationEffect(.degrees(-5))
+        case .photo:
+            content.foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.55), radius: size * 0.05, y: size * 0.02)
         }
     }
 }
@@ -88,9 +91,24 @@ private struct IconBackground: View {
     let theme: PlugdTheme
     let style: IconStyle
     let size: CGFloat
+    var seed: Int = 0
 
     var body: some View {
         switch style {
+        case .photo:
+            if let img = theme.photo((seed & 0x7fffffff) % 7 + 1) {
+                // A different slice of the photo for every app.
+                let k = seed & 0x7fffffff
+                Image(uiImage: img).resizable().scaledToFill()
+                    .frame(width: size * 2.6, height: size * 2.6)
+                    .offset(x: CGFloat(k % 5 - 2) * size * 0.3, y: CGFloat(k / 5 % 5 - 2) * size * 0.3)
+                    .frame(width: size, height: size)
+                    .clipped()
+                    .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.38)], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: max(1, size * 0.02)))
+            } else {
+                LinearGradient(colors: [theme.c2, theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
         case .gradient:
             LinearGradient(colors: [theme.c2, theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .overlay(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center))

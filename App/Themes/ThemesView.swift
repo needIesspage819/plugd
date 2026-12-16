@@ -6,6 +6,8 @@ struct ThemesView: View {
     @State private var search = ""
     @State private var detail: PlugdTheme?
     @State private var showMaker = false
+    @State private var showPhotoMaker = false
+    @State private var sort: ThemeSort = .hot
 
     private var list: [PlugdTheme] {
         var l = app.allThemes
@@ -17,7 +19,7 @@ struct ThemesView: View {
         }
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty { l = l.filter { $0.name.lowercased().contains(q) || $0.vibe.lowercased().contains(q) } }
-        return l
+        return ThemeSort.order(l, by: sort)
     }
 
     var body: some View {
@@ -39,7 +41,11 @@ struct ThemesView: View {
                             .buttonStyle(PressStyle())
                             .accessibilityLabel("Make a theme")
                         }
+                        sortBar(t)
                         searchBar(t)
+                        if filter == "All" || filter == "Mine" {
+                            PhotoThemeBanner(theme: t) { showPhotoMaker = true }
+                        }
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(["All", "Saved", "Mine"] + ThemeLibrary.filters.dropFirst(), id: \.self) { f in
@@ -78,11 +84,34 @@ struct ThemesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $detail) { th in ThemeDetailView(theme: th).environmentObject(app) }
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
+            .sheet(isPresented: $showPhotoMaker) { PhotoThemeMaker().environmentObject(app) }
             .onAppear {
+                if Snapshot.screen == "photo-maker" { showPhotoMaker = true }
+                if Snapshot.screen == "photo-detail" { detail = app.customThemes.first { $0.id == "photo-demo" } }
+                if Snapshot.screen == "theme-sections" { detail = ThemeLibrary.theme(id: Snapshot.themeID ?? "northPole") }
                 if Snapshot.screen == "theme-detail" || Snapshot.screen == "apply-all" { detail = ThemeLibrary.theme(id: Snapshot.themeID ?? "sunsetDrive") }
                 if Snapshot.screen == "theme-create" { showMaker = true }
             }
         }
+    }
+
+    private func sortBar(_ t: PlugdTheme) -> some View {
+        HStack(spacing: 4) {
+            ForEach(ThemeSort.allCases) { s in
+                Button {
+                    Haptics.select(); withAnimation(.snappy) { sort = s }
+                } label: {
+                    Label(s.rawValue, systemImage: s.symbol)
+                        .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
+                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                        .background(Capsule().fill(sort == s ? t.accent : .clear))
+                        .foregroundStyle(sort == s ? t.onAccent : t.ink.opacity(0.75))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(t.ink.opacity(0.07)))
     }
 
     private func searchBar(_ t: PlugdTheme) -> some View {
@@ -136,7 +165,16 @@ struct ThemeCard: View {
                     if current { badge("checkmark") }
                 }
                 .padding(8)
-            }
+                HStack(spacing: 4) {
+                    Image(systemName: theme.hasPhotos ? "photo.fill" : "livephoto")
+                    Text(theme.hasPhotos ? "PHOTO" : "LIVE")
+                }
+                .font(.system(size: 9, weight: .heavy))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7).padding(.vertical, 4)
+                .background(Capsule().fill(.black.opacity(0.45)))
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(theme.name).font(.system(.subheadline, design: theme.fontDesign, weight: .semibold)).foregroundStyle(ui.ink).lineLimit(1)
@@ -173,6 +211,7 @@ struct ThemeDetailView: View {
         ZStack {
             t.c0.ignoresSafeArea()
             ThemeArt(theme: t).opacity(0.35).blur(radius: 60).ignoresSafeArea()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
                     HStack {
@@ -209,39 +248,71 @@ struct ThemeDetailView: View {
                         if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
                     }
 
-                    HStack(spacing: 10) {
-                        spec("Icons", t.iconStyle.label, "app.fill")
-                        spec("Wallpaper", t.wallStyle.label, "photo.fill")
-                        spec("Live", t.liveScene.label, t.liveScene.symbol)
+                    Text("\(AppCatalog.all.count) icons · 4 widgets · \(t.hasPhotos ? "your photos" : "live wallpaper")")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+
+                    Color.clear.frame(height: 1).id("sections")
+                    section("Icons", action: "See all") { app.apply(t, withChargeStyle: false); app.tab = .icons; dismiss() } content: {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) {
+                                ForEach(PreviewApps.list.prefix(16)) { a in
+                                    VStack(spacing: 5) {
+                                        ThemedIcon(app: a, theme: t, size: 56)
+                                        Text(a.name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).frame(width: 62)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    section("Widgets", action: nil, run: {}) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ThemeWidgetView(theme: t, kind: .art).frame(width: 130, height: 130)
+                                ThemeWidgetView(theme: t, kind: .wide).frame(width: 276, height: 130)
+                                ThemeWidgetView(theme: t, kind: .battery).frame(width: 130, height: 130)
+                                ThemeWidgetView(theme: t, kind: .date).frame(width: 130, height: 130)
+                            }
+                        }
+                    }
+                    section("Wallpapers", action: nil, run: {}) {
+                        HStack(spacing: 12) {
+                            wallThumb("Home") { ThemeArt(theme: t) }
+                            wallThumb("Lock") { ThemeArt(theme: t, variant: 1) }
+                            wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20) }
+                        }
                     }
 
-                    VStack(spacing: 10) {
+                    HStack(spacing: 10) {
                         Button {
-                            Haptics.tap(.medium); applyAll = true
-                        } label: {
-                            Label("Put on my phone", systemImage: "wand.and.stars")
-                        }
-                        .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark))
-                        HStack(spacing: 10) {
-                            Button {
-                                Haptics.success(); app.apply(t); dismiss()
-                            } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
-                                .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
-                            Button {
-                                let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
-                                app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
-                            } label: { Label("Wallpaper", systemImage: "square.and.arrow.down") }
-                                .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
-                            Button {
-                                app.apply(t, withChargeStyle: false); app.tab = .icons; dismiss()
-                            } label: { Label("Icons", systemImage: "square.grid.2x2") }
-                                .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
-                        }
+                            Haptics.success(); app.apply(t); dismiss()
+                        } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
+                            .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
+                        Button {
+                            let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
+                            app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
+                        } label: { Label("Wallpaper", systemImage: "square.and.arrow.down") }
+                            .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                     }
-                    Spacer(minLength: 30)
+                    Spacer(minLength: 90)
                 }
                 .padding(20)
             }
+            .onAppear {
+                if Snapshot.screen == "theme-sections" || Snapshot.screen == "photo-detail" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { proxy.scrollTo("sections", anchor: .top) }
+                }
+            }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                Haptics.tap(.medium); applyAll = true
+            } label: {
+                Label("Put on my phone", systemImage: "wand.and.stars")
+            }
+            .buttonStyle(PrimaryButtonStyle(theme: theme.forcedDark))
+            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 6)
+            .background(LinearGradient(colors: [.clear, theme.c0.opacity(0.95)], startPoint: .top, endPoint: .center).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
         .presentationDragIndicator(.visible)
@@ -249,15 +320,29 @@ struct ThemeDetailView: View {
         .onAppear { if Snapshot.screen == "apply-all" { applyAll = true } }
     }
 
-    private func spec(_ title: String, _ value: String, _ symbol: String) -> some View {
+    private func section<C: View>(_ title: String, action: String?, run: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title).font(.system(size: 20, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                Spacer()
+                if let action {
+                    Button(action) { Haptics.tap(); run() }.font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+                }
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func wallThumb<C: View>(_ label: String, @ViewBuilder _ art: () -> C) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.accent)
-            Text(value).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-            Text(title).font(.caption2).foregroundStyle(.white.opacity(0.55))
+            art()
+                .aspectRatio(9 / 19.5, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.15), lineWidth: 1))
+            Text(label).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.07)))
     }
 }
 
@@ -322,7 +407,7 @@ struct ThemeMakerSheet: View {
                     }
 
                     group("Icon style") {
-                        picker(IconStyle.allCases, selected: draft.iconStyle, label: \.label) { draft.iconStyle = $0 }
+                        picker(IconStyle.allCases.filter { $0 != .photo }, selected: draft.iconStyle, label: \.label) { draft.iconStyle = $0 }
                     }
                     group("Wallpaper") {
                         picker(WallStyle.allCases, selected: draft.wallStyle, label: \.label) { draft.wallStyle = $0 }
@@ -388,5 +473,60 @@ struct ThemeMakerSheet: View {
             c = [base, mid, glow, pop]
             accent = pop
         }
+    }
+}
+
+
+/// Hot, New and Popular orders for the theme grid.
+enum ThemeSort: String, CaseIterable, Identifiable {
+    case hot = "Hot", new = "New", popular = "Popular"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .hot: return "flame.fill"
+        case .new: return "sparkles"
+        case .popular: return "star.fill"
+        }
+    }
+
+    static let popularIDs = ["northPole", "heroSplash", "neonVolt", "blockBuilder", "brainrot", "midnightGlass", "sunsetDrive",
+                             "dracula", "pixelQuest", "tokyoNeon", "catppuccin", "auraFarm", "cherryBlossom", "monoNoir",
+                             "synthwave84", "stickerBomb", "villainHour", "blockNight", "twinkle", "candyPop"]
+    private static let newIDs = (ThemeLibrary.art + ThemeLibrary.seasonal + ThemeLibrary.openSource).map(\.id)
+
+    /// Tag that is in season this month.
+    static var seasonTag: String? {
+        switch Calendar.current.component(.month, from: .now) {
+        case 11, 12: return "Christmas"
+        default: return "Seasonal"
+        }
+    }
+
+    static func order(_ list: [PlugdTheme], by sort: ThemeSort) -> [PlugdTheme] {
+        func pop(_ t: PlugdTheme) -> Int { popularIDs.firstIndex(of: t.id) ?? 500 }
+        func fresh(_ t: PlugdTheme) -> Int { t.isCustom ? -1 : (newIDs.firstIndex(of: t.id) ?? 1000) }
+        let indexed = Array(list.enumerated())
+        let out: [(offset: Int, element: PlugdTheme)]
+        switch sort {
+        case .hot:
+            let tag = seasonTag
+            out = indexed.sorted { a, b in
+                let sa = a.element.tags.contains(tag ?? "") ? 0 : 1, sb = b.element.tags.contains(tag ?? "") ? 0 : 1
+                if sa != sb { return sa < sb }
+                let pa = pop(a.element), pb = pop(b.element)
+                return pa != pb ? pa < pb : a.offset < b.offset
+            }
+        case .new:
+            out = indexed.sorted { a, b in
+                let fa = fresh(a.element), fb = fresh(b.element)
+                return fa != fb ? fa < fb : a.offset < b.offset
+            }
+        case .popular:
+            out = indexed.sorted { a, b in
+                let pa = pop(a.element), pb = pop(b.element)
+                return pa != pb ? pa < pb : a.offset < b.offset
+            }
+        }
+        return out.map(\.element)
     }
 }

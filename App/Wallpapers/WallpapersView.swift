@@ -11,8 +11,12 @@ struct WallSpec: Codable, Hashable, Identifiable {
 
 @MainActor
 enum WallpaperMaker {
+    @MainActor static var screen: UIScreen? {
+        (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.screen
+    }
+
     static var screenSize: CGSize {
-        let b = UIScreen.main.bounds.size
+        let b = screen?.bounds.size ?? .zero
         return b.width > 0 ? b : CGSize(width: 393, height: 852)
     }
 
@@ -21,7 +25,7 @@ enum WallpaperMaker {
         let s = size ?? screenSize
         let view = ThemeArt(theme: theme, style: spec.style, variant: spec.variant).frame(width: s.width, height: s.height)
         let r = ImageRenderer(content: view)
-        r.scale = UIScreen.main.scale
+        r.scale = screen?.scale ?? 3
         return r.uiImage
     }
 

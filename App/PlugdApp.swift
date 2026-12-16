@@ -94,8 +94,13 @@ struct RootView: View {
     /// GitHub screenshot runs pick a screen with launch arguments.
     private func applySnapshot() {
         guard let s = Snapshot.screen else { return }
+        if s.hasPrefix("photo-"), s != "photo-maker", let t = PhotoThemeMaker.demoTheme() {
+            app.saveCustomTheme(t); app.apply(t)
+        }
         switch s {
-        case "themes", "theme-detail", "theme-create", "apply-all": app.tab = .themes
+        case "photo-icons": app.tab = .icons
+        case "photo-detail": app.tab = .themes
+        case "themes", "theme-detail", "theme-create", "apply-all", "photo-maker", "theme-sections": app.tab = .themes
         case "icons", "icons-export": app.tab = .icons
         case "walls", "wall-detail", "live-detail": app.tab = .walls
         case "charge": app.tab = .charge

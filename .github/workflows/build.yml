@@ -119,32 +119,22 @@ jobs:
             sleep "${3:-4}"
             xcrun simctl io "$DEV" screenshot "shots/$1__$2.png" >/dev/null 2>&1
           }
-          shoot onboarding neonVolt
-          for s in home themes theme-detail theme-create icons icons-export walls wall-detail charge charging settings; do
+          for s in home themes theme-detail icons walls charging; do
             shoot "$s" neonVolt
           done
           shoot home northPole
           shoot home heroSplash
-          shoot home blockBuilder
-          shoot home brainrot
-          shoot home pixelQuest
           shoot home sketchbook
+          shoot home brainrot
           shoot themes northPole
           shoot theme-detail heroSplash
-          shoot theme-detail blockNight
-          shoot apply-all northPole
-          shoot walls northPole
-          shoot live-detail northPole 5
-          shoot live-detail twinkle 5
-          shoot live-detail haunt 5
-          shoot live-detail countdown 6
+          shoot theme-sections northPole 6
+          shoot theme-sections blockBuilder 6
+          shoot photo-maker neonVolt 7
+          shoot photo-home neonVolt 7
+          shoot photo-icons neonVolt 7
+          shoot photo-detail neonVolt 7
           shoot icons heroSplash
-          shoot icons blockBuilder
-          shoot icons pixelQuest
-          shoot icons stickerBomb
-          shoot icons sketchbook
-          shoot charging northPole 5
-          shoot home dracula
           ls -l shots
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 

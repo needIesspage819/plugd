@@ -27,6 +27,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var tipIndex = 0
     @State private var seasonOpen: PlugdTheme?
+    @State private var photoMaker = false
 
     private let tips = [
         ("hand.tap.fill", "Hold any theme to save or apply it fast."),
@@ -50,6 +51,7 @@ struct HomeView: View {
                             batteryCard(t)
                             signingCard(t)
                         }
+                        PhotoThemeBanner(theme: t) { photoMaker = true }
                         SectionHeader(theme: t, title: "Quick actions")
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             action(t, "Shuffle theme", "shuffle", "Try a random look") { shuffle() }
@@ -69,6 +71,7 @@ struct HomeView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
+            .sheet(isPresented: $photoMaker) { PhotoThemeMaker().environmentObject(app) }
             .onAppear { if Snapshot.screen == "settings" { showSettings = true } }
         }
     }
@@ -142,7 +145,7 @@ struct HomeView: View {
         Button { app.tab = .themes } label: {
             ZStack(alignment: .bottomLeading) {
                 ThemeArt(theme: t).frame(height: 210)
-                LinearGradient(colors: [.clear, .black.opacity(t.isDark ? 0.35 : 0.55)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black.opacity(0.45), location: 0.6), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("NOW USING").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.7))
