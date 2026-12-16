@@ -16,6 +16,7 @@ struct PhotoThemeMaker: View {
     @State private var saved = false
     @State private var applyAll = false
     @State private var page = 0
+    @State private var showOnline = false
     @State private var themeID = "photo-" + UUID().uuidString.prefix(8).lowercased()
 
     private let looks: [IconStyle] = [.photo, .real3D, .glass, .neon, .gradient, .sticker, .comic, .mono]
@@ -35,7 +36,7 @@ struct PhotoThemeMaker: View {
 
     /// Stand-in photos for screenshot runs, which have no camera roll.
     @MainActor static func demoImages() -> [UIImage] {
-        ["heroSplash", "northPole", "pixelQuest", "brainrot"].compactMap { id in
+        ThemeLibrary.gallery.prefix(4).map(\.id).compactMap { id in
             let r = ImageRenderer(content: ThemeArt(theme: ThemeLibrary.theme(id: id), variant: 1).frame(width: 400, height: 860))
             r.scale = 2
             return r.uiImage
@@ -91,6 +92,7 @@ struct PhotoThemeMaker: View {
             if let t = app.customThemes.first(where: { $0.id == themeID }) { ApplyAllSheet(theme: t).environmentObject(app) }
         }
         .task { if Snapshot.screen == "photo-maker" { await loadDemo() } }
+        .sheet(isPresented: $showOnline) { OnlinePhotosView { imgs in store(imgs) } }
     }
 
     // MARK: Parts
@@ -116,7 +118,12 @@ struct PhotoThemeMaker: View {
                     .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
                     .background(Capsule().fill(Color.accentColor)).foregroundStyle(.white)
             }
-            Text("Photos stay on this phone.").font(.caption).foregroundStyle(.secondary)
+            Button { showOnline = true } label: {
+                Label("Find photos online", systemImage: "globe")
+                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(Capsule().fill(Color.primary.opacity(0.08))).foregroundStyle(.primary)
+            }
+            Text("Your own photos stay on this phone.").font(.caption).foregroundStyle(.secondary)
         }
         .padding(.top, 20)
     }
@@ -136,6 +143,7 @@ struct PhotoThemeMaker: View {
             HStack {
                 Text("YOUR PHOTOS").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Spacer()
+                Button("Online") { showOnline = true }.font(.subheadline.weight(.semibold))
                 PhotosPicker(selection: $picks, maxSelectionCount: 6, matching: .images) {
                     Text("Change").font(.subheadline.weight(.semibold))
                 }

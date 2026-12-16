@@ -8,11 +8,24 @@ struct LiveFrame: View {
     let t: Double
 
     var body: some View {
-        if scene == .liquid {
-            LiquidMesh(theme: theme, t: t)
-        } else {
-            Canvas(rendersAsynchronously: false) { ctx, size in
-                LiveDraw.draw(scene, theme: theme, t: t, ctx: &ctx, size: size)
+        ZStack {
+            if let img = theme.photo(0) {
+                // Real wallpaper with a slow drift; the effect plays on top.
+                GeometryReader { g in
+                    Image(uiImage: img).resizable().scaledToFill()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .scaleEffect(1.08 + 0.05 * sin(t * 0.09))
+                        .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
+                        .frame(width: g.size.width, height: g.size.height)
+                        .clipped()
+                }
+            }
+            if scene == .liquid {
+                if !theme.hasPhotos { LiquidMesh(theme: theme, t: t) }
+            } else {
+                Canvas(rendersAsynchronously: false) { ctx, size in
+                    LiveDraw.draw(scene, theme: theme, t: t, ctx: &ctx, size: size)
+                }
             }
         }
     }
@@ -58,7 +71,8 @@ enum LiveDraw {
         return Double(x % 1_000_000) / 1_000_000
     }
 
-    static func bg(_ ctx: inout GraphicsContext, _ size: CGSize, _ colors: [Color]) {
+    static func bg(_ ctx: inout GraphicsContext, _ size: CGSize, skip: Bool = false, _ colors: [Color]) {
+        if skip { return }
         ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
     }
 
@@ -73,12 +87,13 @@ enum LiveDraw {
 
     static func draw(_ scene: LiveScene, theme th: PlugdTheme, t: Double, ctx: inout GraphicsContext, size: CGSize) {
         let w = size.width, h = size.height
+        let photo = th.hasPhotos
         switch scene {
         case .liquid:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
 
         case .snowfall:
-            bg(&ctx, size, th.isDark ? [th.c0, th.c1] : [th.c1, th.c0.mix(with: th.c2, by: 0.3)])
+            bg(&ctx, size, skip: photo, th.isDark ? [th.c0, th.c1] : [th.c1, th.c0.mix(with: th.c2, by: 0.3)])
             glow(&ctx, CGPoint(x: w * 0.7, y: h * 0.18), w * 0.45, th.c3.opacity(0.25))
             for i in 0..<170 {
                 let depth = r(i, 1)
@@ -97,7 +112,7 @@ enum LiveDraw {
             ctx.fill(drift, with: .color(.white.opacity(0.92)))
 
         case .holidayLights:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             let palette = [th.c2, th.c3, th.accent, Color(hex: "FFE7A3")]
             for row in 0..<4 {
                 let y0 = h * (0.1 + 0.22 * Double(row))
@@ -122,7 +137,7 @@ enum LiveDraw {
             }
 
         case .fireworks:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             let period = 2.6
             for b in 0..<5 {
                 let offset = Double(b) * period / 5 * 2
@@ -155,7 +170,7 @@ enum LiveDraw {
             }
 
         case .aurora:
-            bg(&ctx, size, [th.c0, th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c0, th.c1])
             for i in 0..<120 {
                 let tw = 0.5 + 0.5 * sin(t * (1 + r(i, 1) * 2) + r(i, 2) * 9)
                 dot(&ctx, CGPoint(x: r(i, 3) * w, y: r(i, 4) * h * 0.7), 0.6 + r(i, 5) * 1.2, .white.opacity(0.25 + 0.6 * tw))
@@ -185,7 +200,7 @@ enum LiveDraw {
             ctx.fill(ground, with: .color(th.c0))
 
         case .fireflies:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             ctx.drawLayer { l in
                 l.blendMode = .plusLighter
                 for i in 0..<46 {
@@ -199,7 +214,7 @@ enum LiveDraw {
             }
 
         case .starfield:
-            bg(&ctx, size, [th.c0, th.c1.mix(with: th.c0, by: 0.5)])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1.mix(with: th.c0, by: 0.5)])
             let center = CGPoint(x: w / 2, y: h * 0.42)
             for i in 0..<220 {
                 let z = 1 - ((r(i, 1) + t * 0.12).truncatingRemainder(dividingBy: 1))
@@ -215,7 +230,7 @@ enum LiveDraw {
             }
 
         case .rain:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             // City lights, out of focus
             ctx.drawLayer { l in
                 l.addFilter(.blur(radius: w * 0.02))
@@ -243,7 +258,7 @@ enum LiveDraw {
             }
 
         case .embers:
-            bg(&ctx, size, [th.c0, th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c0, th.c1])
             glow(&ctx, CGPoint(x: w / 2, y: h * 1.05), w * 0.9, th.c2.opacity(0.55 + 0.08 * sin(t * 3)))
             ctx.drawLayer { l in
                 l.blendMode = .plusLighter
@@ -260,7 +275,7 @@ enum LiveDraw {
             }
 
         case .lava:
-            bg(&ctx, size, [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             ctx.drawLayer { l in
                 l.addFilter(.alphaThreshold(min: 0.5, color: th.accent))
                 l.addFilter(.blur(radius: w * 0.05))
@@ -279,7 +294,7 @@ enum LiveDraw {
             }
 
         case .petals, .leaves, .hearts:
-            bg(&ctx, size, th.isDark ? [th.c0, th.c1] : [th.c0, th.c1])
+            bg(&ctx, size, skip: photo, th.isDark ? [th.c0, th.c1] : [th.c0, th.c1])
             let rising = scene == .hearts
             let colors: [Color] = scene == .leaves ? [th.c2, th.accent, th.c3] : [th.c3, th.accent, th.c2]
             for i in 0..<48 {
