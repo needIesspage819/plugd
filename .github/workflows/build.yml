@@ -35,7 +35,7 @@ jobs:
 
       - name: Build
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project Plugd.xcodeproj \
             -scheme Plugd \
@@ -47,8 +47,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | tee build.log | grep -E "error:|warning: .*Plugd|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos/Plugd.app
+            build > build.log 2>&1
+          code=$?
+          tail -5 build.log
+          ERRS=$(grep -E "error:" build.log | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -60)
+          if [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
+            [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
+            MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
+            echo "::error title=Build errors::$MSG"
+            exit 1
+          fi
+          grep -E "warning: " build.log | grep -E "/(App|Shared|Widgets)/" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -30 > warnings.txt
+          if [ -s warnings.txt ]; then
+            MSG=$(python3 -c "import sys;print(open('warnings.txt').read().replace('%','%25').replace('\n','%0A'))")
+            echo "::warning title=Build warnings::$MSG"
+          fi
 
       - name: Pack IPA
         run: |
@@ -81,8 +94,8 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath simbuild \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
-            build | tee sim.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          test -d simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+            build > sim.log 2>&1
+          grep -q "BUILD SUCCEEDED" sim.log || { grep -E "error:" sim.log | sort -u | head -20; echo "::error title=Sim build failed::$(grep -E 'error:' sim.log | sort -u | head -5 | tr '\n' ' ')"; exit 1; }
 
       - name: Screenshots
         if: steps.sim.outcome == 'success'
@@ -116,6 +129,22 @@ jobs:
           shoot icons vaporwave
           shoot charge borealis
           ls -l shots
+          echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
+
+      - name: Save screenshots to repo
+        if: steps.sim.outcome == 'success'
+        continue-on-error: true
+        run: |
+          mkdir -p docs/shots
+          rm -f docs/shots/*.jpg
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 72 -Z 1000 "$f" --out "docs/shots/$(basename "${f%.png}").jpg" >/dev/null
+          done
+          git config user.name "plugd-ci"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/shots
+          git commit -qm "Screenshots for ${GITHUB_SHA::7} [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
 
       - name: Upload screenshots
         if: always()
