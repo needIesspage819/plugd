@@ -174,7 +174,8 @@ struct ThemeCard: View {
                 .padding(.horizontal, 7).padding(.vertical, 4)
                 .background(Capsule().fill(.black.opacity(0.45)))
                 .padding(8)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(theme.name).font(.system(.subheadline, design: theme.fontDesign, weight: .semibold)).foregroundStyle(ui.ink).lineLimit(1)
