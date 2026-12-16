@@ -56,13 +56,14 @@ final class AppState: ObservableObject {
         if Snapshot.isOn {
             onboarded = Snapshot.screen != "onboarding"
             themeID = Snapshot.themeID ?? ThemeLibrary.fallback.id
-            favorites = ["neonVolt", "sunsetDrive", "borealis"]
-            recent = ["northPole", "heroSplash", "blockBuilder", "dracula"]
+            let g = ThemeLibrary.gallery.map(\.id)
+            favorites = Array(g.suffix(3))
+            recent = Array(g.prefix(4))
         }
     }
 
     var theme: PlugdTheme { ThemeLibrary.theme(id: themeID, custom: customThemes) }
-    var allThemes: [PlugdTheme] { customThemes + ThemeLibrary.all }
+    var allThemes: [PlugdTheme] { customThemes + ThemeLibrary.gallery }
 
     func apply(_ theme: PlugdTheme, withChargeStyle: Bool = true) {
         let previous = themeID

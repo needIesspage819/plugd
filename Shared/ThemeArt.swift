@@ -24,7 +24,7 @@ struct ThemeArt: View {
         GeometryReader { geo in
             ZStack {
                 if style == nil || style == theme.wallStyle, let img = theme.photo(variant) {
-                    PhotoArt(image: img, theme: theme, variant: variant)
+                    PhotoArt(image: img, theme: theme, variant: (theme.photos?.count ?? 0) > variant ? 0 : variant)
                 } else {
                 switch s {
                 case .mesh: MeshArt(theme: theme, variant: variant)
@@ -684,7 +684,13 @@ struct PhotoArt: View {
     var variant: Int = 0
     var body: some View {
         GeometryReader { g in
+            let zoom: CGFloat = variant == 0 ? 1 : 1.25 + CGFloat(variant % 3) * 0.2
+            let dx: CGFloat = variant == 0 ? 0 : CGFloat([-0.12, 0.1, 0.0, 0.14][variant % 4]) * g.size.width
+            let dy: CGFloat = variant == 0 ? 0 : CGFloat([0.08, -0.1, 0.12, -0.04][variant % 4]) * g.size.height
             Image(uiImage: image).resizable().scaledToFill()
+                .frame(width: g.size.width, height: g.size.height)
+                .scaleEffect(zoom)
+                .offset(x: dx, y: dy)
                 .frame(width: g.size.width, height: g.size.height)
                 .clipped()
                 .overlay(LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.32)], startPoint: .top, endPoint: .bottom))

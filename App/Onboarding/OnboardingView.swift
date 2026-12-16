@@ -8,7 +8,7 @@ struct OnboardingView: View {
 
     private let pages: [(String, String, String)] = [
         ("paintpalette.fill", "Make it yours", "18 ready themes, or build your own in a minute."),
-        ("square.grid.2x2.fill", "Icons for 400+ apps, 69 themes", "Themed icons that open your real apps. Hide the names for a clean look."),
+        ("square.grid.2x2.fill", "Icons for 1,000 apps and real art themes", "Themed icons that open your real apps. Hide the names for a clean look."),
         ("bolt.fill", "Charging, upgraded", "Live % and time to full on your Lock Screen, plus a full-screen show when you plug in.")
     ]
 
@@ -43,7 +43,7 @@ struct OnboardingView: View {
                         Text("You can change it any time.").foregroundStyle(.white.opacity(0.8))
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
-                                ForEach(ThemeLibrary.all) { th in
+                                ForEach(ThemeLibrary.gallery) { th in
                                     Button { Haptics.select(); pick = th.id } label: {
                                         VStack(spacing: 6) {
                                             ThemeArt(theme: th).frame(width: 90, height: 150)

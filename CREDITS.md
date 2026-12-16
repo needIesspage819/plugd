@@ -31,3 +31,9 @@ App names belong to their owners. Plugd only makes shortcuts that open them.
 ## Photo themes
 
 Photo themes use only pictures you pick on your phone. They stay in the app on your phone and are never uploaded.
+
+## 3D icon art
+Icon art comes from Microsoft Fluent Emoji 3D (https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c) Microsoft Corporation.
+
+## Theme wallpapers
+AI-made wallpapers were generated for this app.

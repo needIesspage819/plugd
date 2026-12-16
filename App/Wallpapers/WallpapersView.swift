@@ -62,6 +62,11 @@ struct WallpapersView: View {
         let themes = showAllThemes ? state.allThemes : [theme]
         var out: [WallSpec] = []
         for t in themes {
+            if t.hasPhotos && style == nil {
+                let n = showAllThemes ? 1 : max(1, t.photos?.count ?? 1)
+                for v in 0..<n { out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: v)) }
+                continue
+            }
             let styles = style.map { [$0] } ?? WallStyle.allCases
             for s in styles {
                 let variants = showAllThemes ? [0] : [0, 1, 2]

@@ -120,21 +120,19 @@ jobs:
             xcrun simctl io "$DEV" screenshot "shots/$1__$2.png" >/dev/null 2>&1
           }
           for s in home themes theme-detail icons walls charging; do
-            shoot "$s" neonVolt
+            shoot "$s" tokyoNeon
+          done
+          for t in northPole tokyoNeon brainrot; do
+            shoot preview-home "$t"
+            shoot preview-lock "$t"
           done
           shoot home northPole
-          shoot home heroSplash
-          shoot home sketchbook
           shoot home brainrot
-          shoot themes northPole
-          shoot theme-detail heroSplash
           shoot theme-sections northPole 6
-          shoot theme-sections blockBuilder 6
-          shoot photo-maker neonVolt 7
-          shoot photo-home neonVolt 7
+          shoot theme-sections brainrot 6
+          shoot icons northPole
+          shoot icons brainrot
           shoot photo-icons neonVolt 7
-          shoot photo-detail neonVolt 7
-          shoot icons heroSplash
           ls -l shots
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 

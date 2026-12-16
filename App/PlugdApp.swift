@@ -64,7 +64,11 @@ struct RootView: View {
     var body: some View {
         let t = app.theme
         ZStack(alignment: .top) {
-            if app.onboarded {
+            if Snapshot.screen == "preview-home" {
+                ZStack { ThemeArt(theme: t); HomeScreenMock(theme: t, showWallpaper: false) }.ignoresSafeArea()
+            } else if Snapshot.screen == "preview-lock" {
+                ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
+            } else if app.onboarded {
                 TabView(selection: $app.tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }
                     Tab("Themes", systemImage: "paintpalette.fill", value: AppTab.themes) { ThemesView() }

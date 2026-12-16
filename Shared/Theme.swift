@@ -3,10 +3,11 @@ import SwiftUI
 // MARK: - Style choices
 
 enum IconStyle: String, CaseIterable, Codable, Identifiable {
-    case gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle, photo
+    case real3D, gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle, photo
     var id: String { rawValue }
     var label: String {
         switch self {
+        case .real3D: return "3D"
         case .gradient: return "Gradient"
         case .glass: return "Glass"
         case .neon: return "Neon"
@@ -208,7 +209,13 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
 // MARK: - Library
 
 enum ThemeLibrary {
-    static let all: [PlugdTheme] = core + seasonal + art + openSource
+    /// Every built-in theme, with its real art when the app ships some.
+    static let all: [PlugdTheme] = (core + seasonal + art + openSource).map(StockArt.dress)
+    /// Themes shown in the app: only ones with real wallpapers (no drawn art).
+    static let gallery: [PlugdTheme] = {
+        let g = all.filter(\.hasPhotos)
+        return g.isEmpty ? all : g
+    }()
 
     static let core: [PlugdTheme] = [
         PlugdTheme(id: "neonVolt", name: "Neon Volt", vibe: "Electric lime on deep navy",
@@ -285,7 +292,7 @@ enum ThemeLibrary {
                    tags: ["Dark", "Warm"]),
     ]
 
-    static var fallback: PlugdTheme { all[0] }
+    static var fallback: PlugdTheme { gallery[0] }
 
     static func theme(id: String, custom: [PlugdTheme] = []) -> PlugdTheme {
         custom.first { $0.id == id } ?? all.first { $0.id == id } ?? fallback

@@ -1,0 +1,283 @@
+import SwiftUI
+import UIKit
+
+/// Real art that ships inside the app: theme wallpapers (AI-made and photos) and 3D icon art
+/// (Microsoft Fluent Emoji 3D, MIT license). The widget extension reads it from the app around it.
+enum StockArt {
+    static let bundle: Bundle = {
+        let u = Bundle.main.bundleURL
+        if u.pathExtension == "appex", let b = Bundle(url: u.deletingLastPathComponent().deletingLastPathComponent()) { return b }
+        return .main
+    }()
+
+    /// Theme id -> photo names, like "b:northPole", "b:northPole_1". First is the wallpaper.
+    static let themePhotos: [String: [String]] = {
+        let urls = bundle.urls(forResourcesWithExtension: "jpg", subdirectory: "Photos") ?? []
+        var out: [String: [String]] = [:]
+        for u in urls {
+            let name = u.deletingPathExtension().lastPathComponent
+            let id = name.split(separator: "_").first.map(String.init) ?? name
+            out[id, default: []].append(name)
+        }
+        return out.mapValues { $0.sorted().map { "b:" + $0 } }
+    }()
+
+    static func photo(_ name: String) -> UIImage? {
+        guard let u = bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos") else { return nil }
+        return UIImage(contentsOfFile: u.path)
+    }
+
+    /// Gives a built-in theme its real wallpaper and 3D icons.
+    static func dress(_ t: PlugdTheme) -> PlugdTheme {
+        guard let p = themePhotos[t.id] else { return t }
+        var t = t
+        t.photos = p
+        t.iconStyle = .real3D
+        return t
+    }
+
+    // MARK: 3D icon art
+
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 300
+        return c
+    }()
+
+    static func icon3D(_ slug: String) -> UIImage? {
+        if let i = cache.object(forKey: slug as NSString) { return i }
+        guard let u = bundle.url(forResource: slug, withExtension: "png", subdirectory: "Icons3D"),
+              let i = UIImage(contentsOfFile: u.path) else { return nil }
+        cache.setObject(i, forKey: slug as NSString)
+        return i
+    }
+
+    static func icon3D(for app: CatalogAppRef) -> UIImage? {
+        icon3D(slug(id: app.id, name: app.name, symbol: app.symbol))
+    }
+
+    static func slug(id: String, name: String, symbol: String) -> String {
+        if let s = byApp[id] { return s }
+        let n = name.lowercased()
+        for (word, s) in byWord where n.contains(word) { return s }
+        return bySymbol[symbol] ?? "sparkles"
+    }
+
+    private static let byApp: [String: String] = [
+        "plugd": "high_voltage", "phone": "telephone_receiver", "messages": "speech_balloon", "mail": "envelope",
+        "safari": "compass", "camera": "camera", "photos": "sunflower", "settings": "gear", "clock": "alarm_clock",
+        "weather": "sun_behind_cloud", "maps": "world_map", "notes": "spiral_notepad", "reminders": "check_mark_button",
+        "calendar": "spiral_calendar", "calculator": "abacus", "music": "musical_notes", "appstore": "shopping_bags",
+        "wallet": "purse", "health": "red_heart", "facetime": "video_camera", "files": "file_folder", "books": "books",
+        "podcasts": "studio_microphone", "tv": "television", "findmy": "round_pushpin", "shortcuts": "magic_wand",
+        "chatgpt": "robot", "claude": "sparkles", "gemini": "sparkles", "copilot": "robot", "grok": "robot",
+        "discord": "joystick", "roblox": "video_game", "minecraft": "package", "fortnite": "joystick",
+        "netflix": "popcorn", "spotify": "headphone", "whatsapp": "telephone_receiver", "x": "bird", "twitter": "bird",
+        "reddit": "alien_monster", "pinterest": "pushpin", "amazon": "package", "uber": "taxi", "lyft": "taxi",
+        "doordash": "takeout_box", "ubereats": "takeout_box", "grubhub": "takeout_box", "snapchat": "ghost",
+        "instagram": "camera_with_flash", "tiktok": "musical_notes", "youtube": "television", "twitch": "joystick",
+        "steam": "joystick", "xbox": "video_game", "playstation": "video_game", "cashapp": "dollar_banknote",
+        "venmo": "dollar_banknote", "paypal": "money_bag", "duolingo": "owl", "chess": "chess_pawn", "chesscom": "chess_pawn",
+        "starbucks": "hot_beverage", "dunkin": "doughnut", "mcdonalds": "french_fries", "kfc": "poultry_leg",
+        "chickfila": "poultry_leg", "popeyes": "poultry_leg", "tacobell": "taco", "chipotle": "burrito",
+        "subway": "bagel", "subwaysurfers": "kick_scooter", "amongus": "alien_monster", "candycrush": "candy",
+        "angrybirds": "bird", "pokemongo": "game_die", "geometrydash": "gem_stone", "clashroyale": "crown",
+        "clashofclans": "crown", "brawlstars": "bomb", "genshin": "crystal_ball", "tinder": "fire", "hinge": "sparkling_heart",
+        "bumble": "honeybee", "strava": "running_shoe", "nike": "running_shoe", "airbnb": "house", "booking": "hotel",
+        "expedia": "airplane", "googlemaps": "world_map", "waze": "automobile", "gmail": "envelope", "outlook": "envelope",
+        "googledrive": "file_folder", "dropbox": "package", "notion": "memo", "slack": "speech_balloon", "zoom": "video_camera",
+        "teams": "busts_in_silhouette", "telegram": "airplane", "signal": "speech_balloon", "messenger": "speech_balloon",
+        "facebook": "busts_in_silhouette", "linkedin": "briefcase", "threads": "thought_balloon", "bereal": "camera",
+        "capcut": "scissors", "canva": "artist_palette", "lightroom": "camera_with_flash", "procreate": "paintbrush",
+        "shazam": "musical_notes", "soundcloud": "cloud", "applemusic": "musical_notes", "kindle": "books",
+        "audible": "headphone", "target": "bullseye", "walmart": "shopping_cart", "ebay": "label", "etsy": "yarn",
+        "shein": "dress", "temu": "shopping_bags", "nasa": "rocket", "spacex": "rocket", "robinhood": "chart_increasing",
+        "coinbase": "coin", "webull": "chart_increasing", "fidelity": "chart_increasing", "chime": "bank",
+        "googlephotos": "framed_picture", "translate": "globe_with_meridians", "googletranslate": "globe_with_meridians",
+        "compass": "compass", "flashlight": "flashlight", "measure": "straight_ruler", "voicememos": "studio_microphone",
+        "journal": "closed_book", "passwords": "key", "magnifier": "magnifying_glass_tilted_left", "translateapple": "globe_with_meridians",
+    ]
+
+    private static let byWord: [(String, String)] = [
+        ("pizza", "pizza"), ("burger", "hamburger"), ("taco", "taco"), ("chicken", "poultry_leg"), ("wings", "poultry_leg"),
+        ("coffee", "hot_beverage"), ("cafe", "hot_beverage"), ("donut", "doughnut"), ("sushi", "sushi"), ("boba", "bubble_tea"),
+        ("tea", "teacup_without_handle"), ("ice cream", "ice_cream"), ("cookie", "cookie"), ("bank", "bank"),
+        ("airline", "airplane"), ("air", "airplane"), ("hotel", "hotel"), ("bus", "bus"), ("train", "train"), ("rail", "train"),
+        ("bike", "bicycle"), ("scooter", "kick_scooter"), ("car", "automobile"), ("ai", "robot"), ("vpn", "locked"),
+        ("weather", "sun_behind_cloud"), ("radar", "cloud_with_lightning"), ("sleep", "crescent_moon"), ("pet", "dog_face"),
+        ("dog", "dog_face"), ("cat", "cat_face"), ("bird", "bird"), ("owl", "owl"), ("chess", "chess_pawn"), ("dice", "game_die"),
+        ("golf", "flag_in_hole"), ("tennis", "tennis"), ("bowling", "bowling"), ("racing", "racing_car"), ("moto", "motorcycle"),
+        ("fish", "fishing_pole"), ("ski", "skis"), ("camp", "tent"), ("space", "rocket"), ("star", "star"), ("sky", "milky_way"),
+        ("plant", "leaf_fluttering_in_wind"), ("flower", "sunflower"), ("cake", "shortcake"), ("bread", "croissant"), ("bagel", "bagel"),
+    ]
+
+    private static let bySymbol: [String: String] = [
+        "airplane": "airplane",
+        "antenna.radiowaves.left.and.right": "antenna_bars",
+        "applelogo": "red_apple",
+        "applewatch": "watch",
+        "arrow.down.app.fill": "inbox_tray",
+        "arrow.left.arrow.right": "counterclockwise_arrows_button",
+        "arrow.triangle.2.circlepath": "counterclockwise_arrows_button",
+        "arrow.up.right.circle.fill": "outbox_tray",
+        "bag.fill": "shopping_bags",
+        "baseball.fill": "baseball",
+        "basketball.fill": "basketball",
+        "bed.double.fill": "bed",
+        "bicycle": "bicycle",
+        "bird.fill": "bird",
+        "bitcoinsign.circle.fill": "coin",
+        "bolt.fill": "high_voltage",
+        "book.closed.fill": "closed_book",
+        "book.fill": "books",
+        "briefcase.fill": "briefcase",
+        "bubble.left.and.bubble.right.fill": "speech_balloon",
+        "bubble.left.fill": "speech_balloon",
+        "building.columns.fill": "classical_building",
+        "bus.fill": "bus",
+        "calendar": "spiral_calendar",
+        "camera.aperture": "camera_with_flash",
+        "camera.fill": "camera",
+        "car.fill": "automobile",
+        "cart.fill": "shopping_cart",
+        "chart.bar.fill": "bar_chart",
+        "chart.line.uptrend.xyaxis": "chart_increasing",
+        "chart.pie.fill": "bar_chart",
+        "checkmark.circle.fill": "check_mark_button",
+        "chevron.left.forwardslash.chevron.right": "laptop",
+        "circle.fill": "doughnut",
+        "cloud.bolt.fill": "cloud_with_lightning",
+        "cloud.sun.fill": "sun_behind_cloud",
+        "creditcard.fill": "credit_card",
+        "cross.case.fill": "hospital",
+        "crown.fill": "crown",
+        "cube.fill": "package",
+        "cup.and.saucer.fill": "hot_beverage",
+        "desktopcomputer": "desktop_computer",
+        "divide.circle.fill": "abacus",
+        "doc.on.clipboard.fill": "clipboard",
+        "doc.richtext.fill": "page_facing_up",
+        "doc.text.fill": "memo",
+        "doc.viewfinder": "page_with_curl",
+        "dollarsign.circle.fill": "money_bag",
+        "drop.fill": "droplet",
+        "dumbbell.fill": "flexed_biceps",
+        "envelope.fill": "envelope",
+        "externaldrive.fill": "floppy_disk",
+        "face.smiling.fill": "smiling_face_with_smiling_eyes",
+        "figure.boxing": "boxing_glove",
+        "figure.golf": "flag_in_hole",
+        "figure.run": "running_shoe",
+        "figure.wrestling": "trophy",
+        "film.fill": "film_frames",
+        "fish.fill": "tropical_fish",
+        "flag.checkered": "chequered_flag",
+        "flame.fill": "fire",
+        "flashlight.on.fill": "flashlight",
+        "folder.fill": "file_folder",
+        "football.fill": "american_football",
+        "fork.knife": "fork_and_knife_with_plate",
+        "function": "abacus",
+        "gamecontroller.fill": "video_game",
+        "gauge.with.dots.needle.67percent": "stopwatch",
+        "gift.fill": "wrapped_gift",
+        "globe": "globe_showing_americas",
+        "graduationcap.fill": "graduation_cap",
+        "guitars.fill": "guitar",
+        "hammer.fill": "hammer",
+        "headphones": "headphone",
+        "heart.fill": "red_heart",
+        "hexagon.fill": "honeybee",
+        "hockey.puck.fill": "ice_hockey",
+        "hourglass": "hourglass_done",
+        "house.fill": "house",
+        "key.fill": "key",
+        "keyboard.fill": "keyboard",
+        "leaf.fill": "leaf_fluttering_in_wind",
+        "level.fill": "triangular_ruler",
+        "lightbulb.fill": "light_bulb",
+        "list.bullet": "clipboard",
+        "location.fill": "round_pushpin",
+        "lock.shield.fill": "locked",
+        "map.fill": "world_map",
+        "message.fill": "speech_balloon",
+        "mic.fill": "studio_microphone",
+        "moon.fill": "crescent_moon",
+        "moon.stars.fill": "milky_way",
+        "mountain.2.fill": "mountain",
+        "music.mic": "microphone",
+        "music.note": "musical_notes",
+        "network": "globe_with_meridians",
+        "newspaper.fill": "newspaper",
+        "paintbrush.fill": "paintbrush",
+        "paintpalette.fill": "artist_palette",
+        "parkingsign.circle.fill": "p_button",
+        "pawprint.fill": "paw_prints",
+        "pencil": "pencil",
+        "person.2.fill": "people_hugging",
+        "person.3.fill": "busts_in_silhouette",
+        "phone.fill": "telephone_receiver",
+        "pianokeys": "musical_keyboard",
+        "pills.fill": "pill",
+        "pin.fill": "pushpin",
+        "play.rectangle.fill": "clapper_board",
+        "play.tv.fill": "television",
+        "plus.forwardslash.minus": "abacus",
+        "popcorn.fill": "popcorn",
+        "powerplug.fill": "electric_plug",
+        "qrcode": "mobile_phone",
+        "qrcode.viewfinder": "magnifying_glass_tilted_left",
+        "questionmark.bubble.fill": "red_question_mark",
+        "questionmark.circle.fill": "red_question_mark",
+        "radio.fill": "radio",
+        "rectangle.on.rectangle": "framed_picture",
+        "rectangle.stack.fill": "card_index_dividers",
+        "ruler.fill": "straight_ruler",
+        "scissors": "scissors",
+        "scope": "bullseye",
+        "scribble": "snake",
+        "shield.fill": "shield",
+        "shippingbox.fill": "package",
+        "signature": "fountain_pen",
+        "snowflake": "snowflake",
+        "soccerball": "soccer_ball",
+        "sparkles": "sparkles",
+        "speaker.wave.2.fill": "speaker_high_volume",
+        "speedometer": "stopwatch",
+        "sportscourt.fill": "sports_medal",
+        "square.grid.2x2.fill": "puzzle_piece",
+        "square.grid.3x3.fill": "input_numbers",
+        "star.fill": "star",
+        "storefront.fill": "convenience_store",
+        "suit.spade.fill": "spade_suit",
+        "sun.max.fill": "sun",
+        "swift": "bird",
+        "tablecells.fill": "spiral_notepad",
+        "tag.fill": "label",
+        "takeoutbag.and.cup.and.straw.fill": "takeout_box",
+        "target": "bullseye",
+        "terminal.fill": "laptop",
+        "textformat": "input_latin_letters",
+        "thermometer.medium": "thermometer",
+        "ticket.fill": "ticket",
+        "triangle.fill": "gem_stone",
+        "trophy.fill": "trophy",
+        "tshirt.fill": "running_shirt",
+        "tv.fill": "television",
+        "video.fill": "video_camera",
+        "wallet.pass.fill": "purse",
+        "wand.and.stars": "magic_wand",
+        "water.waves": "water_wave",
+        "waveform": "control_knobs",
+        "wifi": "satellite_antenna",
+        "wind": "wind_face",
+        "wrench.and.screwdriver.fill": "hammer_and_wrench",
+    ]
+}
+
+/// Just what 3D art lookup needs, so the widget extension doesn't need the app catalog.
+protocol CatalogAppRef {
+    var id: String { get }
+    var name: String { get }
+    var symbol: String { get }
+}

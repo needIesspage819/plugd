@@ -18,7 +18,7 @@ struct PhotoThemeMaker: View {
     @State private var page = 0
     @State private var themeID = "photo-" + UUID().uuidString.prefix(8).lowercased()
 
-    private let looks: [IconStyle] = [.photo, .glass, .neon, .gradient, .sticker, .comic, .mono]
+    private let looks: [IconStyle] = [.photo, .real3D, .glass, .neon, .gradient, .sticker, .comic, .mono]
 
     private var draft: PlugdTheme? {
         guard !names.isEmpty else { return nil }

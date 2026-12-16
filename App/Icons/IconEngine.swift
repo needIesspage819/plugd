@@ -31,6 +31,17 @@ struct ThemedIcon: View {
 
     @ViewBuilder
     private func glyph(for s: IconStyle) -> some View {
+        if s == .real3D, !monogram, let art = StockArt.icon3D(for: app) {
+            Image(uiImage: art).resizable().interpolation(.high)
+                .frame(width: size * 0.7, height: size * 0.7)
+                .shadow(color: .black.opacity(0.4), radius: size * 0.06, y: size * 0.04)
+        } else {
+            plainGlyph(for: s)
+        }
+    }
+
+    @ViewBuilder
+    private func plainGlyph(for s: IconStyle) -> some View {
         let content = Group {
             if monogram {
                 Text(app.initial).font(.system(size: size * 0.5, weight: .bold, design: theme.fontDesign))
@@ -80,7 +91,7 @@ struct ThemedIcon: View {
                 .rotationEffect(.degrees(-8))
         case .doodle:
             content.foregroundStyle(theme.c3).rotationEffect(.degrees(-5))
-        case .photo:
+        case .photo, .real3D:
             content.foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.55), radius: size * 0.05, y: size * 0.02)
         }
@@ -95,6 +106,25 @@ private struct IconBackground: View {
 
     var body: some View {
         switch style {
+        case .real3D:
+            ZStack {
+                if let img = theme.photo((seed & 0x7fffffff) % 7 + 1) {
+                    let k = seed & 0x7fffffff
+                    Image(uiImage: img).resizable().scaledToFill()
+                        .frame(width: size * 2.2, height: size * 2.2)
+                        .offset(x: CGFloat(k % 5 - 2) * size * 0.25, y: CGFloat(k / 5 % 5 - 2) * size * 0.25)
+                        .frame(width: size, height: size)
+                        .clipped()
+                        .blur(radius: size * 0.05)
+                        .overlay(theme.c0.opacity(0.28))
+                } else {
+                    LinearGradient(colors: [theme.c2.opacity(0.9), theme.c0], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.0)], startPoint: .top, endPoint: .center)
+                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom),
+                                  lineWidth: max(1, size * 0.018))
+            }
         case .photo:
             if let img = theme.photo((seed & 0x7fffffff) % 7 + 1) {
                 // A different slice of the photo for every app.

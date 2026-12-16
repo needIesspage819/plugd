@@ -20,7 +20,9 @@ enum PhotoBank {
 
     static func image(_ name: String) -> UIImage? {
         if let i = cache.object(forKey: name as NSString) { return i }
-        guard let i = UIImage(contentsOfFile: folder.appendingPathComponent(name).path) else { return nil }
+        let found = name.hasPrefix("b:") ? StockArt.photo(String(name.dropFirst(2)))
+                                         : UIImage(contentsOfFile: folder.appendingPathComponent(name).path)
+        guard let i = found else { return nil }
         cache.setObject(i, forKey: name as NSString)
         return i
     }
