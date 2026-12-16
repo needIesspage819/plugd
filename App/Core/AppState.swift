@@ -28,6 +28,7 @@ final class AppState: ObservableObject {
     @Published var showSeconds: Bool { didSet { d.set(showSeconds, forKey: "plugd.showSeconds") } }
 
     init() {
+        let d = UserDefaults.standard
         func bool(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         themeID = d.string(forKey: "plugd.theme") ?? ThemeLibrary.fallback.id
         favorites = d.stringArray(forKey: "plugd.favorites") ?? []

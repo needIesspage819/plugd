@@ -277,8 +277,7 @@ final class ProfileServer {
         stop()
         payload = data
         guard let nwPort = NWEndpoint.Port(rawValue: port), let l = try? NWListener(using: .tcp, on: nwPort) else { return nil }
-        let body = data
-        l.newConnectionHandler = { conn in ProfileServer.handle(conn, body: body) }
+        l.newConnectionHandler = ProfileServer.handler(body: data)
         l.start(queue: .global(qos: .userInitiated))
         listener = l
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "plugd-profile") { [weak self] in
@@ -289,6 +288,11 @@ final class ProfileServer {
             self?.stop()
         }
         return URL(string: "http://localhost:\(port)/plugd.mobileconfig")
+    }
+
+    /// Built outside the main actor because NWListener calls it on a background queue.
+    nonisolated private static func handler(body: Data) -> @Sendable (NWConnection) -> Void {
+        { conn in handle(conn, body: body) }
     }
 
     nonisolated private static func handle(_ conn: NWConnection, body: Data) {
