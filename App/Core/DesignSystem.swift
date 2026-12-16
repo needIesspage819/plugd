@@ -3,6 +3,7 @@ import UIKit
 
 // MARK: - Haptics
 
+@MainActor
 enum Haptics {
     static func tap(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
         guard AppState.shared.haptics else { return }
