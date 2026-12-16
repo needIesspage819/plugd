@@ -404,6 +404,106 @@ enum AppCatalog {
         A("Battery", "App-prefs:BATTERY_USAGE", "battery.100percent.bolt", .tools, "34C759"),
         A("Wallpaper Settings", "App-prefs:Wallpaper", "photo.on.rectangle", .tools, "5AC8FA"),
         A("Display", "App-prefs:DISPLAY", "sun.max.fill", .tools, "007AFF"),
+        // More games
+        A("Subway Surfers", "subwaysurfers://", "figure.run", .games, "F7A21B"),
+        A("Candy Crush", "candycrushsaga://", "circle.grid.3x3.fill", .games, "E8457C"),
+        A("Among Us", "amongus://", "person.fill", .games, "C51111"),
+        A("Geometry Dash", "geometrydash://", "square.fill", .games, "2ECC71"),
+        A("8 Ball Pool", "eightballpool://", "circle.fill", .games, "1B5E20"),
+        A("Call of Duty", "codm://", "scope", .games, "1A1A1A"),
+        A("PUBG Mobile", "pubgmobile://", "scope", .games, "F2A900"),
+        A("Free Fire", "freefire://", "flame.fill", .games, "FF6A00"),
+        A("Genshin Impact", "yuanshengame://", "sparkles", .games, "5B8DEF"),
+        A("Honkai Star Rail", "starrail://", "star.fill", .games, "2B2D5C"),
+        A("Marvel Snap", "marvelsnap://", "rectangle.stack.fill", .games, "6A3FD8"),
+        A("Monopoly GO", "monopolygo://", "dice.fill", .games, "D62828"),
+        A("Royal Match", "royalmatch://", "crown.fill", .games, "3A6FE0"),
+        A("Stumble Guys", "stumbleguys://", "figure.fall", .games, "FFB703"),
+        A("Hay Day", "hayday://", "leaf.fill", .games, "7CB342"),
+        A("Squad Busters", "squadbusters://", "person.3.fill", .games, "FF7A00"),
+        A("Block Blast", "blockblast://", "square.grid.3x3.fill", .games, "3D5AFE"),
+        A("NYT Games", "nytgames://", "puzzlepiece.fill", .games, "121212"),
+        A("Pokémon TCG Pocket", "pokemontcgp://", "rectangle.portrait.on.rectangle.portrait.fill", .games, "FFCB05"),
+        A("EA FC Mobile", "fcmobile://", "soccerball", .games, "0D1B2A"),
+        A("NBA 2K", "nba2k://", "basketball.fill", .games, "E03A3E"),
+        A("Asphalt", "asphalt://", "flag.checkered", .games, "E5004F"),
+        A("Rocket League", "rocketleague://", "car.fill", .games, "0A84FF"),
+
+        // AI
+        A("Character.AI", "characterai://", "bubble.left.and.bubble.right.fill", .work, "18181B"),
+        A("Copilot", "ms-copilot://", "sparkles", .work, "1F6FEB"),
+        A("Grok", "grok://", "bolt.horizontal.fill", .work, "000000"),
+        A("Meta AI", "metaai://", "circle.dotted", .work, "0467DF"),
+        A("Google Lens", "google://lens", "camera.viewfinder", .google, "4285F4"),
+
+        // Food
+        A("Wendy's", "wendys://", "takeoutbag.and.cup.and.straw.fill", .food, "E2203D"),
+        A("Burger King", "burgerking://", "takeoutbag.and.cup.and.straw.fill", .food, "F5821F"),
+        A("Subway", "subway://", "fork.knife", .food, "008C15"),
+        A("Popeyes", "popeyes://", "fork.knife", .food, "F25822"),
+        A("KFC", "kfc://", "fork.knife", .food, "E4002B"),
+        A("Wingstop", "wingstop://", "flame.fill", .food, "006938"),
+        A("Panera", "panera://", "cup.and.saucer.fill", .food, "52722E"),
+        A("Dutch Bros", "dutchbros://", "cup.and.saucer.fill", .food, "1E3C72"),
+        A("Pizza Hut", "pizzahut://", "fork.knife", .food, "EE3124"),
+        A("Papa Johns", "papajohns://", "fork.knife", .food, "006341"),
+        A("Panda Express", "pandaexpress://", "fork.knife", .food, "D0021B"),
+        A("Raising Cane's", "raisingcanes://", "fork.knife", .food, "C8102E"),
+        A("Sonic", "sonicdrivein://", "car.fill", .food, "0055A5"),
+
+        // Shopping
+        A("Walgreens", "walgreens://", "pills.fill", .shopping, "E31837"),
+        A("CVS", "cvs://", "pills.fill", .shopping, "CC0000"),
+        A("Kroger", "kroger://", "cart.fill", .shopping, "0F4BA0"),
+        A("Lowe's", "lowes://", "hammer.fill", .shopping, "004990"),
+        A("Ulta", "ulta://", "sparkles", .shopping, "F15A22"),
+        A("H&M", "hm://", "tshirt.fill", .shopping, "E50010"),
+        A("Zara", "zara://", "tshirt.fill", .shopping, "000000"),
+        A("Adidas", "adidas://", "figure.run", .shopping, "000000"),
+        A("Lululemon", "lululemon://", "figure.yoga", .shopping, "D22030"),
+        A("Macy's", "macys://", "star.fill", .shopping, "E21A2C"),
+        A("Nordstrom", "nordstrom://", "bag.fill", .shopping, "000000"),
+        A("Hollister", "hollister://", "sun.horizon.fill", .shopping, "8B2332"),
+
+        // Money
+        A("SoFi", "sofi://", "building.columns.fill", .money, "00A2C7"),
+        A("Chime", "chime://", "dollarsign.circle.fill", .money, "1EC677"),
+        A("Fidelity", "fidelity://", "chart.line.uptrend.xyaxis", .money, "368727"),
+        A("Schwab", "schwab://", "chart.line.uptrend.xyaxis", .money, "00A0DF"),
+        A("Webull", "webull://", "chart.bar.fill", .money, "0B5BFF"),
+
+        // Video and music
+        A("YouTube Kids", "youtubekids://", "play.rectangle.fill", .video, "FF0000"),
+        A("YouTube TV", "youtubetv://", "play.tv.fill", .video, "FF0000"),
+        A("Sling TV", "sling://", "tv.fill", .video, "0F7CFF"),
+        A("Genius", "genius://", "music.mic", .music, "FFFF64"),
+        A("Bandcamp", "bandcamp://", "music.note", .music, "1DA0C3"),
+
+        // School
+        A("Kahoot!", "kahoot://", "questionmark.circle.fill", .school, "46178F"),
+        A("Brainly", "brainly://", "brain.head.profile", .school, "163BF3"),
+        A("Schoology", "schoology://", "graduationcap.fill", .school, "0677BA"),
+        A("PowerSchool", "powerschool://", "graduationcap.fill", .school, "00427C"),
+        A("Gauth", "gauth://", "camera.viewfinder", .school, "3F6BFF"),
+
+        // Sports and travel
+        A("Sleeper", "sleeper://", "trophy.fill", .sports, "18202F"),
+        A("Yahoo Sports", "ysports://", "sportscourt.fill", .sports, "6001D2"),
+        A("F1 TV", "f1tv://", "flag.checkered", .sports, "E10600"),
+        A("Marriott Bonvoy", "marriott://", "bed.double.fill", .travel, "1C1C1C"),
+        A("Hilton Honors", "hhonors://", "bed.double.fill", .travel, "104C97"),
+        A("Amtrak", "amtrak://", "tram.fill", .travel, "1A5C8F"),
+        A("Turo", "turo://", "car.fill", .travel, "121214"),
+        A("JetBlue", "jetblue://", "airplane", .travel, "003876"),
+
+        // Tools
+        A("NordVPN", "nordvpn://", "lock.shield.fill", .tools, "4687FF"),
+        A("Proton VPN", "protonvpn://", "lock.shield.fill", .tools, "6D4AFF"),
+        A("Google One", "googleone://", "icloud.fill", .google, "4285F4"),
+        A("Passwords", "App-prefs:PASSWORDS", "key.fill", .apple, "34C759"),
+        A("Journal", "journal://", "book.closed.fill", .apple, "B86FD8"),
+        A("Magnifier", "magnifier://", "plus.magnifyingglass", .apple, "1C1C1E"),
+        A("Compass", "compass://", "location.north.circle.fill", .apple, "1C1C1E"),
     ]
 
     static func filtered(_ list: [CatalogApp], category: AppCategory?, search: String) -> [CatalogApp] {

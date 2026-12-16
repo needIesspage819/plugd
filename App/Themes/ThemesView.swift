@@ -18,7 +18,7 @@ struct ThemesView: View {
         default: l = l.filter { $0.tags.contains(filter) }
         }
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        if !q.isEmpty { l = l.filter { $0.name.lowercased().contains(q) || $0.vibe.lowercased().contains(q) } }
+        if !q.isEmpty { l = l.filter { $0.name.lowercased().contains(q) || $0.vibe.lowercased().contains(q) || $0.tags.contains { $0.lowercased().hasPrefix(q) } } }
         return ThemeSort.order(l, by: sort)
     }
 
@@ -210,8 +210,8 @@ struct ThemeDetailView: View {
     var body: some View {
         let t = theme
         ZStack {
-            t.c0.ignoresSafeArea()
-            ThemeArt(theme: t).opacity(0.35).blur(radius: 60).ignoresSafeArea()
+            (t.isDark ? t.c0 : t.c0.mix(with: .black, by: 0.82)).ignoresSafeArea()
+            ThemeArt(theme: t).opacity(t.isDark ? 0.35 : 0.22).blur(radius: 60).ignoresSafeArea()
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {

@@ -8,7 +8,7 @@ struct OnboardingView: View {
 
     private let pages: [(String, String, String)] = [
         ("paintpalette.fill", "Make it yours", "18 ready themes, or build your own in a minute."),
-        ("square.grid.2x2.fill", "Icons for 320+ apps, 69 themes", "Themed icons that open your real apps. Hide the names for a clean look."),
+        ("square.grid.2x2.fill", "Icons for 400+ apps, 69 themes", "Themed icons that open your real apps. Hide the names for a clean look."),
         ("bolt.fill", "Charging, upgraded", "Live % and time to full on your Lock Screen, plus a full-screen show when you plug in.")
     ]
 

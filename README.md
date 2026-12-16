@@ -1,6 +1,6 @@
 # Plugd
 
-Your own phone customizer for iPhone: 18 themes (plus your own), themed icons for 320+ apps, wallpapers, a charging screen with 5 animations, a live charge countdown on the Lock Screen, widgets and a Control Center button.
+Your own phone customizer for iPhone: 69 themes (Christmas, seasons, comic, blocky, pixel, memes, open-source palettes), themes made from your own photos, themed icons for 400+ apps, 13 live screens you can save as Live Photos, home layouts with photo and clock widgets, a one-tap "Put on my phone" flow, a charging screen with live backgrounds, a live charge countdown on the Lock Screen, widgets and a Control Center button.
 
 Works on iOS 26 and newer.
 

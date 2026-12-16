@@ -16,6 +16,8 @@ final class AppState: ObservableObject {
     @Published var themeID: String { didSet { d.set(themeID, forKey: "plugd.theme") } }
     @Published var customThemes: [PlugdTheme] { didSet { saveCustom() } }
     @Published var favorites: [String] { didSet { d.set(favorites, forKey: "plugd.favorites") } }
+    /// Themes used lately, newest first.
+    @Published var recent: [String] { didSet { d.set(recent, forKey: "plugd.recent") } }
     @Published var chargeStyle: ChargeStyle { didSet { d.set(chargeStyle.rawValue, forKey: "plugd.chargeStyle") } }
     @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "plugd.onboarded") } }
 
@@ -34,6 +36,7 @@ final class AppState: ObservableObject {
         func bool(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         themeID = d.string(forKey: "plugd.theme") ?? ThemeLibrary.fallback.id
         favorites = d.stringArray(forKey: "plugd.favorites") ?? []
+        recent = d.stringArray(forKey: "plugd.recent") ?? []
         chargeStyle = ChargeStyle(rawValue: d.string(forKey: "plugd.chargeStyle") ?? "") ?? .liquid
         onboarded = d.bool(forKey: "plugd.onboarded")
         autoChargeScreen = bool("plugd.autoCharge", true)
@@ -54,6 +57,7 @@ final class AppState: ObservableObject {
             onboarded = Snapshot.screen != "onboarding"
             themeID = Snapshot.themeID ?? ThemeLibrary.fallback.id
             favorites = ["neonVolt", "sunsetDrive", "borealis"]
+            recent = ["northPole", "heroSplash", "blockBuilder", "dracula"]
         }
     }
 
@@ -61,7 +65,9 @@ final class AppState: ObservableObject {
     var allThemes: [PlugdTheme] { customThemes + ThemeLibrary.all }
 
     func apply(_ theme: PlugdTheme, withChargeStyle: Bool = true) {
+        let previous = themeID
         withAnimation(.spring(duration: 0.45)) {
+            if previous != theme.id { recent = Array(([previous] + recent.filter { $0 != previous && $0 != theme.id }).prefix(8)) }
             themeID = theme.id
             if withChargeStyle { chargeStyle = theme.chargeStyle }
         }
@@ -80,6 +86,7 @@ final class AppState: ObservableObject {
     func deleteCustomTheme(_ id: String) {
         if let t = customThemes.first(where: { $0.id == id }), let p = t.photos { PhotoBank.delete(p) }
         customThemes.removeAll { $0.id == id }
+        recent.removeAll { $0 == id }
         if themeID == id { themeID = ThemeLibrary.fallback.id }
     }
 

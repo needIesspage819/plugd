@@ -61,6 +61,10 @@ struct HomeView: View {
                         }
                         SectionHeader(theme: t, title: seasonTitle, action: "All") { app.tab = .themes }
                         seasonRow(t)
+                        if !recentThemes.isEmpty {
+                            SectionHeader(theme: t, title: "Recent", action: nil) {}
+                            themeStrip(t, recentThemes)
+                        }
                         SectionHeader(theme: t, title: "Favorites", action: app.favorites.isEmpty ? nil : "All") { app.tab = .themes }
                         favorites(t)
                         tip(t)
@@ -223,6 +227,10 @@ struct HomeView: View {
         .buttonStyle(PressStyle())
     }
 
+    private var recentThemes: [PlugdTheme] {
+        app.recent.compactMap { id in app.allThemes.first { $0.id == id } }
+    }
+
     @ViewBuilder
     private func favorites(_ t: PlugdTheme) -> some View {
         let favs = app.allThemes.filter { app.favorites.contains($0.id) }
@@ -232,6 +240,12 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(t)
         } else {
+            themeStrip(t, favs)
+        }
+    }
+
+    private func themeStrip(_ t: PlugdTheme, _ favs: [PlugdTheme]) -> some View {
+        Group {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(favs) { f in
