@@ -569,7 +569,7 @@ struct AdventFace: View {
             LinearGradient(colors: [Color(hex: "F4EBDC"), Color(hex: "D9CBB3")], startPoint: .leading, endPoint: .trailing)
                 .overlay(Text("\(n)").font(.system(size: r.height * 0.32, weight: .bold, design: .serif)).foregroundStyle(Color(hex: "B9A88C")))
                 .frame(width: r.width, height: r.height)
-                .rotation3DEffect(.degrees(-68), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5)
+                .rotation3DEffect(.degrees(-74), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5)
                 .shadow(color: .black.opacity(0.35), radius: 2, x: -2, y: 1)
         }
         .frame(width: r.width, height: r.height)
