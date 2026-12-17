@@ -252,7 +252,7 @@ struct ThemeDetailView: View {
                         if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
                     }
 
-                    Text("\(AppCatalog.all.count) icons · 7 widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
+                    Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 12 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
 
                     Color.clear.frame(height: 1).id("sections")
@@ -280,6 +280,14 @@ struct ThemeDetailView: View {
                                         Image(uiImage: tile).resizable().scaledToFill().frame(width: 276, height: 130)
                                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                     }
+                                    // Desk accessories: tear-off calendar, alarm clock and cork board, standing on the theme's wallpaper.
+                                    Group {
+                                        DatePadFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
+                                        AlarmClockFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
+                                        if Cutouts.image(t, 7) != nil { CorkBoardFace(theme: t).padding(-14).frame(width: 276, height: 290) }
+                                    }
+                                    .background(t.wallPhoto(0).map { Image(uiImage: $0).resizable().scaledToFill().blur(radius: 6) }.map(AnyView.init) ?? AnyView(t.c0))
+                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                 }
                                 ThemeWidgetView(theme: t, kind: .art).frame(width: 130, height: 130)
                                 ThemeWidgetView(theme: t, kind: .wide).frame(width: 276, height: 130)
