@@ -30,6 +30,7 @@ struct ExtraWidgets: WidgetBundle {
         SnowGlobeWidget()
         ShelfWallWidget()
         NeonSignWidget()
+        LavaLampWidget()
     }
 }
 
@@ -689,6 +690,35 @@ struct NeonSignWidget: Widget {
         .configurationDisplayName("Neon sign")
         .description("A glowing neon clock hung on a brick or concrete wall in your theme. Tap it to change the colour.")
         .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+/// New wax positions every five minutes, so the lamp keeps flowing on the Home Screen.
+struct LavaProvider: AppIntentTimelineProvider {
+    typealias Entry = StickerProvider.Entry
+    private let base = StickerProvider()
+    func placeholder(in context: Context) -> Entry { base.placeholder(in: context) }
+    func snapshot(for c: StickerIntent, in context: Context) async -> Entry { base.entry(c) }
+    func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> {
+        let entries = (0..<24).map { base.entry(c, at: Date.now.addingTimeInterval(Double($0) * 300)) }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
+/// A lava lamp in your theme's metal with real flowing wax. Tap to change the colours.
+struct LavaLampWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdLavaLamp", intent: StickerIntent.self, provider: LavaProvider()) { e in
+            Button(intent: TapIntent(kind: "lava")) {
+                LavaLampFace(theme: e.theme, date: e.date, taps: TapStore.count("lava"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Lava lamp")
+        .description("A lava lamp with wax that keeps flowing. Tap it to change the colours.")
+        .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
 }

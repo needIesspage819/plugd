@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...25 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...28 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -426,6 +426,72 @@ struct NeonSignFace: View {
             .shadow(color: tube, radius: 4)
             .shadow(color: tube.opacity(0.9), radius: 10)
             .shadow(color: tube.opacity(0.6), radius: 22)
+    }
+}
+
+/// Lava lamp (small widget): the lamp's cap and base (`_c26`), glass (`_c27`) and glass shape (`_c28`), with real
+/// moving wax poured in: soft blobs that merge and split like the real thing, drifting a little every few
+/// minutes. Taps change the wax and liquid colours.
+struct LavaLampFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var taps = 0
+
+    var colors: (liquid: Color, wax: Color) {
+        let pairs: [(String, String)] = [(theme.palette[0], theme.accentHex), ("2A0F5C", "FF4F9A"), ("0E2A44", "FFB21F"),
+                                         ("0B3B2E", "FF6A2B"), ("3A0A0A", "FFD84D"), ("101018", "3DF5FF")]
+        let p = pairs[taps % pairs.count]
+        return (Color(hex: p.0), Color(hex: p.1))
+    }
+
+    var body: some View {
+        if let lamp = Cutouts.image(theme, 26), let glass = Cutouts.image(theme, 27), let mask = Cutouts.image(theme, 28) {
+            GeometryReader { g in
+                let S = min(g.size.width, g.size.height)
+                ZStack {
+                    // Warm light the wax throws around the lamp.
+                    Image(uiImage: mask).resizable().renderingMode(.template).foregroundStyle(colors.wax)
+                        .blur(radius: S * 0.08).opacity(0.55)
+                    ZStack {
+                        LinearGradient(colors: [colors.liquid.opacity(0.75), colors.liquid], startPoint: .top, endPoint: .bottom)
+                        wax(S)
+                        LinearGradient(colors: [.white.opacity(0.18), .clear, .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
+                    }
+                    .mask(Image(uiImage: mask).resizable())
+                    Image(uiImage: glass).resizable()
+                    Image(uiImage: lamp).resizable().widgetAccentedRenderingMode(.fullColor)
+                }
+                .frame(width: S, height: S)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            CorkBoardFace(theme: theme)
+        }
+    }
+
+    /// Metaballs: blurred dots pushed through an alpha threshold melt into one another like warm wax.
+    private func wax(_ S: CGFloat) -> some View {
+        let t = date.timeIntervalSince1970 / 900  // one slow rise every quarter hour or so
+        let c = colors.wax
+        return Canvas { ctx, _ in
+            ctx.addFilter(.alphaThreshold(min: 0.5, color: c))
+            ctx.addFilter(.blur(radius: S * 0.022))
+            ctx.drawLayer { l in
+                // The pool of wax resting on the warm coil.
+                l.fill(Path(ellipseIn: CGRect(x: S * 0.38, y: S * 0.62, width: S * 0.24, height: S * 0.1)), with: .color(.black))
+                for i in 0..<7 {
+                    let k = Double(i)
+                    let speed = 0.55 + 0.17 * k.truncatingRemainder(dividingBy: 3)
+                    let ph = (t * speed + k * 0.37).truncatingRemainder(dividingBy: 1)
+                    let y = 0.66 - 0.44 * (0.5 - 0.5 * cos(ph * 2 * .pi))  // rises, cools, sinks
+                    let half = 0.045 + 0.10 * (y - 0.22) / 0.44          // the glass widens as it goes down
+                    let x = 0.5 + half * sin(k * 2.1 + t * 0.7)
+                    let r = S * (0.026 + 0.008 * k.truncatingRemainder(dividingBy: 4))
+                    l.fill(Path(ellipseIn: CGRect(x: S * x - r, y: S * y - r * 1.3, width: r * 2, height: r * 2.6)), with: .color(.black))
+                }
+            }
+        }
+        .frame(width: S, height: S)
     }
 }
 
