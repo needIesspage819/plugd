@@ -154,7 +154,7 @@ enum IconLooks {
         case "twinkle": return L(plate: .none, fill: .lights([Color(hex: "FFE7A0"), Color(hex: "FFD27A"), Color(hex: "FFF6D8")]), tints: [], scale: 0.72)
         case "gingerbread": return L(plate: .gradient(Color(hex: "B8733A"), Color(hex: "7A4420")), fill: .solid, tints: [Color(hex: "FFF8EC")], edge: .stitch(Color(hex: "FFF8EC")), corner: 0.32)
         case "evergreen": return L(plate: .velvet(Color(hex: "0B3D2E")), fill: .gold, tints: [], edge: .gold)
-        case "frostbite": return L(plate: .glass, fill: .ice, tints: [], edge: .thin(.white.opacity(0.7)), corner: 0.26)
+        case "frostbite": return L(plate: .solid(Color(hex: "0E2233").opacity(0.78)), fill: .ice, tints: [], edge: .thin(.white.opacity(0.7)), corner: 0.26)
         case "countdown": return L(plate: .solid(Color(hex: "0A0A0A")), fill: .gold, tints: [], edge: .gold, corner: 0.5, scale: 0.5)
         case "loveLetter": return L(plate: .paper(Color(hex: "FFE4E8")), fill: .rose, tints: [], corner: 0.3)
         case "crush": return L(plate: .solid(Color(hex: "14030B").opacity(0.85)), fill: .neon, tints: [Color(hex: "FF2E88")], edge: .glow, corner: 0.28)
