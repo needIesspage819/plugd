@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cutlib import _plastic, hx
 import spec
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..'); OUT = os.path.join(ROOT, 'Resources', 'Cutouts')
-HERO_ON_SHELF = {'rainforest', 'lavenderHaze', 'desertNight', 'crush', 'sketchbook'}
+HERO_ON_SHELF = {'loveLetter', 'rainforest', 'lavenderHaze', 'desertNight', 'crush', 'sketchbook'}
 WOODS = [(150, 98, 58), (96, 62, 40), (196, 160, 118), (60, 44, 34)]
 
 def trim(im):
@@ -46,7 +46,7 @@ def shelf(t, size=(1024, 480)):
             if o2 is None:   # no other busy photo: the subject photo in a frame still differs from the cut-out on top
                 from make_widgets import photo as _ph, seed as _sd
                 from cutlib import gilt_frame
-                o2 = gilt_frame(_ph(spec.S[t][0]), seed=_sd(t), tilt=-3)
+                o2 = gilt_frame(_ph(spec.S[t][3] if t in HERO_ON_SHELF else spec.S[t][0]), seed=_sd(t), tilt=-3)   # hero on the shelf: frame a different photo
             objs = objs[:1] + [o2.convert('RGBA')]
     except Exception as e:
         print('second shelf object failed', t, e)
