@@ -191,11 +191,13 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     /// Square photos for widgets; falls back to the theme's other photos.
     func widgetPhoto(_ n: Int) -> UIImage? {
         let p = widgetPhotos
-        guard !p.isEmpty else { let c = photos?.count ?? 0; return c > 1 ? photo(1 + n % (c - 1)) : nil }
+        guard !p.isEmpty else { let c = plainPhotos.count; return c > 1 ? photo(1 + n % (c - 1)) : nil }
         return PhotoBank.image(p[n % p.count])
     }
+    /// Every bundled photo except the scrapbook collages ("_k1"), which only make sense as a whole wallpaper.
+    var plainPhotos: [String] { (photos ?? []).filter { !$0.contains("_k") } }
     func photo(_ n: Int) -> UIImage? {
-        guard let p = photos, !p.isEmpty else { return nil }
+        let p = plainPhotos; guard !p.isEmpty else { return nil }
         return PhotoBank.image(p[((n % p.count) + p.count) % p.count])
     }
 
