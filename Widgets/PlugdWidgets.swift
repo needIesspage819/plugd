@@ -12,6 +12,7 @@ struct PlugdWidgetBundle: WidgetBundle {
         StickerWidget()
         PowerObjectWidget()
         TileWidget()
+        PhotoStackWidget()
         ChargeLiveActivity()
         ChargeControl()
     }
@@ -148,6 +149,80 @@ struct ArtWidget: Widget {
         .description("Your theme's art with the time.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// Real theme photos printed as instant photos and dropped in a loose pile. The top one changes every 15 minutes.
+struct PhotoStackWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPhotoStack", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            PhotoStackFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) {
+                    if let img = e.theme.wallPhoto(0) { Image(uiImage: img).resizable().scaledToFill().blur(radius: 14).overlay(Color.black.opacity(0.35)) }
+                    else { e.theme.c0 }
+                }
+        }
+        .configurationDisplayName("Photo pile")
+        .description("Your theme's real photos as a pile of instant photos. The top one changes through the day.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+struct PhotoStackFace: View {
+    let theme: PlugdTheme
+    let date: Date
+    @Environment(\.widgetFamily) private var family
+    private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 }
+
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let n = family == .systemSmall ? 2 : 3
+            let tilts: [Double] = [-11, 8, -3]
+            let offs: [CGSize] = family == .systemSmall
+                ? [CGSize(width: -s * 0.06, height: s * 0.03), CGSize(width: s * 0.05, height: -s * 0.02)]
+                : [CGSize(width: -s * 0.55, height: s * 0.04), CGSize(width: s * 0.55, height: s * 0.02), .zero]
+            let side = family == .systemSmall ? s * 0.7 : s * 0.66
+            ZStack {
+                ForEach(0..<n, id: \.self) { i in
+                    Polaroid(image: theme.widgetPhoto(step + i), side: side, caption: i == n - 1 ? theme.name.lowercased() : nil, ink: theme.accent)
+                        .rotationEffect(.degrees(tilts[i % 3] + Double((step * 7 + i * 3) % 5) - 2))
+                        .offset(family == .systemLarge && i < 2 ? CGSize(width: offs[i].width * 0.45, height: (i == 0 ? -1 : 1) * s * 0.18) : offs[i])
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+private struct Polaroid: View {
+    let image: UIImage?
+    let side: CGFloat
+    let caption: String?
+    let ink: Color
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                if let image { Image(uiImage: image).resizable().scaledToFill() } else { ink.opacity(0.4) }
+            }
+            .frame(width: side * 0.86, height: side * 0.86)
+            .clipped()
+            .padding(.top, side * 0.07)
+            Text(caption ?? " ")
+                .font(.system(size: side * 0.09, weight: .medium, design: .serif).italic())
+                .foregroundStyle(Color(white: 0.2))
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(height: side * 0.17)
+        }
+        .frame(width: side)
+        .background(Color(red: 0.98, green: 0.97, blue: 0.95))
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color(red: 0.94, green: 0.9, blue: 0.8).opacity(0.75))
+                .frame(width: side * 0.34, height: side * 0.09)
+                .rotationEffect(.degrees(-4)).offset(y: -side * 0.04)
+        }
+        .shadow(color: .black.opacity(0.45), radius: side * 0.05, y: side * 0.03)
     }
 }
 
