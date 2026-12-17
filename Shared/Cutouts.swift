@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...12 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...13 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -186,6 +186,37 @@ struct InstantCameraFace: View {
             }
         } else {
             PhotoStackFace(theme: theme, date: date)
+        }
+    }
+}
+
+/// Sticky note (small widget): baked `_c13` paper note with washi tape; the user's own text written on it.
+struct StickyNoteFace: View {
+    let theme: PlugdTheme
+    var text: String = ""
+    var body: some View {
+        let shown = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "drink water\nyou got this" : text
+        if let img = Cutouts.image(theme, 13) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                ZStack {
+                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                    Text(shown)
+                        .font(.custom("Noteworthy-Bold", size: s * 0.105))
+                        .foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.22))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(5).minimumScaleFactor(0.5)
+                        .frame(width: s * 0.62, height: s * 0.56)
+                        .rotationEffect(.degrees(-3))
+                        .offset(y: s * 0.03)
+                }
+                .frame(width: s, height: s)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            Text(shown).font(.custom("Noteworthy-Bold", size: 18)).padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.c1)
         }
     }
 }

@@ -170,6 +170,7 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 9) != nil { tile("Record player", 338) { RecordPlayerFace(theme: theme) } }
                 if Cutouts.image(theme, 10) != nil { tile("Power jar", 158) { PowerJarFace(theme: theme, level: 0.64, charging: true) } }
                 if Cutouts.image(theme, 12) != nil { tile("Instant camera", 158) { InstantCameraFace(theme: theme) } }
+                if Cutouts.image(theme, 13) != nil { tile("Sticky note", 158) { StickyNoteFace(theme: theme) } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }
                 if let img = Cutouts.image(theme, 2) {

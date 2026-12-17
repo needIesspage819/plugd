@@ -14,7 +14,15 @@ struct MoreWidgets: WidgetBundle {
         GarlandWidget()
         RecordPlayerWidget()
         PowerJarWidget()
+        ExtraWidgets().body
+    }
+}
+
+/// Overflow bundle (a WidgetBundle body holds at most 10 widgets).
+struct ExtraWidgets: WidgetBundle {
+    var body: some Widget {
         InstantCameraWidget()
+        StickyNoteWidget()
     }
 }
 
@@ -290,6 +298,41 @@ struct InstantCameraWidget: Widget {
         }
         .configurationDisplayName("Instant camera")
         .description("A little camera that prints a new photo from your theme every hour.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Sticky note
+
+struct NoteIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Sticky note"
+    static var description = IntentDescription("Write your note and pick the theme.")
+    @Parameter(title: "Note", default: "drink water\nyou got this") var note: String
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
+}
+
+struct NoteProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let text: String }
+    func placeholder(in context: Context) -> Entry { Entry(date: .now, sticker: StickerProvider().placeholder(in: context), text: "") }
+    func snapshot(for c: NoteIntent, in context: Context) async -> Entry { entry(c) }
+    func timeline(for c: NoteIntent, in context: Context) async -> Timeline<Entry> { Timeline(entries: [entry(c)], policy: .never) }
+    func entry(_ c: NoteIntent) -> Entry {
+        let st = StickerProvider.Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current, spot: c.spot, nudge: .zero)
+        return Entry(date: .now, sticker: st, text: c.note)
+    }
+}
+
+/// A sticky note in your theme's colour with your own words on it.
+struct StickyNoteWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdStickyNote", intent: NoteIntent.self, provider: NoteProvider()) { e in
+            StickyNoteFace(theme: e.sticker.theme, text: e.text)
+                .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
+        }
+        .configurationDisplayName("Sticky note")
+        .description("A sticky note in your theme with your own words. Long-press the widget to write on it.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
