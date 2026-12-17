@@ -27,7 +27,7 @@ def make_c1(t):
     big = up(im, 1.7)
     if m == 'lum': return drop_shadow(lum_cut(big), op=0.0)
     if m == 'ink': return sticker(ink_cut(big))
-    c = grab_cut(big)
+    c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else grab_cut(big)
     return sticker(c) if m == 'stk' else drop_shadow(c)
 
 def rounded(im, r):
