@@ -57,6 +57,7 @@ struct PhotoGlyphIcon: View {
         for t in ["forest", "matcha", "maple", "rainforest", "everforest", "gruvbox", "kanagawa"] { m[t] = "carved" }
         for t in ["haunt", "blockNight", "dracula", "nightOwl"] { m[t] = "slime" }
         m["thunder"] = "neon"
+        for t in ["twinkle", "evergreen", "candyCane"] { m[t] = "lights" }
         for t in ["paperWhite", "solarized", "rosePineDawn"] { m[t] = "ink" }
         return m
     }()
@@ -67,6 +68,7 @@ struct PhotoGlyphIcon: View {
         case "ember": return Color(red: 1, green: 0.35, blue: 0)
         case "slime": return Color(red: 0.47, green: 1, blue: 0.35)
         case "holo": return .white.opacity(0.7)
+        case "lights": return Color(red: 1, green: 0.8, blue: 0.35)
         default: return nil
         }
     }
@@ -80,6 +82,7 @@ struct PhotoGlyphIcon: View {
         case "carved": return AnyShapeStyle(Color(red: 0.1, green: 0.06, blue: 0.02).opacity(0.6))
         case "slime": return AnyShapeStyle(Color(red: 0.47, green: 1, blue: 0.35))
         case "ink": return AnyShapeStyle(Color(red: 0.2, green: 0.2, blue: 0.24))
+        case "lights": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.3, blue: 0.3), Color(red: 1, green: 0.85, blue: 0.35), Color(red: 0.35, green: 0.9, blue: 0.5)], startPoint: .topLeading, endPoint: .bottomTrailing))
         case "pixel": return AnyShapeStyle(Color(red: 0.86, green: 0.95, blue: 0.7))
         case "comic": return AnyShapeStyle(Color(red: 1, green: 0.84, blue: 0))
         case "chalk": return AnyShapeStyle(Color(white: 0.95).opacity(0.9))
@@ -140,7 +143,8 @@ struct ThemedIcon: View {
             Image(uiImage: packed).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
-        } else if s == .photo, custom == nil, !monogram, !theme.hasPhotos, theme.widgetPhoto(0) != nil {
+        } else if s == .photo, custom == nil, !monogram, theme.widgetPhoto(0) != nil {
+            // Apps outside the prebuilt pack get the same look live: real photo, real logo, the theme's finish.
             PhotoGlyphIcon(app: app, theme: theme, size: size, rounded: rounded)
         } else if s == .theme, custom == nil {
             MaterialIcon(app: app, theme: theme, size: size, rounded: rounded, monogram: monogram)
