@@ -599,9 +599,14 @@ def smartphone(photo, size=512, tilt=-8, frame=(30, 30, 34)):
 def rear_mirror(photo, size=512, tilt=-4):
     """Car rear-view mirror on its stem, the photo as the reflection."""
     W, H, top = 620, 230, 120; im = Image.new('RGBA', (W, H + top), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((W // 2 - 16, 0, W // 2 + 16, top + 30), 10, fill=(40, 40, 44, 255)); d.rounded_rectangle((W // 2 - 46, 0, W // 2 + 46, 22), 8, fill=(30, 30, 34, 255))
-    d.rounded_rectangle((0, top, W - 1, top + H - 1), H // 2, fill=(26, 26, 30, 255))
-    d.rounded_rectangle((6, top + 6, W - 7, top + H - 7), H // 2 - 6, fill=(110, 110, 118, 255))
+    sm = Image.new('L', im.size, 0); smd = ImageDraw.Draw(sm); smd.rounded_rectangle((W // 2 - 16, 10, W // 2 + 16, top + 30), 12, fill=255)
+    im.alpha_composite(_plastic(sm, (44, 44, 48), bevel=10, gloss=0.4))
+    bm = Image.new('L', im.size, 0); ImageDraw.Draw(bm).rounded_rectangle((W // 2 - 50, 0, W // 2 + 50, 26), 10, fill=255)
+    im.alpha_composite(_plastic(bm, (34, 34, 38), bevel=8, gloss=0.3))
+    hm_ = Image.new('L', (W, H), 0); ImageDraw.Draw(hm_).rounded_rectangle((0, 0, W - 1, H - 1), H // 2, fill=255)
+    im.alpha_composite(_plastic(hm_, (32, 32, 36), bevel=20, gloss=0.5), (0, top))
+    im_ = Image.new('L', (W - 12, H - 12), 0); ImageDraw.Draw(im_).rounded_rectangle((0, 0, W - 13, H - 13), H // 2 - 6, fill=255)
+    im.alpha_composite(_plastic(im_, (120, 120, 128), bevel=6, inset=True, gloss=0.2), (6, top + 6)); d = ImageDraw.Draw(im)
     ph = ImageOps.mirror(ImageOps.fit(photo.convert('RGB'), (W - 40, H - 40), Image.LANCZOS))
     a = np.array(ph, np.float32) / 255; yy, xx = np.mgrid[0:H - 40, 0:W - 40]
     gl = np.clip(1 - np.abs((xx / (W - 40)) - (yy / (H - 40)) * 0.6 - 0.25) * 6, 0, 1)[..., None]; a = a + 0.22 * gl * (1 - a)
@@ -623,18 +628,21 @@ def _mask_fill(photo, mask, gloss=0.3, edge_dark=0.4):
 def heart_locket(photo, metal=(212, 175, 55), size=512, tilt=-6):
     """Gold heart locket on a chain, open, with the photo inside."""
     W, H = 520, 620; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    cm = Image.new('L', (W, 260), 0); cd = ImageDraw.Draw(cm)
     for k in range(29):                                       # chain links
-        x = W / 2 + math.sin(k * .5) * 6; y = k * 8.4
-        d.ellipse((x - 7, y - 5, x + 7, y + 5), outline=metal + (255,), width=3)
+        x = W / 2 + math.sin(k * .5) * 6; y = k * 8.4 + 4
+        cd.ellipse((x - 7, y - 5, x + 7, y + 5), outline=255, width=4) if k % 2 == 0 else cd.line((x, y - 6, x, y + 6), fill=255, width=4)
+    im.alpha_composite(_plastic(cm, metal, bevel=2, gloss=0.9)); d = ImageDraw.Draw(im)
     def heart(s):
         t = np.linspace(0, 2 * np.pi, 400); x = 16 * np.sin(t) ** 3; y = -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t))
         x = (x + 17) / 34 * s; y = (y + 13.5) / 30 * s
         m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).polygon(list(zip(x, y)), fill=255); return m
-    s = 480; hm = heart(s); rim = _shade(s, s, metal, 1.25, 0.7, 2); rim.putalpha(hm)
-    ra = np.array(rim, np.float32); ra[..., :3] *= (0.85 + 0.3 * np.sin(np.linspace(0, 9, s))[None, :, None]); rim = Image.fromarray(ra.clip(0, 255).astype(np.uint8))
+    s = 480; hm = heart(s); rim = _plastic(hm, metal, bevel=34, gloss=0.9)
+    ra = np.array(rim, np.float32); ra[..., :3] *= (0.88 + 0.22 * np.sin(np.linspace(0, 7, s))[None, :, None]); rim = Image.fromarray(ra.clip(0, 255).astype(np.uint8))
     im.alpha_composite(rim, ((W - s) // 2, 120)); inner = 420; ih = heart(inner)
     im.alpha_composite(_mask_fill(photo, ih, 0.35, 0.35), ((W - inner) // 2, 120 + 30))
-    d = ImageDraw.Draw(im); d.ellipse((W / 2 - 14, 236, W / 2 + 14, 268), outline=metal + (255,), width=6)
+    bl = Image.new('L', (36, 40), 0); ImageDraw.Draw(bl).ellipse((2, 2, 33, 37), outline=255, width=7)
+    im.alpha_composite(_plastic(bl, metal, bevel=4, gloss=0.9), (int(W / 2 - 18), 232))
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
 
 def _turned(W, H, half, color, spec=0.9, seed=0):
