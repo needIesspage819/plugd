@@ -20,6 +20,8 @@ struct LiveFrame: View {
                         .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
                         .frame(width: g.size.width, height: g.size.height)
                         .clipped()
+                        .blur(radius: object ? 18 : 0)
+                        .overlay(Color.black.opacity(object ? 0.22 : 0))
                 }
             }
             if scene == .liquid {
