@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...7 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...8 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -291,6 +291,19 @@ struct CorkBoardFace: View {
     let theme: PlugdTheme
     var body: some View {
         if let img = Cutouts.image(theme, 7) {
+            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            PhotoStackFace(theme: theme, date: .now)
+        }
+    }
+}
+
+/// Photo garland (medium widget): baked `_c8`, the theme's photos as instant prints pegged to a string of tiny lights.
+struct GarlandFace: View {
+    let theme: PlugdTheme
+    var body: some View {
+        if let img = Cutouts.image(theme, 8) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

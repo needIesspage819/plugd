@@ -11,6 +11,7 @@ struct MoreWidgets: WidgetBundle {
         DeskCalendarWidget()
         AlarmClockWidget()
         CorkBoardWidget()
+        GarlandWidget()
     }
 }
 
@@ -65,6 +66,19 @@ struct CorkBoardWidget: Widget {
         .configurationDisplayName("Cork board")
         .description("A framed cork board with your theme's photos pinned and taped on it.")
         .supportedFamilies([.systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+struct GarlandWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdGarland", intent: StickerIntent.self, provider: StickerProvider()) { e in
+            GarlandFace(theme: e.theme)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Photo garland")
+        .description("Your theme's photos as instant prints, pegged to a string of tiny lights.")
+        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
 }

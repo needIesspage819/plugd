@@ -252,7 +252,7 @@ struct ThemeDetailView: View {
                         if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
                     }
 
-                    Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 12 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
+                    Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 13 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
 
                     Color.clear.frame(height: 1).id("sections")
@@ -285,6 +285,7 @@ struct ThemeDetailView: View {
                                         DatePadFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
                                         AlarmClockFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
                                         if Cutouts.image(t, 7) != nil { CorkBoardFace(theme: t).padding(-14).frame(width: 276, height: 290) }
+                                        if Cutouts.image(t, 8) != nil { GarlandFace(theme: t).frame(width: 276, height: 130) }
                                     }
                                     .background(t.wallPhoto(0).map { Image(uiImage: $0).resizable().scaledToFill().blur(radius: 6) }.map(AnyView.init) ?? AnyView(t.c0))
                                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
