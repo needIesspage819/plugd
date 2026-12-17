@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...4 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...5 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -155,5 +155,94 @@ struct DrawnShelf: View {
                 .frame(width: w * 0.88).position(x: w / 2, y: plankY + plankH * 0.5)
             }
         }
+    }
+}
+
+/// Tear-off desk calendar: real paper pad with the theme's photo printed as the header (baked `_c5`),
+/// or drawn live for themes made in the app. Month, day and weekday are written on it live.
+struct DatePadFace: View {
+    let theme: PlugdTheme
+    let date: Date
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            ZStack {
+                if let img = Cutouts.image(theme, 5) {
+                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                } else {
+                    DrawnPad(theme: theme, side: s)
+                }
+                Text(date, format: .dateTime.month(.wide))
+                    .textCase(.uppercase)
+                    .font(.system(size: s * 0.072, weight: .heavy, design: theme.fontDesign))
+                    .tracking(s * 0.006)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .frame(width: s * 0.7)
+                    .position(x: s / 2, y: s * 0.236)
+                Text(date, format: .dateTime.day())
+                    .font(.system(size: s * 0.28, weight: .heavy, design: theme.fontDesign))
+                    .foregroundStyle(Color(red: 0.15, green: 0.13, blue: 0.12))
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .position(x: s / 2, y: s * 0.60)
+                Text(date, format: .dateTime.weekday(.wide))
+                    .textCase(.uppercase)
+                    .font(.system(size: s * 0.05, weight: .bold, design: theme.fontDesign))
+                    .tracking(s * 0.004)
+                    .foregroundStyle(Color(red: 0.62, green: 0.16, blue: 0.16))
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .position(x: s / 2, y: s * 0.80)
+            }
+            .frame(width: s, height: s)
+            .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+    }
+}
+
+/// The same pad drawn in SwiftUI (custom themes): paper stack, photo header, colour rule and binder rings.
+private struct DrawnPad: View {
+    let theme: PlugdTheme
+    let side: CGFloat
+    var body: some View {
+        let s = side
+        let pw = s * 0.78, ph = s * 0.84, top = s * 0.11
+        let paper = Color(red: 0.98, green: 0.97, blue: 0.94)
+        ZStack(alignment: .top) {
+            ForEach([3, 2, 1], id: \.self) { k in
+                RoundedRectangle(cornerRadius: s * 0.022).fill(Color(white: 0.92 - Double(k) * 0.03))
+                    .frame(width: pw, height: ph).offset(y: top + CGFloat(k) * s * 0.005)
+            }
+            VStack(spacing: 0) {
+                Group {
+                    if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().scaledToFill() }
+                    else { ThemeArt(theme: theme, variant: 2) }
+                }
+                .frame(width: pw, height: ph * 0.30).clipped()
+                .overlay(Color.black.opacity(0.25))
+                Rectangle().fill(theme.accent).frame(height: s * 0.01)
+                paper
+            }
+            .frame(width: pw, height: ph)
+            .clipShape(RoundedRectangle(cornerRadius: s * 0.022))
+            .shadow(color: .black.opacity(0.35), radius: s * 0.025, y: s * 0.02)
+            .offset(y: top)
+            HStack(spacing: 0) {
+                ForEach(0..<6, id: \.self) { _ in
+                    Spacer(minLength: 0)
+                    ZStack(alignment: .bottom) {
+                        Circle().fill(Color(white: 0.12)).frame(width: s * 0.028).offset(y: s * 0.014)
+                        Capsule().stroke(LinearGradient(colors: [.white, Color(white: 0.55), .white.opacity(0.8)], startPoint: .leading, endPoint: .trailing),
+                                         lineWidth: s * 0.011)
+                            .frame(width: s * 0.03, height: s * 0.07)
+                            .mask(Rectangle().frame(height: s * 0.06).offset(y: -s * 0.01))
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(width: pw * 0.8)
+            .offset(y: top - s * 0.04)
+        }
+        .frame(width: s, height: s, alignment: .top)
     }
 }

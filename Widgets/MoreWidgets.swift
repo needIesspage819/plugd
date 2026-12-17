@@ -8,6 +8,7 @@ struct MoreWidgets: WidgetBundle {
         ClockWidget()
         CountdownWidget()
         ShelfWidget()
+        DeskCalendarWidget()
     }
 }
 
@@ -27,6 +28,18 @@ struct ShelfWidget: Widget {
     }
 }
 
+struct DeskCalendarWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdDeskCalendar", intent: StickerIntent.self, provider: DayStickerProvider()) { e in
+            DatePadFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Desk calendar")
+        .description("A tear-off paper calendar with your theme's photo on top. Turns the page at midnight.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
 
 // MARK: - Clock
 

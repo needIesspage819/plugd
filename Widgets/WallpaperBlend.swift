@@ -69,9 +69,23 @@ struct StickerProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: .now, theme: ThemeLibrary.fallback, spot: .off, nudge: .zero) }
     func snapshot(for c: StickerIntent, in context: Context) async -> Entry { entry(c) }
     func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> { Timeline(entries: [entry(c)], policy: .never) }
-    private func entry(_ c: StickerIntent) -> Entry {
-        Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current,
+    func entry(_ c: StickerIntent, at date: Date = .now) -> Entry {
+        Entry(date: date, theme: c.theme?.theme ?? ThemeEntity.current,
               spot: c.spot, nudge: CGSize(width: c.nudgeX, height: c.nudgeY), pop: c.pop)
+    }
+}
+
+/// Same as the sticker provider, but redraws at every midnight (desk calendar).
+struct DayStickerProvider: AppIntentTimelineProvider {
+    typealias Entry = StickerProvider.Entry
+    private let base = StickerProvider()
+    func placeholder(in context: Context) -> Entry { base.placeholder(in: context) }
+    func snapshot(for c: StickerIntent, in context: Context) async -> Entry { base.entry(c) }
+    func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> {
+        let cal = Calendar.current
+        let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: .now)) }
+        let entries = [base.entry(c)] + days.dropFirst().map { base.entry(c, at: $0) }
+        return Timeline(entries: entries, policy: .atEnd)
     }
 }
 
