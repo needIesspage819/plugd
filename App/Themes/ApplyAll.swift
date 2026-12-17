@@ -147,11 +147,17 @@ struct ApplyAllSheet: View {
     }
 
     private func openInstaller() {
-        guard let data = IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false),
-              let url = ProfileServer.shared.serve(data) else {
-            error = "Couldn't start the icon installer. Try again from the Icons tab."
+        if ProfileServer.isSimulator { error = ProfileServer.simulatorNote; return }
+        guard let data = IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false) else {
+            error = "Couldn't build the icons. Try again from the Icons tab."
             return
         }
-        openURL(url)
+        Task {
+            guard let url = await ProfileServer.shared.serve(data) else {
+                error = "Couldn't start the icon installer. Tap again, or use Save in the Icons tab."
+                return
+            }
+            openURL(url)
+        }
     }
 }

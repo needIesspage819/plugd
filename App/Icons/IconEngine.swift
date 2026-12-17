@@ -545,46 +545,100 @@ enum IconPackBuilder {
 
 // MARK: - Tiny local web server so Safari can install the profile
 
-/// iOS only installs profiles opened in Safari, so Plugd serves the file on this phone for a minute.
+/// iOS only installs profiles opened in Safari, so Plugd serves the file on this phone for a few minutes.
+/// The server is waited on until it is really listening before Safari opens, it survives a second tap (it
+/// reuses the running listener and only swaps the file), and it restarts when you come back to Plugd.
 @MainActor
 final class ProfileServer {
     static let shared = ProfileServer()
-    let port: UInt16 = 8833
+    #if targetEnvironment(simulator)
+    static let isSimulator = true
+    #else
+    static let isSimulator = false
+    #endif
+    static let simulatorNote = "Installing icons only works on a real iPhone. This preview can't open the installer, so nothing is wrong with your setup."
+
+    private(set) var port: UInt16 = 8833
     private var listener: NWListener?
-    private var payload = Data()
+    private var ready = false
+    private let box = PayloadBox()
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var stopTask: Task<Void, Never>?
+    private var until = Date.distantPast
 
-    func serve(_ data: Data) -> URL? {
-        stop()
-        payload = data
-        guard let nwPort = NWEndpoint.Port(rawValue: port), let l = try? NWListener(using: .tcp, on: nwPort) else { return nil }
-        l.newConnectionHandler = ProfileServer.handler(body: data)
-        l.start(queue: .global(qos: .userInitiated))
-        listener = l
-        bgTask = UIApplication.shared.beginBackgroundTask(withName: "plugd-profile") { [weak self] in
-            Task { @MainActor in self?.stop() }
-        }
-        stopTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(120))
-            self?.stop()
-        }
+    func serve(_ data: Data) async -> URL? {
+        box.set(data)
+        if listener == nil || !ready { await startListener() }
+        guard ready else { return nil }
+        keepAlive()
         return URL(string: "http://localhost:\(port)/plugd.mobileconfig")
     }
 
-    /// Built outside the main actor because NWListener calls it on a background queue.
-    nonisolated private static func handler(body: Data) -> @Sendable (NWConnection) -> Void {
-        { conn in handle(conn, body: body) }
+    /// Called when Plugd comes back to the front: if Safari may still need the file, listen again.
+    func resumeIfNeeded() {
+        guard Date() < until, box.get() != nil, listener == nil || !ready else { return }
+        Task { await startListener(); if ready { keepAlive(extend: false) } }
     }
 
-    nonisolated private static func handle(_ conn: NWConnection, body: Data) {
+    private func startListener() async {
+        stopListener()
+        for p in UInt16(8833)...UInt16(8840) {
+            guard let nwPort = NWEndpoint.Port(rawValue: p), let l = try? NWListener(using: .tcp, on: nwPort) else { continue }
+            l.newConnectionHandler = ProfileServer.handler(box: box)
+            let once = OnceFlag()
+            let ok: Bool = await withCheckedContinuation { c in
+                l.stateUpdateHandler = { st in
+                    switch st {
+                    case .ready: if once.fire() { c.resume(returning: true) }
+                    case .failed, .cancelled: if once.fire() { c.resume(returning: false) }
+                    default: break
+                    }
+                }
+                l.start(queue: .global(qos: .userInitiated))
+                DispatchQueue.global().asyncAfter(deadline: .now() + 2) { if once.fire() { c.resume(returning: false) } }
+            }
+            if ok {
+                l.stateUpdateHandler = { [weak self] st in
+                    switch st {
+                    case .failed, .cancelled: Task { @MainActor in if self?.listener === l { self?.ready = false; self?.listener = nil } }
+                    default: break
+                    }
+                }
+                listener = l; port = p; ready = true
+                return
+            }
+            l.cancel()
+        }
+    }
+
+    private func keepAlive(extend: Bool = true) {
+        if extend { until = Date().addingTimeInterval(300) }
+        if bgTask == .invalid {
+            bgTask = UIApplication.shared.beginBackgroundTask(withName: "plugd-profile") { [weak self] in
+                Task { @MainActor in self?.endBackground() }
+            }
+        }
+        stopTask?.cancel()
+        let left = max(1, until.timeIntervalSinceNow)
+        stopTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(left))
+            if !Task.isCancelled { self?.stop() }
+        }
+    }
+
+    /// Built outside the main actor because NWListener calls it on a background queue.
+    nonisolated private static func handler(box: PayloadBox) -> @Sendable (NWConnection) -> Void {
+        { conn in handle(conn, box: box) }
+    }
+
+    nonisolated private static func handle(_ conn: NWConnection, box: PayloadBox) {
         conn.start(queue: .global(qos: .userInitiated))
         conn.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { data, _, _, _ in
             let request = String(data: data ?? Data(), encoding: .utf8) ?? ""
             let firstLine = request.components(separatedBy: "\r\n").first ?? ""
             var out: Data
-            if firstLine.contains("/plugd.mobileconfig") {
-                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/x-apple-aspen-config\r\nContent-Disposition: attachment; filename=\"Plugd-icons.mobileconfig\"\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+            if firstLine.contains("/plugd.mobileconfig"), let body = box.get() {
+                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/x-apple-aspen-config\r\nContent-Disposition: attachment; filename=\"Plugd-icons.mobileconfig\"\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
                 out = Data(header.utf8)
                 out.append(body)
             } else {
@@ -594,12 +648,39 @@ final class ProfileServer {
         }
     }
 
-    func stop() {
-        stopTask?.cancel(); stopTask = nil
+    private func stopListener() {
+        listener?.stateUpdateHandler = nil
         listener?.cancel(); listener = nil
+        ready = false
+    }
+
+    private func endBackground() {
         if bgTask != .invalid {
             UIApplication.shared.endBackgroundTask(bgTask)
             bgTask = .invalid
         }
     }
+
+    func stop() {
+        stopTask?.cancel(); stopTask = nil
+        until = .distantPast
+        stopListener()
+        box.set(nil)
+        endBackground()
+    }
+}
+
+/// The profile bytes, read by the server's background queue.
+final class PayloadBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
+    func set(_ d: Data?) { lock.lock(); data = d; lock.unlock() }
+    func get() -> Data? { lock.lock(); defer { lock.unlock() }; return data }
+}
+
+/// Lets a continuation be resumed exactly once from several callbacks.
+final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func fire() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
 }

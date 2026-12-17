@@ -23,21 +23,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pick Xcode 16
+      - name: Find an Xcode with the live clock effect
         run: |
-          ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_16*.app | grep -v beta | sort -V | tail -1)
-          echo "X16=$X" >> $GITHUB_ENV
-          echo "Using $X"
-
-      - name: Probe live clock effect
-        run: |
-          SDK=$(DEVELOPER_DIR=$X16/Contents/Developer xcrun --sdk iphoneos --show-sdk-path)
-          if DEVELOPER_DIR=$X16/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
-            echo "::notice title=Xcode 16 probe::clock effect OK in $X16"
-          else
-            echo "::error title=Xcode 16 probe::$(grep -m1 error: probe.txt)"; exit 1
-          fi
+          probe() {
+            X=$1
+            SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-path 2>/dev/null) || return 1
+            N=$(grep -l -r "clockHandRotationEffect" "$SDK/System/Library/Frameworks/SwiftUI.framework" 2>/dev/null | wc -l | tr -d ' ')
+            if DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
+              echo "PROBE $X files=$N : OK"; return 0
+            fi
+            echo "PROBE $X files=$N : FAIL $(grep -m1 error: probe.txt)"; return 1
+          }
+          FOUND=""
+          for X in $(ls -d /Applications/Xcode_1*.app | grep -v beta | sort -V); do
+            probe "$X" && FOUND=$X
+          done
+          [ -n "$FOUND" ] || { echo "::error title=Clock probe::No Xcode 16 here has the clock effect"; exit 1; }
+          echo "X16=$FOUND" >> $GITHUB_ENV
+          echo "::notice title=Clock probe::clock effect OK in $FOUND"
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -61,6 +64,23 @@ jobs:
         with:
           name: widgets-x16
           path: widgets-x16.zip
+
+  probe15:
+    # Report only: does Xcode 15 (iOS 17 SDK) still have the clock effect?
+    runs-on: macos-14
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for X in $(ls -d /Applications/Xcode*.app | sort -V); do
+            SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-path 2>/dev/null) || continue
+            if DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > p.txt 2>&1; then
+              echo "::notice title=Probe $X::clock OK"
+            else
+              echo "::notice title=Probe $X::FAIL $(grep -m1 error: p.txt)"
+            fi
+          done
 
   build:
     needs: widgets16

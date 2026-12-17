@@ -26,7 +26,7 @@ struct PlugdApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .plugdShowCharging)) { _ in app.showCharging = true }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { syncCharging(opening: true) }
+                    if phase == .active { syncCharging(opening: true); ProfileServer.shared.resumeIfNeeded() }
                 }
                 .onChange(of: battery.isCharging) { _, _ in syncCharging(opening: false) }
                 .onChange(of: battery.level) { _, _ in updateActivity() }

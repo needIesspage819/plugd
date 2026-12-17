@@ -343,14 +343,21 @@ struct IconExportSheet: View {
             return
         }
         fileURL = IconPackBuilder.saveToTemp(data, themeName: theme.name)
-        guard let url = ProfileServer.shared.serve(data) else {
+        if ProfileServer.isSimulator {
             building = false
-            error = "Couldn't start the installer. Use Save or AirDrop the file instead."
+            error = ProfileServer.simulatorNote
             return
         }
-        building = false
-        Haptics.success()
-        openURL(url)
+        Task {
+            guard let url = await ProfileServer.shared.serve(data) else {
+                building = false
+                error = "Couldn't start the installer. Tap again, or use Save or AirDrop the file instead."
+                return
+            }
+            building = false
+            Haptics.success()
+            openURL(url)
+        }
     }
 }
 
