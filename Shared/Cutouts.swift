@@ -621,6 +621,15 @@ struct PlantFace: View {
                         .brightness(droop ? -0.05 : 0)
                         .scaleEffect(x: droop ? 1.06 : 1, y: droop ? 0.9 : 1, anchor: UnitPoint(x: 0.5, y: 0.6))
                     if wateredToday { droplets(S) }
+                    // Live: dust motes float up through the light around a healthy plant.
+                    if !droop {
+                        LiveDrift(sprites: LiveParticles.sparkles, direction: .up, crossing: 16, size: 0.022...0.04,
+                                  lanes: [0.22, 0.4, 0.62, 0.8], perLane: 1, seed: stage, faceAlong: false, opacity: 0.55)
+                            .frame(width: S, height: S * 0.62)
+                            .mask(LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .top, endPoint: .bottom))
+                            .offset(y: -S * 0.17)
+                            .allowsHitTesting(false)
+                    }
                     Image(systemName: wateredToday ? "drop.fill" : "drop")
                         .font(.system(size: S * 0.07, weight: .bold))
                         .foregroundStyle(.white)
