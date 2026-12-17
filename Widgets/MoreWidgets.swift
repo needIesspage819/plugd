@@ -35,6 +35,7 @@ struct ExtraWidgets: WidgetBundle {
         AdventWidget()
         HandheldWidget()
         FishTankWidget()
+        CandleWidget()
     }
 }
 
@@ -722,6 +723,25 @@ struct LavaLampWidget: Widget {
         }
         .configurationDisplayName("Lava lamp")
         .description("A lava lamp with wax that keeps flowing. Tap it to change the colours.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+/// Battery as a candle that burns down as the battery runs low, in your theme's holder.
+struct CandleWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdCandle", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            CandleFace(theme: e.theme, level: e.level, charging: e.charging, date: e.date)
+                .containerBackground(for: .widget) {
+                    if let wp = e.theme.wallPhoto(0) {
+                        Image(uiImage: wp).resizable().scaledToFill().blur(radius: 10).overlay(Color.black.opacity(0.45))
+                    } else { e.theme.c0 }
+                }
+                .widgetURL(URL(string: "plugd://charge"))
+        }
+        .configurationDisplayName("Candle battery")
+        .description("Your battery as a candle that burns down as it runs low and burns bright while charging.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

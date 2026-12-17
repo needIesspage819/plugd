@@ -24,6 +24,8 @@ struct ChargeAnimation: View {
             case .tv: TVCharge(theme: theme, level: level, t: t)
             case .globe: GlobeCharge(theme: theme, level: level, t: t)
             case .lava: LavaCharge(theme: theme, level: level, t: t)
+            case .candle: CandleCharge(theme: theme, level: level, t: t)
+            case .aquarium: AquariumCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -636,5 +638,41 @@ private struct JarWave: Shape {
         }
         p.addLine(to: CGPoint(x: r.width, y: r.height)); p.addLine(to: CGPoint(x: 0, y: r.height)); p.closeSubpath()
         return p
+    }
+}
+
+/// A tall candle in the theme's holder that grows back as the phone charges, flame flickering live.
+private struct CandleCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        if Cutouts.image(theme, 36) != nil {
+            // CandleFace flickers once a minute of its clock; run its clock 60x so the flame moves every second.
+            CandleFace(theme: theme, level: level, charging: true, date: Date(timeIntervalSince1970: t * 60))
+        } else {
+            JarCharge(theme: theme, level: level, t: t)
+        }
+    }
+}
+
+/// The theme's fish tank with the fish swimming live and the charge under it.
+private struct AquariumCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        if Cutouts.image(theme, 33) != nil {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                ZStack {
+                    FishTankFace(theme: theme, date: Date(timeIntervalSince1970: t * 40))
+                    Text("\(Int((max(0, min(1, level)) * 100).rounded()))%")
+                        .font(.system(size: s * 0.07, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 2, y: 1)
+                        .offset(y: s * 0.36)
+                }
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            LiquidCharge(theme: theme, level: level, t: t)
+        }
     }
 }

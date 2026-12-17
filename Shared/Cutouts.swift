@@ -30,7 +30,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...35 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...37 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -502,6 +502,82 @@ struct LavaLampFace: View {
             }
         }
         .frame(width: S, height: S)
+    }
+}
+
+/// Candle battery (small widget): a wax pillar (`_c37`) that burns down to the battery level in the theme's
+/// holder (`_c36`), with a live flame and its warm glow. Charging makes the flame burn tall and bright.
+/// Box numbers match make_candle.py.
+struct CandleFace: View {
+    let theme: PlugdTheme
+    let level: Double?
+    var charging = false
+    var date: Date = .now
+
+    static let x0 = 0.38, x1 = 0.62, base = 0.80
+
+    /// Colour of the wax, read from the middle of the pillar art so the melted top matches it.
+    private static var waxCache: [String: Color] = [:]
+    private static func waxColor(_ img: UIImage, key: String) -> Color {
+        if let c = waxCache[key] { return c }
+        var px = [UInt8](repeating: 0, count: 4)
+        var c = Color(hex: "F2EAD6")
+        if let cg = img.cgImage, let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            let w = CGFloat(cg.width), h = CGFloat(cg.height)
+            ctx.draw(cg, in: CGRect(x: -w * 0.47, y: -h * 0.5, width: w, height: h))
+            if px[3] > 0 { c = Color(red: Double(px[0]) / 255 * 1.1, green: Double(px[1]) / 255 * 1.1, blue: Double(px[2]) / 255 * 1.1) }
+        }
+        waxCache[key] = c; return c
+    }
+
+    var body: some View {
+        if let holder = Cutouts.image(theme, 36), let pillar = Cutouts.image(theme, 37) {
+            GeometryReader { g in
+                let S = min(g.size.width, g.size.height)
+                let lv = max(0, min(1, level ?? 0.5))
+                let top = S * (Self.base - (0.10 + 0.58 * lv))
+                let w = S * (Self.x1 - Self.x0)
+                let eh = w * 0.16
+                let wax = Self.waxColor(pillar, key: theme.id)
+                let tick = date.timeIntervalSince1970 / 60
+                let flick = 1 + 0.06 * sin(tick * 2.7) + (charging ? 0.25 : 0)
+                ZStack(alignment: .topLeading) {
+                    // Warm light on the wall around the flame.
+                    RadialGradient(colors: [Color(hex: "FFAA50").opacity(charging ? 0.6 : 0.42), .clear], center: .center, startRadius: 0, endRadius: S * 0.42)
+                        .frame(width: S, height: S * 0.9)
+                        .position(x: S * 0.5, y: top - S * 0.02)
+                        .blendMode(.screen)
+                    Image(uiImage: pillar).resizable().frame(width: S, height: S)
+                        .mask(alignment: .bottom) { Rectangle().frame(height: max(0, S - top)) }
+                    // Melted top with a glowing pool round the wick.
+                    Ellipse().fill(wax).frame(width: w, height: eh * 2).position(x: S * 0.5, y: top)
+                    Ellipse().fill(RadialGradient(colors: [Color(hex: "FFC27A").opacity(0.85), Color(hex: "FFC27A").opacity(0)], center: .center, startRadius: 0, endRadius: w * 0.4))
+                        .frame(width: w * 0.78, height: eh * 1.3).position(x: S * 0.5, y: top)
+                    Capsule().fill(Color(hex: "1E1612")).frame(width: max(1.5, S * 0.007), height: S * 0.035)
+                        .rotationEffect(.degrees(4)).position(x: S * 0.5, y: top - S * 0.014)
+                    if let flame = Cutouts.shared("flame") {
+                        let fh = S * 0.17 * flick
+                        Image(uiImage: flame).resizable().frame(width: fh * 120 / 260, height: fh)
+                            .rotationEffect(.degrees(3 * sin(tick * 1.9)), anchor: .bottom)
+                            .shadow(color: Color(hex: "FFB040").opacity(0.9), radius: S * 0.04)
+                            .position(x: S * 0.5, y: top - S * 0.02 - fh * 0.4)
+                    }
+                    Image(uiImage: holder).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: S, height: S)
+                    HStack(spacing: 2) {
+                        if charging { Image(systemName: "bolt.fill").font(.system(size: S * 0.07, weight: .bold)) }
+                        Text("\(Int((lv * 100).rounded()))%").font(.system(size: S * 0.11, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
+                    }
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                    .position(x: S * 0.5, y: S * 0.94)
+                }
+                .frame(width: S, height: S)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            PowerJarFace(theme: theme, level: level, charging: charging)
+        }
     }
 }
 
