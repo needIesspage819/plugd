@@ -637,21 +637,62 @@ def heart_locket(photo, metal=(212, 175, 55), size=512, tilt=-6):
     d = ImageDraw.Draw(im); d.ellipse((W / 2 - 14, 236, W / 2 + 14, 268), outline=metal + (255,), width=6)
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
 
+def _turned(W, H, half, color, spec=0.9, seed=0):
+    """A lathe-turned part (metal cap, base) lit from the upper left: half(y) gives its half width at row y."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); cx = W / 2
+    hw = np.maximum(half(yy), 1e-3); inside = np.abs(xx - cx) <= hw
+    nx = np.clip((xx - cx) / hw, -1, 1); nz = np.sqrt(1 - nx ** 2)
+    light = np.clip(-0.55 * nx + 0.8 * nz, 0, 1)
+    c = np.array(color, np.float32) / 255
+    col = c * (0.28 + 0.85 * light[..., None]) + spec * np.exp(-((nx + 0.45) / 0.08) ** 2)[..., None] \
+        + 0.3 * spec * np.exp(-((nx - 0.6) / 0.1) ** 2)[..., None]
+    brush = cv2.GaussianBlur(np.random.default_rng(seed).normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=0.6, sigmaY=4) * 0.04
+    col = col + brush[..., None]
+    a = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 0.7)
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+
+def _stud(r, col):
+    """One round plastic stud seen from 3/4 above: lit cylinder wall, glossy top with a raised rim."""
+    W, H = 2 * r + 4, int(2.2 * r) + 4; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    c = np.array(col, np.float32) / 255; cx = W / 2; ry = r * 0.42; top = ry + 2; bot = H - ry - 2
+    nx = np.clip((xx - cx) / r, -1, 1); wall = (np.abs(xx - cx) <= r) & (yy >= top) & (yy <= bot + ry * np.sqrt(np.clip(1 - nx ** 2, 0, 1)))
+    lw = np.clip(-0.5 * nx + 0.75 * np.sqrt(1 - nx ** 2), 0, 1)
+    wallc = c * (0.45 + 0.6 * lw[..., None]) + 0.5 * np.exp(-((nx + 0.5) / 0.1) ** 2)[..., None]
+    e = ((xx - cx) / r) ** 2 + ((yy - top) / ry) ** 2; cap = e <= 1
+    capc = c * (1.05 + 0.15 * np.clip(-(xx - cx) / r - (yy - top) / ry, -1, 1))[..., None]
+    capc = capc + 0.55 * np.exp(-(((xx - cx + r * 0.35) / (r * 0.25)) ** 2 + ((yy - top + ry * 0.3) / (ry * 0.3)) ** 2))[..., None]
+    rim = (e <= 1) & (e >= 0.72); capc = np.where(rim[..., None], capc * 1.12, capc * 0.97)
+    col = np.where(cap[..., None], capc, wallc); a = (wall | cap).astype(np.float32)
+    a = cv2.GaussianBlur(a, (0, 0), 0.6)
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+
 def toy_brick(photo, col=(214, 40, 40), size=512, tilt=0):
-    """2x4 toy building brick in 3/4 view with the photo printed on its front face."""
-    W, H, dep = 560, 260, 90; im = Image.new('RGBA', (W + dep, H + dep + 50), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    c = np.array(col, np.float32); light = tuple(int(v) for v in np.clip(c * 1.25, 0, 255)); dark = tuple(int(v) for v in c * 0.6)
-    oy = 50 + dep
-    d.polygon([(0, oy), (dep, oy - dep), (W + dep, oy - dep), (W, oy)], fill=light + (255,))
-    d.polygon([(W, oy), (W + dep, oy - dep), (W + dep, oy - dep + H), (W, oy + H)], fill=dark + (255,))
-    mid = tuple(int(v * .85) for v in c) + (255,)
+    """2x4 toy building brick in 3/4 view: shaded plastic faces, round glossy studs, the photo printed on the front."""
+    W, H, dep = 560, 260, 90; im = Image.new('RGBA', (W + dep, H + dep + 60), (0, 0, 0, 0))
+    c = np.array(col, np.float32); oy = 60 + dep
+    def face(w, h, a, b, axis):   # gradient plastic face, brightness a -> b along axis
+        t = np.linspace(a, b, h if axis == 0 else w, dtype=np.float32)
+        g = t[:, None] if axis == 0 else t[None, :]
+        arr = np.clip(c[None, None, :] * np.broadcast_to(g, (h, w))[..., None], 0, 255)
+        return Image.fromarray(arr.astype(np.uint8), 'RGB').convert('RGBA')
+    top = face(W + dep, dep, 1.15, 1.32, 0); m = Image.new('L', top.size, 0)
+    ImageDraw.Draw(m).polygon([(0, dep), (dep, 0), (W + dep, 0), (W, dep)], fill=255); top.putalpha(m); im.alpha_composite(top, (0, oy - dep))
+    side = face(dep, H + dep, 0.62, 0.45, 0); m = Image.new('L', side.size, 0)
+    ImageDraw.Draw(m).polygon([(0, dep), (dep, 0), (dep, H), (0, H + dep)], fill=255); side.putalpha(m); im.alpha_composite(side, (W, oy - dep))
+    st = _stud(34, tuple(int(v) for v in c))
     for j in (1, 0):
         for i in range(4):
             fx = 75 + i * 135 + (j + .5) * dep / 2; fy = oy - (j + .5) * dep / 2
-            d.ellipse((fx - 36, fy - 14, fx + 36, fy + 14), fill=mid); d.rectangle((fx - 36, fy - 30, fx + 36, fy), fill=mid)
-            d.ellipse((fx - 36, fy - 44, fx + 36, fy - 16), fill=light + (255,))
-    face = Image.new('RGBA', (W, H), col + (255,)); ph = ImageOps.fit(photo.convert('RGB'), (W - 30, H - 30), Image.LANCZOS)
-    face.paste(ph, (15, 15)); im.alpha_composite(face, (0, oy))
+            im.alpha_composite(st, (int(fx - st.width / 2), int(fy - st.height + 26)))
+    front = face(W, H, 0.98, 0.8, 0)
+    ph = ImageOps.fit(photo.convert('RGB'), (W - 30, H - 30), Image.LANCZOS).convert('RGBA')
+    gloss = Image.new('L', ph.size, 0); ImageDraw.Draw(gloss).polygon([(0, 0), (ph.width * .55, 0), (ph.width * .3, ph.height), (0, ph.height)], fill=38)
+    gl = Image.new('RGBA', ph.size, (255, 255, 255, 0)); gl.putalpha(gloss.filter(ImageFilter.GaussianBlur(20))); ph.alpha_composite(gl)
+    front.paste(ph, (15, 15)); d = ImageDraw.Draw(front)
+    d.line([(0, 1), (W, 1)], fill=tuple(int(min(255, v * 1.5)) for v in c) + (255,), width=3)       # lit top edge
+    d.rectangle((14, 14, W - 15, H - 15), outline=tuple(int(v * 0.55) for v in c) + (255,), width=2)
+    im.alpha_composite(front, (0, oy))
+    ImageDraw.Draw(im).line([(W, oy), (W + dep, oy - dep)], fill=tuple(int(min(255, v * 1.4)) for v in c) + (255,), width=2)
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
 
 def comic_panel(photo, word, font, col=(255, 214, 0), size=512, tilt=-5):
@@ -698,8 +739,8 @@ def lava_lamp(photo, metal=(190, 190, 200), size=512, tilt=0):
     glass = Image.new('L', (W, H), 0); gd = ImageDraw.Draw(glass); gd.polygon([(W * .32, 90), (W * .68, 90), (W * .86, 440), (W * .14, 440)], fill=255)
     gd.ellipse((W * .14, 400, W * .86, 480), fill=255)
     gm = glass.crop((0, 90, W, 480)); im.alpha_composite(_mask_fill(ImageEnhance.Color(photo.convert('RGB')).enhance(1.4), gm, 0.6, 0.45), (0, 90))
-    top = _shade(W, 100, metal, 1.3, .8, 2); tm = Image.new('L', (W, 100), 0); ImageDraw.Draw(tm).polygon([(W * .4, 0), (W * .6, 0), (W * .69, 96), (W * .31, 96)], fill=255); top.putalpha(tm)
-    im.alpha_composite(top, (0, 0))
-    base = _shade(W, 170, metal, 1.25, .65, 2); bm = Image.new('L', (W, 170), 0); ImageDraw.Draw(bm).polygon([(W * .14, 0), (W * .86, 0), (W * .7, 85), (W * .96, 168), (W * .04, 168), (W * .3, 85)], fill=255); base.putalpha(bm)
-    im.alpha_composite(base, (0, 466))
+    im.alpha_composite(_turned(W, 100, lambda y: W * (.1 + .09 * y / 96) * (y < 97), metal, seed=1), (0, 0))
+    bh = lambda y: np.where(y < 85, W * (.36 - .16 * y / 85), W * (.2 + .26 * np.clip((y - 85) / 80, 0, 1))) * (y < 168)
+    im.alpha_composite(_turned(W, 170, bh, metal, seed=2), (0, 466))
+    d = ImageDraw.Draw(im); d.line([(W * .2, 466 + 85), (W * .8, 466 + 85)], fill=(70, 70, 80, 120), width=2)
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.02, op=0.5, size=size)
