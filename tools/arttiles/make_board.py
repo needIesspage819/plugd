@@ -39,6 +39,16 @@ def soft_shadow(card, op=110, blur=8, off=(6, 9)):
     m = Image.new('L', sh.size, 0); m.paste(a, (20 + off[0], 20 + off[1])); m = m.point(lambda v: v * op // 255)
     sh.putalpha(m.filter(ImageFilter.GaussianBlur(blur))); sh.alpha_composite(card, (20, 20)); return sh
 
+# A related subject from a sister theme, for themes whose own photos all show the same thing (three owls,
+# three lattes). Night sky with the owl, beans with the latte, and so on.
+RELATED = {'nightOwl': ['dracula_w1', 'haunt_w1'], 'catppuccinLatte': ['espresso_w3', 'gingerbread_w3'],
+           'espresso': ['catppuccinLatte_w3', 'gingerbread_w1'], 'hotCocoa': ['gingerbread_w1', 'northPole_w1'],
+           'gingerbread': ['hotCocoa_w3', 'evergreen_w3'], 'jellyfish': ['oceanDeep_w1', 'oceanDeep_w2'],
+           'candyCane': ['evergreen_w3', 'gingerbread_w2'], 'campfire': ['desertNight_w2', 'forest_w1'],
+           'ember': ['volcano_w1', 'volcano_w2'], 'cyberRed': ['tokyoNeon_w1', 'lightTrails_w2'],
+           'neonVolt': ['lightTrails_w2', 'tokyoNeon_w3'], 'twinkle': ['silentNight_w3', 'citySnow_w1'],
+           'bloom': ['cherryBlossom_w2', 'rosePine_w2'], 'paperWhite': ['rosePineDawn_w2', 'loveLetter_w2']}
+
 def pic(p):
     """A photo, or (name, corner) for a close-up of one corner of it."""
     if isinstance(p, str): return photo(p)
@@ -49,11 +59,13 @@ def pic(p):
 def board(t):
     rng = np.random.default_rng(seed(t)); src, m, cap, tile, *_ = spec.S[t]
     acc = hx(COL.get(t, {}).get('acc', 'D04040'))
-    pics = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t) and f.endswith('.jpg') and '_k' not in f and f[:-4] != t]
+    pics = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f.endswith('.jpg')]
     # No print may repeat what else is on the board: the subject photo is already there as the cut-out object,
     # and the wallpaper is the Home Screen itself. With fewer photos the board simply holds fewer prints.
     has_obj = os.path.exists(os.path.join(OUT, t + '_c1.webp'))
     pics = [p for p in pics if p != src or not has_obj]
+    # themes whose photos all show the same subject get one related photo from a sister theme instead
+    if t in RELATED: pics = list(RELATED[t]) if has_obj else pics[:1] + RELATED[t]
     out = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     fw = 34; x0, y0, x1, y1 = 24, 24, S - 24, S - 24
     # wooden frame
@@ -82,7 +94,7 @@ def board(t):
         out.alpha_composite(c, (ox + 20, oy + 24)); out.alpha_composite(pushpin(pins[rng.integers(5)]), (ox + 20 + c.width // 2 - 26, oy + 38))
     # 2: instant photo right, taped
     if len(pics) > 1:
-        pol = polaroid(pic(pics[1]), cap, font('caveat', 50), tilt=6, size=430)
+        pol = polaroid(pic(pics[1]), cap if str(pics[1]).startswith(t + '_') else None, font('caveat', 50), tilt=6, size=430)
         out.alpha_composite(pol, (ox + cw - 450, oy + (90 if len(pics) < 3 else 6)))
     # 3: small square bottom-right with pin
     if len(pics) > 2:
