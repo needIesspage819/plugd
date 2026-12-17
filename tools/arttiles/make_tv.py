@@ -13,9 +13,14 @@ from materials import material
 def tv(t):
     kind, dcol, shell, band = material(t)
     body = dcol if kind == 'wood' else shell if sum(dcol) > 600 else dcol
-    kw = dict(body=body, tilt=-3, seed=seed(t), grain=(kind == 'wood'))
-    blk = np.array(crt_tv2(Image.new('RGB', (64, 64), (0, 0, 0)), **kw), np.float32)
-    wht = np.array(crt_tv2(Image.new('RGB', (64, 64), (255, 255, 255)), **kw), np.float32)
+    return see_through(crt_tv2, body=body, tilt=-3, seed=seed(t), grain=(kind == 'wood'))
+
+
+def see_through(fn, **kw):
+    """Draw an object twice (black and white photo) to split it into cabinet with a clear hole, glass overlay
+    and hole mask, so the widget can put any live photo in the hole."""
+    blk = np.array(fn(Image.new('RGB', (64, 64), (0, 0, 0)), **kw), np.float32)
+    wht = np.array(fn(Image.new('RGB', (64, 64), (255, 255, 255)), **kw), np.float32)
     diff = np.abs(wht[..., :3] - blk[..., :3]).max(2)
     scr = (diff > 6) & (wht[..., 3] > 200)
     # grow the mask by a pixel so no seam shows at the tube edge

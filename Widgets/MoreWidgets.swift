@@ -24,6 +24,7 @@ struct ExtraWidgets: WidgetBundle {
         InstantCameraWidget()
         StickyNoteWidget()
         RetroTVWidget()
+        WeatherWindowWidget()
     }
 }
 
@@ -314,6 +315,82 @@ struct RetroTVWidget: Widget {
         }
         .configurationDisplayName("Retro TV")
         .description("An old TV that flips to a new photo from your theme every hour.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Weather window
+
+struct WeatherIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Weather window"
+    static var description = IntentDescription("Type your city and pick the theme.")
+    @Parameter(title: "City", default: "New York") var city: String
+    @Parameter(title: "Celsius", default: false) var celsius: Bool
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
+}
+
+struct WeatherProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let temp: Int?; let sky: Sky; let isDay: Bool }
+    func placeholder(in context: Context) -> Entry {
+        Entry(date: .now, sticker: StickerProvider().placeholder(in: context), temp: 72, sky: .clear, isDay: true)
+    }
+    func snapshot(for c: WeatherIntent, in context: Context) async -> Entry {
+        if context.isPreview { return entry(c, temp: 72, sky: .clear, isDay: true) }
+        return await fetch(c)
+    }
+    func timeline(for c: WeatherIntent, in context: Context) async -> Timeline<Entry> {
+        let e = await fetch(c)
+        return Timeline(entries: [e], policy: .after(Date().addingTimeInterval(e.temp == nil ? 15 * 60 : 30 * 60)))
+    }
+    private func entry(_ c: WeatherIntent, temp: Int?, sky: Sky, isDay: Bool) -> Entry {
+        let st = StickerProvider.Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current, spot: c.spot, nudge: .zero)
+        let hour = Calendar.current.component(.hour, from: .now)
+        return Entry(date: .now, sticker: st, temp: temp, sky: sky, isDay: temp == nil ? (7..<19).contains(hour) : isDay)
+    }
+
+    /// Open-Meteo: free, no key. City name to place once (kept), then the current weather.
+    private func fetch(_ c: WeatherIntent) async -> Entry {
+        let city = c.city.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !city.isEmpty, let place = await locate(city) else { return entry(c, temp: nil, sky: .cloudy, isDay: true) }
+        var q = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
+        q.queryItems = [
+            .init(name: "latitude", value: String(format: "%.3f", place.0)),
+            .init(name: "longitude", value: String(format: "%.3f", place.1)),
+            .init(name: "current", value: "temperature_2m,weather_code,is_day"),
+            .init(name: "temperature_unit", value: c.celsius ? "celsius" : "fahrenheit"),
+        ]
+        struct Now: Decodable { let temperature_2m: Double; let weather_code: Int; let is_day: Int }
+        struct Reply: Decodable { let current: Now }
+        guard let url = q.url, let got = try? await URLSession.shared.data(from: url),
+              let r = try? JSONDecoder().decode(Reply.self, from: got.0) else { return entry(c, temp: nil, sky: .cloudy, isDay: true) }
+        return entry(c, temp: Int(r.current.temperature_2m.rounded()), sky: Sky(code: r.current.weather_code), isDay: r.current.is_day == 1)
+    }
+
+    private func locate(_ city: String) async -> (Double, Double)? {
+        let key = "plugd.geo." + city.lowercased()
+        if let v = UserDefaults.standard.array(forKey: key) as? [Double], v.count == 2 { return (v[0], v[1]) }
+        var q = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
+        q.queryItems = [.init(name: "name", value: city), .init(name: "count", value: "1")]
+        struct Place: Decodable { let latitude: Double; let longitude: Double }
+        struct Reply: Decodable { let results: [Place]? }
+        guard let url = q.url, let got = try? await URLSession.shared.data(from: url),
+              let p = (try? JSONDecoder().decode(Reply.self, from: got.0))?.results?.first else { return nil }
+        UserDefaults.standard.set([p.latitude, p.longitude], forKey: key)
+        return (p.latitude, p.longitude)
+    }
+}
+
+/// A window in your theme with the real weather outside it and the temperature on the sill.
+struct WeatherWindowWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdWeatherWindow", intent: WeatherIntent.self, provider: WeatherProvider()) { e in
+            WeatherWindowFace(theme: e.sticker.theme, temp: e.temp, sky: e.sky, isDay: e.isDay, date: e.date)
+                .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
+        }
+        .configurationDisplayName("Weather window")
+        .description("Look out a window in your theme: rain, snow or sun as it is outside, and the temperature. Long-press to set your city.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

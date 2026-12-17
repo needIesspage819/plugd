@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...16 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...19 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -227,6 +227,134 @@ struct RetroTVFace: View {
         } else {
             PhotoStackFace(theme: theme, date: date)
         }
+    }
+}
+
+/// What the sky is doing, from a WMO weather code (Open-Meteo).
+enum Sky: String, Codable {
+    case clear, cloudy, fog, rain, snow, storm
+    init(code: Int) {
+        switch code {
+        case 0, 1: self = .clear
+        case 2, 3: self = .cloudy
+        case 45, 48: self = .fog
+        case 71...77, 85, 86: self = .snow
+        case 95...99: self = .storm
+        case 51...67, 80...82: self = .rain
+        default: self = .cloudy
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .clear: return "sun.max.fill"
+        case .cloudy: return "cloud.fill"
+        case .fog: return "cloud.fog.fill"
+        case .rain: return "cloud.rain.fill"
+        case .snow: return "snowflake"
+        case .storm: return "cloud.bolt.rain.fill"
+        }
+    }
+}
+
+/// Weather window (small widget): baked `_c17` painted window with clear panes, a theme photo seen through it
+/// (masked by `_c19`), the real weather drawn on the glass (rain, snow, fog, sun or night), the pane glass
+/// `_c18` on top, and the temperature on a little tag on the sill.
+struct WeatherWindowFace: View {
+    let theme: PlugdTheme
+    var temp: Int? = 72
+    var sky: Sky = .clear
+    var isDay = true
+    var date: Date = .now
+    var body: some View {
+        if let frame = Cutouts.image(theme, 17), let glass = Cutouts.image(theme, 18), let mask = Cutouts.image(theme, 19) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let pane = CGRect(x: s * 0.236, y: s * 0.144, width: s * 0.526, height: s * 0.665)
+                ZStack(alignment: .topLeading) {
+                    ZStack {
+                        Group {
+                            if let ph = theme.widgetPhoto(Int(date.timeIntervalSince1970 / 10800)) {
+                                Image(uiImage: ph).resizable().scaledToFill()
+                            } else { ThemeArt(theme: theme, variant: 1) }
+                        }
+                        .frame(width: pane.width, height: pane.height).clipped()
+                        .saturation(sky == .clear ? 1.05 : sky == .snow ? 0.7 : 0.6)
+                        .brightness(isDay ? (sky == .storm ? -0.12 : 0) : -0.28)
+                        SkyLayer(sky: sky, isDay: isDay).frame(width: pane.width, height: pane.height)
+                    }
+                    .offset(x: pane.minX, y: pane.minY)
+                    .frame(width: s, height: s, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
+                    Image(uiImage: glass).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
+                    Image(uiImage: frame).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).frame(width: s, height: s)
+                    HStack(spacing: s * 0.018) {
+                        Image(systemName: sky == .clear && !isDay ? "moon.stars.fill" : sky.symbol).symbolRenderingMode(.multicolor)
+                        Text(temp.map { "\($0)°" } ?? "--°").font(.system(size: s * 0.085, weight: .heavy, design: .rounded)).monospacedDigit()
+                    }
+                    .font(.system(size: s * 0.07))
+                    .foregroundStyle(Color(red: 0.18, green: 0.16, blue: 0.2))
+                    .padding(.horizontal, s * 0.035).padding(.vertical, s * 0.012)
+                    .background(Color(red: 0.98, green: 0.96, blue: 0.9), in: RoundedRectangle(cornerRadius: s * 0.02))
+                    .shadow(color: .black.opacity(0.35), radius: s * 0.012, y: s * 0.006)
+                    .rotationEffect(.degrees(-4))
+                    .position(x: s * 0.5, y: s * 0.905)
+                }
+                .frame(width: s, height: s)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            PhotoStackFace(theme: theme, date: date)
+        }
+    }
+}
+
+/// Weather painted on the glass. Fixed seeds, so a widget snapshot looks the same every time it draws.
+private struct SkyLayer: View {
+    let sky: Sky
+    let isDay: Bool
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            func r(_ i: Int, _ k: Int) -> CGFloat { CGFloat((i &* 7919 &+ k &* 104_729) % 1000) / 1000 }
+            switch sky {
+            case .clear:
+                if isDay {
+                    let c = CGPoint(x: w * 0.85, y: h * 0.08)
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - w, y: c.y - w, width: w * 2, height: w * 2)),
+                             with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.6).opacity(0.55), .clear]), center: c, startRadius: 0, endRadius: w * 0.9))
+                } else {
+                    for i in 0..<26 {
+                        let p = CGPoint(x: r(i, 1) * w, y: r(i, 2) * h * 0.55); let d = 0.8 + r(i, 3) * 1.6
+                        ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: d, height: d)), with: .color(.white.opacity(0.5 + 0.5 * Double(r(i, 4)))))
+                    }
+                }
+            case .cloudy:
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [Color.gray.opacity(0.45), .clear]), startPoint: .zero, endPoint: CGPoint(x: 0, y: h * 0.7)))
+            case .fog:
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0.6)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+            case .rain, .storm:
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.1, green: 0.14, blue: 0.2).opacity(0.25)))
+                if sky == .storm {
+                    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(Gradient(colors: [Color.white.opacity(0.35), .clear]), center: CGPoint(x: w * 0.3, y: 0), startRadius: 0, endRadius: h * 0.8))
+                }
+                for i in 0..<70 {
+                    let x = r(i, 1) * w * 1.2 - w * 0.1, y = r(i, 2) * h, l = h * (0.04 + 0.05 * r(i, 3))
+                    var p = Path(); p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x - l * 0.25, y: y + l))
+                    ctx.stroke(p, with: .color(.white.opacity(0.25 + 0.3 * Double(r(i, 4)))), lineWidth: 0.8)
+                }
+                for i in 0..<16 {
+                    let p = CGPoint(x: r(i, 5) * w, y: r(i, 6) * h); let d = 2 + r(i, 7) * 4
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: d, height: d * 1.2)), with: .color(.white.opacity(0.35)))
+                }
+            case .snow:
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white.opacity(0.12)))
+                for i in 0..<60 {
+                    let p = CGPoint(x: r(i, 1) * w, y: r(i, 2) * h); let d = 1.5 + r(i, 3) * 3.5
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: d, height: d)), with: .color(.white.opacity(0.6 + 0.4 * Double(r(i, 4)))))
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
