@@ -216,7 +216,7 @@ struct ThemeDetailView: View {
             (t.isDark ? t.c0 : t.c0.mix(with: .black, by: 0.82)).ignoresSafeArea()
             ThemeArt(theme: t).opacity(t.isDark ? 0.35 : 0.22).blur(radius: 60).ignoresSafeArea()
             ScrollViewReader { proxy in
-            ScrollView {
+            ScrollView(.vertical) {
                 VStack(spacing: 20) {
                     HStack {
                         Button { dismiss() } label: {
