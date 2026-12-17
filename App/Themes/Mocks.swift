@@ -94,7 +94,7 @@ enum HomeWidget {
 
 /// The accessory widgets a preview home screen can show.
 enum Accessory {
-    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava, advent, handheld, fish
+    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava, advent, handheld, fish, plant, candle
 }
 
 /// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
@@ -106,6 +106,7 @@ struct HomeLayout {
 
     /// Real-object accessories, the way people actually build themed home screens.
     static let accessory: [HomeLayout] = [
+        HomeLayout(slots: [S(.acc(.plant), 0, 0), S(.acc(.window), 2, 2), S(.acc(.candle), 0, 4)]),
         HomeLayout(slots: [S(.acc(.window), 0, 0), S(.acc(.globe), 2, 0), S(.acc(.jar), 0, 4)]),
         HomeLayout(slots: [S(.acc(.weatherWide), 0, 0, 4), S(.acc(.checklist), 0, 4), S(.acc(.tv), 2, 4)]),
         HomeLayout(slots: [S(.acc(.tv), 2, 0), S(.acc(.record), 0, 2, 4), S(.acc(.jar), 0, 4)]),
@@ -166,6 +167,8 @@ struct HomeLayout {
                 case .advent: return "Advent calendar"
                 case .handheld: return "Handheld"
                 case .fish: return "Fish tank"
+                case .plant: return "Plant"
+                case .candle: return "Candle battery"
                 }
             case .object: return "Sticker"
             case .tile: return "Art tile"
@@ -186,6 +189,10 @@ struct HomeLayout {
             }
             if ["christmas", "xmas", "north", "santa", "advent"].contains(where: { key.contains($0) }), h % 2 == 1 {
                 return accessory[accessory.count - 2]
+            }
+            // Green and garden themes get the plant.
+            if ["forest", "matcha", "rainforest", "bloom", "garden", "cherry", "sakura", "evergreen", "plant"].contains(where: { key.contains($0) }), h % 2 == 0 {
+                return accessory[0]
             }
             // Water themes get the fish tank.
             if ["ocean", "sea", "beach", "koi", "pond", "aqua", "water", "lake"].contains(where: { key.contains($0) }) {
@@ -337,6 +344,8 @@ struct HomeWidgetView: View {
         case .advent: AdventFace(theme: theme)
         case .handheld: HandheldFace(theme: theme, level: 0.8)
         case .fish: FishTankFace(theme: theme)
+        case .plant: PlantFace(theme: theme, stage: 4, wateredToday: true)
+        case .candle: CandleFace(theme: theme, level: 0.72, charging: true)
         }
     }
 

@@ -183,6 +183,7 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 30) != nil { tile("Handheld", 158) { HandheldFace(theme: theme, level: 0.6) } }
                 if Cutouts.image(theme, 33) != nil { tile("Fish tank", 158) { FishTankFace(theme: theme) } }
                 if Cutouts.image(theme, 36) != nil { tile("Candle battery", 158) { CandleFace(theme: theme, level: 0.64, charging: true) } }
+                if Cutouts.image(theme, 38) != nil { tile("Plant", 158) { PlantFace(theme: theme, stage: 4, wateredToday: true) } }
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }

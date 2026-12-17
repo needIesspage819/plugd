@@ -30,7 +30,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...37 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...38 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -499,6 +499,59 @@ struct LavaLampFace: View {
                     let r = S * (0.026 + 0.008 * k.truncatingRemainder(dividingBy: 4))
                     l.fill(Path(ellipseIn: CGRect(x: S * x - r, y: S * y - r * 1.3, width: r * 2, height: r * 2.6)), with: .color(.black))
                 }
+            }
+        }
+        .frame(width: S, height: S)
+    }
+}
+
+/// Potted plant (small widget): the theme's glazed pot (`_c38`) with a plant that grows a stage every two days
+/// you water it (`shared_plant0...4`), droops when it has gone two days dry, and shines with droplets just after
+/// a watering.
+struct PlantFace: View {
+    let theme: PlugdTheme
+    var stage = 3
+    var daysDry = 0
+    var wateredToday = false
+
+    var body: some View {
+        if let pot = Cutouts.image(theme, 38), let plant = Cutouts.shared("plant\(max(0, min(4, stage)))") {
+            GeometryReader { g in
+                let S = min(g.size.width, g.size.height)
+                let droop = daysDry >= 2
+                ZStack {
+                    Image(uiImage: pot).resizable().widgetAccentedRenderingMode(.fullColor)
+                    Image(uiImage: plant).resizable()
+                        .saturation(droop ? 0.45 : 1)
+                        .brightness(droop ? -0.05 : 0)
+                        .scaleEffect(x: droop ? 1.06 : 1, y: droop ? 0.9 : 1, anchor: UnitPoint(x: 0.5, y: 0.6))
+                    if wateredToday { droplets(S) }
+                    Image(systemName: wateredToday ? "drop.fill" : "drop")
+                        .font(.system(size: S * 0.07, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: S * 0.13, height: S * 0.13)
+                        .background(Circle().fill(Color(hex: wateredToday ? "2F8FD8" : (droop ? "C9772B" : "000000")).opacity(wateredToday || droop ? 0.9 : 0.4)))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1))
+                        .position(x: S * 0.83, y: S * 0.86)
+                }
+                .frame(width: S, height: S)
+                .scaleEffect(1.06, anchor: .top)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            StickerFace(theme: theme)
+        }
+    }
+
+    /// Fresh water beads on the leaves.
+    private func droplets(_ S: CGFloat) -> some View {
+        Canvas { ctx, size in
+            let spots: [(Double, Double)] = [(0.38, 0.38), (0.55, 0.3), (0.62, 0.45), (0.45, 0.5), (0.3, 0.47), (0.68, 0.36), (0.5, 0.42)]
+            for (x, y) in spots.prefix(2 + stage) {
+                let r = size.width * 0.011
+                let rect = CGRect(x: size.width * x - r, y: size.height * y - r, width: r * 2, height: r * 2.3)
+                ctx.fill(Path(ellipseIn: rect), with: .color(Color(hex: "D8F1FF").opacity(0.55)))
+                ctx.fill(Path(ellipseIn: rect.insetBy(dx: r * 0.55, dy: r * 0.6).offsetBy(dx: -r * 0.3, dy: -r * 0.4)), with: .color(.white.opacity(0.95)))
             }
         }
         .frame(width: S, height: S)

@@ -36,6 +36,7 @@ struct ExtraWidgets: WidgetBundle {
         HandheldWidget()
         FishTankWidget()
         CandleWidget()
+        PlantWidget()
     }
 }
 
@@ -742,6 +743,62 @@ struct CandleWidget: Widget {
         }
         .configurationDisplayName("Candle battery")
         .description("Your battery as a candle that burns down as it runs low and burns bright while charging.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+enum PlantStore {
+    private static let d = UserDefaults.standard
+    static func day(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+    }
+    static var total: Int { d.integer(forKey: "plugd.plant.total") }
+    static var lastDate: Date? {
+        let v = d.double(forKey: "plugd.plant.lastAt")
+        return v > 0 ? Date(timeIntervalSince1970: v) : nil
+    }
+    static func wateredToday(_ now: Date) -> Bool { lastDate.map { day($0) == day(now) } ?? false }
+    static func daysDry(_ now: Date) -> Int {
+        guard let l = lastDate else { return 0 }
+        let cal = Calendar.current
+        return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: l), to: cal.startOfDay(for: now)).day ?? 0)
+    }
+    /// Grows one stage per two waterings; a plant left a week dry loses a stage.
+    static func stage(_ now: Date) -> Int {
+        let s = min(4, total / 2)
+        return daysDry(now) >= 7 ? max(0, s - 1) : s
+    }
+    static func water() {
+        guard !wateredToday(.now) else { return }
+        d.set(total + 1, forKey: "plugd.plant.total")
+        d.set(Date.now.timeIntervalSince1970, forKey: "plugd.plant.lastAt")
+    }
+}
+
+struct WaterPlantIntent: AppIntent {
+    static var title: LocalizedStringResource = "Water the plant"
+    static var isDiscoverable = false
+    func perform() async throws -> some IntentResult {
+        PlantStore.water()
+        return .result()
+    }
+}
+
+/// A potted plant in your theme's glaze. Tap once a day to water it and watch it grow.
+struct PlantWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPlant", intent: StickerIntent.self, provider: DayStickerProvider()) { e in
+            Button(intent: WaterPlantIntent()) {
+                PlantFace(theme: e.theme, stage: PlantStore.stage(e.date), daysDry: PlantStore.daysDry(e.date),
+                          wateredToday: PlantStore.wateredToday(e.date))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Plant")
+        .description("A little plant in your theme's pot. Tap it once a day to water it, and it grows every couple of days.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
