@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...28 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...29 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -493,6 +493,87 @@ struct LavaLampFace: View {
             }
         }
         .frame(width: S, height: S)
+    }
+}
+
+/// Advent calendar (medium widget): the theme's picture printed on card in a frame (`_c29`) with 24 doors.
+/// Through December one door opens each day (and today's opens when you tap it); behind each open door is a
+/// different photo from the theme, with the door folded back on its hinge. Cell layout matches make_advent.py.
+struct AdventFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    /// Today's door was tapped open.
+    var openedToday = false
+
+    static let order = [7, 19, 2, 13, 24, 10, 15, 4, 21, 9, 1, 17, 11, 22, 6, 18, 3, 14, 20, 5, 16, 8, 23, 12]
+
+    /// Doors up to this number are open.
+    var openUpTo: Int {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
+        guard c.month == 12, let d = c.day else { return 0 }
+        if d > 24 { return 24 }
+        return openedToday ? d : d - 1
+    }
+    var today: Int? {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
+        guard c.month == 12, let d = c.day, d <= 24, !openedToday else { return nil }
+        return d
+    }
+
+    var body: some View {
+        if let board = Cutouts.image(theme, 29) {
+            GeometryReader { g in
+                let W = g.size.width, H = g.size.height
+                ZStack(alignment: .topLeading) {
+                    Image(uiImage: board).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: W, height: H)
+                    ForEach(0..<24, id: \.self) { i in
+                        let r = cell(i, W, H), n = Self.order[i]
+                        if n <= openUpTo { open(n, r) }
+                        if n == today {
+                            RoundedRectangle(cornerRadius: 3).strokeBorder(Color(hex: "FFD873"), lineWidth: max(1.5, H * 0.012))
+                                .shadow(color: Color(hex: "FFC83D"), radius: 4).shadow(color: Color(hex: "FFC83D").opacity(0.7), radius: 9)
+                                .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+                        }
+                    }
+                }
+                .frame(width: W, height: H)
+            }
+        } else {
+            DatePadFace(theme: theme, date: date)
+        }
+    }
+
+    private func cell(_ i: Int, _ W: CGFloat, _ H: CGFloat) -> CGRect {
+        let sx = W / 1024, sy = H / 480
+        let cw = (1024 - 76) / 6.0, ch = (480 - 76) / 4.0
+        let c = Double(i % 6), r = Double(i / 6)
+        return CGRect(x: (38 + c * cw + 7) * sx, y: (38 + r * ch + 7) * sy, width: (cw - 14) * sx, height: (ch - 14) * sy)
+    }
+
+    /// The opened hole with its photo, a shadow inside the cut, and the door folded open on its left hinge.
+    private func open(_ n: Int, _ r: CGRect) -> some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                // A different corner of the theme's photos behind every door, not the same picture 24 times.
+                if let ph = theme.widgetPhoto(n) {
+                    let k = 2.6, fx = Double((n * 37) % 100) / 100, fy = Double((n * 61) % 100) / 100
+                    Image(uiImage: ph).resizable().scaledToFill()
+                        .frame(width: r.width * k, height: r.height * k)
+                        .offset(x: -r.width * (k - 1) * fx + r.width * (k - 1) / 2, y: -r.height * (k - 1) * fy + r.height * (k - 1) / 2)
+                } else { theme.accent }
+            }
+            .frame(width: r.width, height: r.height).clipped()
+            .overlay(LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .leading, endPoint: .init(x: 0.35, y: 0.5)))
+            .overlay(Rectangle().strokeBorder(.black.opacity(0.35), lineWidth: 1))
+            // The door: paper-back card swung out about 70 degrees.
+            LinearGradient(colors: [Color(hex: "F4EBDC"), Color(hex: "D9CBB3")], startPoint: .leading, endPoint: .trailing)
+                .overlay(Text("\(n)").font(.system(size: r.height * 0.32, weight: .bold, design: .serif)).foregroundStyle(Color(hex: "B9A88C")))
+                .frame(width: r.width, height: r.height)
+                .rotation3DEffect(.degrees(-68), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5)
+                .shadow(color: .black.opacity(0.35), radius: 2, x: -2, y: 1)
+        }
+        .frame(width: r.width, height: r.height)
+        .offset(x: r.minX, y: r.minY)
     }
 }
 

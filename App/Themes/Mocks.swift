@@ -94,7 +94,7 @@ enum HomeWidget {
 
 /// The accessory widgets a preview home screen can show.
 enum Accessory {
-    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava
+    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava, advent
 }
 
 /// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
@@ -115,6 +115,7 @@ struct HomeLayout {
         HomeLayout(slots: [S(.object(1), 2, 0), S(.acc(.window), 0, 2), S(.acc(.tv), 2, 4)]),
         HomeLayout(slots: [S(.acc(.neon), 0, 0, 4), S(.acc(.lava), 0, 4), S(.acc(.globe), 2, 4)]),
         HomeLayout(slots: [S(.acc(.lava), 2, 0), S(.acc(.checklist), 0, 2), S(.acc(.neon), 0, 4, 4)]),
+        HomeLayout(slots: [S(.acc(.advent), 0, 0, 4), S(.acc(.globe), 0, 4), S(.acc(.camera), 2, 4)]),
     ]
 
     static let all: [HomeLayout] = [
@@ -160,6 +161,7 @@ struct HomeLayout {
                 case .garland: return "Photo garland"
                 case .neon: return "Neon sign"
                 case .lava: return "Lava lamp"
+                case .advent: return "Advent calendar"
                 }
             case .object: return "Sticker"
             case .tile: return "Art tile"
@@ -316,6 +318,7 @@ struct HomeWidgetView: View {
         case .garland: GarlandFace(theme: theme)
         case .neon: NeonSignFace(theme: theme)
         case .lava: LavaLampFace(theme: theme)
+        case .advent: AdventFace(theme: theme)
         }
     }
 

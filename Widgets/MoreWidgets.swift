@@ -31,6 +31,7 @@ struct ExtraWidgets: WidgetBundle {
         ShelfWallWidget()
         NeonSignWidget()
         LavaLampWidget()
+        AdventWidget()
     }
 }
 
@@ -719,6 +720,40 @@ struct LavaLampWidget: Widget {
         .configurationDisplayName("Lava lamp")
         .description("A lava lamp with wax that keeps flowing. Tap it to change the colours.")
         .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+enum AdventStore {
+    static func key(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return "plugd.advent.\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+    }
+    static func opened(_ d: Date) -> Bool { UserDefaults.standard.bool(forKey: key(d)) }
+}
+
+struct OpenAdventDoorIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open today's door"
+    static var isDiscoverable = false
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(true, forKey: AdventStore.key(.now))
+        return .result()
+    }
+}
+
+/// A picture advent calendar in your theme. Tap to open today's door.
+struct AdventWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdAdvent", intent: StickerIntent.self, provider: DayStickerProvider()) { e in
+            Button(intent: OpenAdventDoorIntent()) {
+                AdventFace(theme: e.theme, date: e.date, openedToday: AdventStore.opened(e.date))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Advent calendar")
+        .description("A picture advent calendar with a photo behind every door. Tap it each day in December to open that day's door.")
+        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
 }
