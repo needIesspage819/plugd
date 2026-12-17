@@ -69,7 +69,7 @@ struct IconsView: View {
     private var styleRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(IconStyle.allCases.filter { $0 != .photo || theme.hasPhotos }) { s in
+                ForEach(IconStyle.allCases.filter { $0 != .photo || theme.hasPhotos || IconPack.hasPhotos(theme) }) { s in
                     Button {
                         Haptics.select()
                         store.saved.style = (s == theme.iconStyle) ? nil : s

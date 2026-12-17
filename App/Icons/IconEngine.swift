@@ -14,10 +14,17 @@ enum IconPack {
         return c
     }()
 
-    static func image(_ app: CatalogApp, _ theme: PlugdTheme) -> UIImage? {
-        let k = "\(theme.id)/\(app.id)" as NSString
+    /// Photo pack: each app on its own real photo from the theme (IconPacks/<theme>/p/<app>.jpg).
+    static func photo(_ app: CatalogApp, _ theme: PlugdTheme) -> UIImage? { image(app, theme, sub: "/p") }
+
+    static func hasPhotos(_ theme: PlugdTheme) -> Bool {
+        Bundle.main.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(theme.id)/p") != nil
+    }
+
+    static func image(_ app: CatalogApp, _ theme: PlugdTheme, sub: String = "") -> UIImage? {
+        let k = "\(theme.id)\(sub)/\(app.id)" as NSString
         if let c = cache.object(forKey: k) { return c }
-        guard let u = Bundle.main.url(forResource: app.id, withExtension: "jpg", subdirectory: "IconPacks/\(theme.id)"),
+        guard let u = Bundle.main.url(forResource: app.id, withExtension: "jpg", subdirectory: "IconPacks/\(theme.id)\(sub)"),
               let img = UIImage(contentsOfFile: u.path) else { return nil }
         cache.setObject(img, forKey: k)
         return img
@@ -39,6 +46,10 @@ struct ThemedIcon: View {
     var body: some View {
         let s = style ?? theme.iconStyle
         if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {
+            Image(uiImage: packed).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+        } else if s == .photo, custom == nil, !monogram, let packed = IconPack.photo(app, theme) {
             Image(uiImage: packed).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
