@@ -112,6 +112,8 @@ struct StudioCanvas: View {
     let backdrop: StudioBackdrop
     let edge: StudioEdge
     var clock = false
+    /// Live time in seconds. When set, the object floats: bobs, sways and its glow breathes (loops every 3 s).
+    var t: Double? = nil
 
     var body: some View {
         GeometryReader { g in
@@ -138,20 +140,25 @@ struct StudioCanvas: View {
                     .position(x: w / 2, y: h * 0.17)
                 }
                 if let obj = object {
+                    let phase = (t ?? 0) * 2 * .pi / 3
+                    let bob = t == nil ? 0 : sin(phase) * h * 0.012
+                    let sway = t == nil ? 0 : sin(phase + 0.8) * 2.2
+                    let breathe = t == nil ? 1 : 1 + 0.25 * sin(phase)
                     let side = w * 0.78 * place.scale
                     let aspect = obj.size.height / max(obj.size.width, 1)
                     let ow = aspect > 1.3 ? side / aspect * 1.3 : side
                     let oh = ow * aspect
                     Ellipse().fill(.black.opacity(edge == .glow ? 0 : 0.35))
                         .frame(width: ow * 0.6, height: ow * 0.08).blur(radius: w * 0.025)
+                        .scaleEffect(1 - bob / (h * 0.06))
                         .position(x: w * place.x, y: h * place.y + oh / 2)
                         .rotationEffect(.degrees(place.angle))
                     Image(uiImage: obj).resizable().scaledToFit()
                         .frame(width: ow, height: oh)
                         .shadow(color: edge == .glow ? theme.accent.opacity(0.9) : .black.opacity(0.45),
-                                radius: edge == .glow ? w * 0.05 : w * 0.03, y: edge == .glow ? 0 : w * 0.02)
-                        .rotationEffect(.degrees(place.angle))
-                        .position(x: w * place.x, y: h * place.y)
+                                radius: (edge == .glow ? w * 0.05 : w * 0.03) * breathe, y: edge == .glow ? 0 : w * 0.02)
+                        .rotationEffect(.degrees(place.angle + sway))
+                        .position(x: w * place.x, y: h * place.y - bob)
                 }
             }
             .frame(width: w, height: h)
@@ -177,6 +184,8 @@ struct ObjectStudio: View {
     @State private var showClock = true
     @State private var working = false
     @State private var note: String?
+    @State private var liveProgress: Double?
+    @State private var previewLive = false
 
     private var theme: PlugdTheme { app.theme }
     private var background: UIImage? { myBackground ?? theme.wallPhoto(0) }
@@ -238,12 +247,24 @@ struct ObjectStudio: View {
 
     private var canvas: some View {
         let w: CGFloat = 250, h = w * 19.5 / 9
-        return StudioCanvas(theme: theme, background: background, object: object, place: place,
-                            backdrop: backdrop, edge: edge, clock: showClock)
+        return TimelineView(.animation(paused: !previewLive)) { tl in
+            StudioCanvas(theme: theme, background: background, object: object, place: place,
+                         backdrop: backdrop, edge: edge, clock: showClock,
+                         t: previewLive ? tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) : nil)
+        }
             .frame(width: w, height: h)
             .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).stroke(theme.ink.opacity(0.15), lineWidth: 1))
             .overlay { if working { ProgressView().controlSize(.large).tint(.white) } }
+            .overlay {
+                if let p = liveProgress {
+                    VStack(spacing: 8) {
+                        ProgressView(value: p).tint(.white).frame(width: 140)
+                        Text("Making live wallpaper").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    }
+                    .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+            }
             .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
             .gesture(
                 DragGesture()
@@ -333,6 +354,7 @@ struct ObjectStudio: View {
                         Chip(theme: theme, label: b.label, selected: backdrop == b) { backdrop = b }
                     }
                     Chip(theme: theme, label: "Clock preview", symbol: "clock", selected: showClock) { showClock.toggle() }
+                    Chip(theme: theme, label: "Float preview", symbol: "wind", selected: previewLive) { previewLive.toggle() }
                     Chip(theme: theme, label: "Reset spot", symbol: "arrow.counterclockwise", selected: false) {
                         place = StudioPlacement(); start = place
                     }
@@ -347,6 +369,16 @@ struct ObjectStudio: View {
                 Label("Save wallpaper", systemImage: "square.and.arrow.down")
             }
             .buttonStyle(PrimaryButtonStyle(theme: theme))
+            if object != nil {
+                Button { Task { await saveLive() } } label: {
+                    Label("Save live wallpaper (floats)", systemImage: "livephoto")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(maxWidth: .infinity).padding(.vertical, 13)
+                        .background(theme.accent.opacity(0.18), in: Capsule())
+                        .foregroundStyle(theme.ink)
+                }
+                .disabled(liveProgress != nil)
+            }
             if rawObject != nil {
                 Button { Task { await saveSticker() } } label: {
                     Label("Save sticker (see-through PNG)", systemImage: "sparkles.rectangle.stack")
@@ -404,6 +436,23 @@ struct ObjectStudio: View {
         UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil)
         Haptics.success()
         flash("Wallpaper saved to Photos")
+    }
+
+    /// A Live Photo where the object floats over the backdrop. Set it as a Lock Screen wallpaper and it plays.
+    private func saveLive() async {
+        let bg = background.map { PhotoBank.downscale($0, maxSide: 1400) }
+        let obj = object, th = theme, pl = place, bd = backdrop, ed = edge
+        liveProgress = 0
+        defer { liveProgress = nil }
+        do {
+            try await LiveExporter.exportFrames(kind: .livePhoto, seconds: 3, progress: { p in liveProgress = p }) { t in
+                AnyView(StudioCanvas(theme: th, background: bg, object: obj, place: pl, backdrop: bd, edge: ed, t: t))
+            }
+            Haptics.success()
+            flash("Live wallpaper saved to Photos")
+        } catch {
+            flash(error.localizedDescription)
+        }
     }
 
     private func saveSticker() async {

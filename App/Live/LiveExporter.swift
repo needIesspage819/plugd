@@ -17,6 +17,14 @@ enum LiveExporter {
     /// Renders frames, writes a .mov (and a still for Live Photos) and saves to Photos.
     static func export(_ scene: LiveScene, theme: PlugdTheme, kind: Kind, seconds: Double = 3, object: Bool = false,
                        progress: @escaping (Double) -> Void) async throws {
+        try await exportFrames(kind: kind, seconds: seconds, progress: progress) { t in
+            AnyView(LiveFrame(scene: scene, theme: theme, t: 1000 + t, object: object))
+        }
+    }
+
+    /// Same, for any view drawn at time t (seconds from 0). Loops cleanly when the view repeats every `seconds`.
+    static func exportFrames(kind: Kind, seconds: Double = 3, progress: @escaping (Double) -> Void,
+                             frame: (Double) -> AnyView) async throws {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { throw Failure(message: "Plugd needs permission to add to Photos.") }
 
@@ -78,10 +86,9 @@ enum LiveExporter {
         }
 
         var stillImage: CGImage?
-        let start = 1000.0
         for f in 0..<frames {
-            let t = start + Double(f) / Double(fps)
-            let view = LiveFrame(scene: scene, theme: theme, t: t, object: object).frame(width: points.width, height: points.height)
+            let t = Double(f) / Double(fps)
+            let view = frame(t).frame(width: points.width, height: points.height)
             let r = ImageRenderer(content: view)
             r.scale = scale
             guard let cg = r.cgImage else { continue }
