@@ -105,12 +105,20 @@ def alt_look(t):
     im = photo(others[0])
     if np.array(im.convert('L'), np.float32).std() < 30: return None   # only plain photos left: keep the first look
     tilt = [6, -5, 8, -7][seed(t) % 4]
-    first = 'stamp' if t in STAMP else 'pin' if t in PIN else 'globe' if t in GLOBE else 'card' if t in CARD else 'other'
-    pal = COL.get(t, {}).get('pal', ['1A1A1A'])
-    if first == 'stamp': return pin(im, rim=min(pal, key=lum))
-    if first in ('pin', 'card'): return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
-    if first == 'globe': return polaroid(im, cap, font('caveat', 50), tilt=tilt)
-    return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt) if seed(t) % 2 else polaroid(im, cap, font('caveat', 50), tilt=tilt)
+    kind = ('stamp' if t in STAMP else 'globe' if t in GLOBE else 'card' if t in CARD else 'window' if t in WINDOW else
+            'frame' if t in FRAME else 'tarot' if t in TAROT else 'laptop' if t in LAPTOP else 'tv' if t in CRT else 'other')
+    pal = COL.get(t, {}).get('pal', ['1A1A1A']); acc = COL.get(t, {}).get('acc', 'D8B25A')
+    dark = np.array(im.convert('L'), np.float32).mean() < 90
+    pool = ['frame', 'window', 'stamp', 'polaroid', 'jar' if not dark else 'lantern']
+    pool = [k for k in pool if k != kind]
+    pick = pool[seed(t + 'c3') % len(pool)]
+    if pick == 'frame' and seed(t) % 2: return gilt_frame(im, metal=[(120, 76, 42), (92, 70, 48), (150, 92, 46)][seed(t) % 3], wood=True, seed=seed(t), tilt=tilt // 2)
+    if pick == 'frame': return gilt_frame(im, seed=seed(t), tilt=tilt // 2)
+    if pick == 'window': return window_view(im, paint=[(244, 242, 236), (40, 36, 34), (120, 80, 50), (70, 90, 80)][seed(t) % 4], seed=seed(t))
+    if pick == 'jar': return mason_jar(im, seed=seed(t), sparks=False)
+    if pick == 'lantern': return paper_lantern(im, glow=hx(acc), seed=seed(t))
+    if pick == 'stamp': return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
+    return polaroid(im, cap, font('caveat', 50), tilt=tilt)
 
 def make_c3(t):
     """Second look. Pop-out: the real photo in a frame, its subject breaking out over the top."""
