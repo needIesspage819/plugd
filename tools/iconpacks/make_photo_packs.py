@@ -29,6 +29,14 @@ for t in ('twinkle', 'evergreen', 'candyCane'): FINISH[t] = 'lights'
 for t in ('handheldGreen', 'pixelQuest', 'blockBuilder'): FINISH[t] = 'pixel'
 for t in ('popArt', 'heroSplash', 'stickerBomb'): FINISH[t] = 'comic'
 for t in ('chalkboard', 'sketchbook'): FINISH[t] = 'chalk'
+for t in ('borealis', 'jellyfish', 'lavenderHaze', 'candyPop', 'milkyWay', 'deepSpace', 'sakuraNight', 'catppuccin', 'rosePine', 'toyBox'): FINISH[t] = 'holo'
+for t in ('ember', 'campfire', 'volcano', 'pumpkinNight', 'desertNight', 'sunsetDrive'): FINISH[t] = 'ember'
+for t in ('rainyDay', 'poolDay', 'oceanDeep', 'koiPond', 'tropical'): FINISH[t] = 'glass'
+for t in ('loveLetter', 'crush', 'bloom', 'cherryBlossom', 'hotCocoa'): FINISH[t] = 'rose'
+for t in ('forest', 'matcha', 'maple', 'rainforest', 'everforest', 'gruvbox', 'kanagawa'): FINISH[t] = 'carved'
+for t in ('haunt', 'blockNight', 'dracula', 'nightOwl'): FINISH[t] = 'slime'
+FINISH['thunder'] = 'neon'
+for t in ('paperWhite', 'solarized', 'rosePineDawn'): FINISH[t] = 'ink'
 
 
 def hexrgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -50,6 +58,88 @@ def finish_layer(gm, kind, acc):
     c = np.broadcast_to(c, (W, W, 3)).astype(np.uint8)
     lay = Image.fromarray(c).convert('RGBA'); lay.putalpha(gm)
     out = Image.new('RGBA', (W, W), (0, 0, 0, 0))
+    if kind == 'holo':
+        yy2, xx2 = np.mgrid[0:W, 0:W] / W
+        h = (xx2 * 0.8 + yy2 * 0.6) % 1.0
+        hsv = np.stack([h * 255, np.full_like(h, 110), np.full_like(h, 255)], -1).astype(np.uint8)
+        hl = Image.fromarray(hsv, 'HSV').convert('RGBA')
+        gl = Image.new('RGBA', (W, W), (255, 255, 255, 0)); gl.putalpha(gm.filter(ImageFilter.GaussianBlur(9)).point(lambda v: int(v * 0.7))); out.alpha_composite(gl)
+        hl.putalpha(gm); out.alpha_composite(hl)
+        shine = np.clip(1 - np.abs(xx2 + yy2 - 0.8) * 7, 0, 1) * 200
+        sl = Image.new('RGBA', (W, W), (255, 255, 255, 0)); sl.putalpha(Image.fromarray(np.minimum(shine, np.array(gm)).astype(np.uint8))); out.alpha_composite(sl)
+        return out
+    if kind == 'ember':
+        for r, col, k in ((18, (255, 70, 0), 1.3), (7, (255, 150, 20), 1.2)):
+            g = Image.new('RGBA', (W, W), col + (0,)); g.putalpha(gm.filter(ImageFilter.GaussianBlur(r)).point(lambda v, k=k: min(255, int(v * k)))); out.alpha_composite(g)
+        c = np.array([255, 250, 200]) * (1 - yy[..., None]) + np.array([255, 120, 20]) * yy[..., None]
+        f = Image.fromarray(np.broadcast_to(c, (W, W, 3)).astype(np.uint8)).convert('RGBA'); f.putalpha(gm); out.alpha_composite(f)
+        return out
+    if kind == 'glass':
+        sh = Image.new('RGBA', (W, W), (0, 30, 60, 0)); sh.putalpha(gm.filter(ImageFilter.GaussianBlur(5)).point(lambda v: int(v * 0.35))); out.alpha_composite(sh, (3, 5))
+        c = np.array([255, 255, 255]) * (1 - yy[..., None]) + np.array([200, 235, 255]) * yy[..., None]
+        f = Image.fromarray(np.broadcast_to(c, (W, W, 3)).astype(np.uint8)).convert('RGBA'); f.putalpha(gm.point(lambda v: int(v * 0.78))); out.alpha_composite(f)
+        top = Image.new('RGBA', (W, W), (255, 255, 255, 0)); top.putalpha(Image.fromarray((np.array(gm, np.float32) * np.clip(0.62 - yy, 0, 1) * 0.9).astype(np.uint8))); out.alpha_composite(top)
+        er = np.array(gm.filter(ImageFilter.MinFilter(5)), np.float32)
+        rim = np.clip(np.array(gm, np.float32) - er, 0, 255)
+        rl = Image.new('RGBA', (W, W), (255, 255, 255, 0)); rl.putalpha(Image.fromarray(rim.astype(np.uint8))); out.alpha_composite(rl)
+        rng = np.random.default_rng(7); from PIL import ImageDraw
+        d = ImageDraw.Draw(out); gma = np.array(gm)
+        for _ in range(26):
+            x, y = rng.integers(10, W - 10, 2); r = int(rng.integers(2, 6))
+            if gma[y, x] > 120:
+                d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 150)); d.ellipse((x - r // 2, y - r // 2, x, y), fill=(255, 255, 255, 255))
+        return out
+    if kind == 'rose':
+        band = 0.5 + 0.5 * np.cos((yy * 3.0 + 0.2) * np.pi)
+        c = np.array([255, 226, 222]) * band[..., None] + np.array([190, 110, 110]) * (1 - band[..., None])
+        f = Image.fromarray(np.broadcast_to(c, (W, W, 3)).astype(np.uint8)).convert('RGBA')
+        gl = Image.new('RGBA', (W, W), (255, 150, 180, 0)); gl.putalpha(gm.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.6))); out.alpha_composite(gl)
+        f.putalpha(gm); out.alpha_composite(f)
+        from PIL import ImageDraw
+        d = ImageDraw.Draw(out); rng = np.random.default_rng(11); gma = np.array(gm)
+        for _ in range(5):
+            for _t in range(40):
+                x, y = rng.integers(20, W - 20, 2)
+                if gma[y, x] > 140: break
+            s2 = int(rng.integers(5, 10))
+            d.polygon([(x, y - s2), (x + 2, y - 2), (x + s2, y), (x + 2, y + 2), (x, y + s2), (x - 2, y + 2), (x - s2, y), (x - 2, y - 2)], fill=(255, 255, 255, 235))
+        return out
+    if kind == 'carved':
+        a = np.array(gm, np.float32) / 255
+        dk = Image.new('RGBA', (W, W), (20, 12, 4, 0)); dk.putalpha(Image.fromarray((a * 115).astype(np.uint8))); out.alpha_composite(dk)
+        sh = np.clip(a - np.roll(np.roll(a, 4, 0), 4, 1), 0, 1)   # top-left inner shadow
+        hi = np.clip(a - np.roll(np.roll(a, -3, 0), -3, 1), 0, 1)  # bottom-right lip catches light
+        sl = Image.new('RGBA', (W, W), (0, 0, 0, 0)); sl.putalpha(Image.fromarray((sh * 230).astype(np.uint8))); out.alpha_composite(sl)
+        hl = Image.new('RGBA', (W, W), (255, 236, 200, 0)); hl.putalpha(Image.fromarray((hi * 220).astype(np.uint8))); out.alpha_composite(hl)
+        return out
+    if kind == 'slime':
+        col = (120, 255, 90) if acc[1] >= acc[2] else (150, 120, 255)
+        if acc[0] > 150 and acc[1] < 100: col = (255, 60, 80)
+        a = np.array(gm, np.float32)
+        drip = a.copy(); rng = np.random.default_rng(5)
+        for x in rng.integers(0, W, 10):
+            col_a = a[:, max(0, x - 3):x + 4].max(1); ys = np.nonzero(col_a > 150)[0]
+            if not len(ys): continue
+            y0 = ys.max(); L = int(rng.integers(12, 34)); w = int(rng.integers(3, 6))
+            yy3, xx3 = np.mgrid[0:W, 0:W]
+            m = (np.abs(xx3 - x) <= w * (1 - (yy3 - y0) / (L * 1.4))) & (yy3 >= y0) & (yy3 < y0 + L)
+            drip[m] = 255
+            bulb = (xx3 - x) ** 2 + (yy3 - (y0 + L)) ** 2 < (w + 1) ** 2; drip[bulb] = 255
+        dm = Image.fromarray(drip.astype(np.uint8))
+        g = Image.new('RGBA', (W, W), col + (0,)); g.putalpha(dm.filter(ImageFilter.GaussianBlur(12)).point(lambda v: min(255, int(v * 1.1)))); out.alpha_composite(g)
+        f = Image.new('RGBA', (W, W), col + (0,)); f.putalpha(dm); out.alpha_composite(f)
+        hl = Image.new('RGBA', (W, W), (255, 255, 255, 0)); hl.putalpha(Image.fromarray(np.clip(a - np.roll(a, 4, 0), 0, 255).astype(np.uint8)).point(lambda v: int(v * 0.6))); out.alpha_composite(hl)
+        return out
+    if kind == 'ink':
+        rng = np.random.default_rng(9)
+        a = np.array(gm.filter(ImageFilter.GaussianBlur(1.2)), np.float32)
+        grain = 0.75 + 0.25 * rng.random((W, W))
+        ink = (min(acc[0], 60), min(acc[1], 50), max(80, min(acc[2], 140))) if sum(acc) > 300 else acc
+        f = Image.new('RGBA', (W, W), tuple(int(v) for v in ink) + (0,)); f.putalpha(Image.fromarray((a * grain * 0.9).astype(np.uint8)))
+        pm = gm.filter(ImageFilter.MaxFilter(23)).filter(ImageFilter.GaussianBlur(1.2))
+        sh = Image.new('RGBA', (W, W), (0, 0, 0, 0)); sh.putalpha(pm.filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.45))); out.alpha_composite(sh, (3, 6))
+        pad = Image.new('RGBA', (W, W), (255, 252, 244, 0)); pad.putalpha(pm)
+        out.alpha_composite(pad); out.alpha_composite(f); return out
     if kind == 'pixel':
         n = 22; px = gm.resize((n, n), Image.BOX).point(lambda v: 255 if v > 110 else 0).resize((W, W), Image.NEAREST)
         sh = Image.new('RGBA', (W, W), (0, 0, 0, 0)); sh.putalpha(px.point(lambda v: int(v * 0.8))); out.alpha_composite(sh, (6, 6))

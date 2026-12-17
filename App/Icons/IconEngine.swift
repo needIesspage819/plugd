@@ -50,12 +50,36 @@ struct PhotoGlyphIcon: View {
         for t in ["handheldGreen", "pixelQuest", "blockBuilder"] { m[t] = "pixel" }
         for t in ["popArt", "heroSplash", "stickerBomb"] { m[t] = "comic" }
         for t in ["chalkboard", "sketchbook"] { m[t] = "chalk" }
+        for t in ["borealis", "jellyfish", "lavenderHaze", "candyPop", "milkyWay", "deepSpace", "sakuraNight", "catppuccin", "rosePine", "toyBox"] { m[t] = "holo" }
+        for t in ["ember", "campfire", "volcano", "pumpkinNight", "desertNight", "sunsetDrive"] { m[t] = "ember" }
+        for t in ["rainyDay", "poolDay", "oceanDeep", "koiPond", "tropical"] { m[t] = "glass" }
+        for t in ["loveLetter", "crush", "bloom", "cherryBlossom", "hotCocoa"] { m[t] = "rose" }
+        for t in ["forest", "matcha", "maple", "rainforest", "everforest", "gruvbox", "kanagawa"] { m[t] = "carved" }
+        for t in ["haunt", "blockNight", "dracula", "nightOwl"] { m[t] = "slime" }
+        m["thunder"] = "neon"
+        for t in ["paperWhite", "solarized", "rosePineDawn"] { m[t] = "ink" }
         return m
     }()
     private var finish: String { Self.finishes[theme.id] ?? "white" }
+    private var glow: Color? {
+        switch finish {
+        case "neon": return theme.accent
+        case "ember": return Color(red: 1, green: 0.35, blue: 0)
+        case "slime": return Color(red: 0.47, green: 1, blue: 0.35)
+        case "holo": return .white.opacity(0.7)
+        default: return nil
+        }
+    }
     private var finishStyle: AnyShapeStyle {
         switch finish {
         case "gold": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.63), Color(red: 0.69, green: 0.46, blue: 0.12), Color(red: 1, green: 0.88, blue: 0.5)], startPoint: .top, endPoint: .bottom))
+        case "holo": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.6, blue: 0.85), Color(red: 0.6, green: 0.85, blue: 1), Color(red: 0.75, green: 1, blue: 0.7)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        case "ember": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.78), Color(red: 1, green: 0.47, blue: 0.08)], startPoint: .top, endPoint: .bottom))
+        case "glass": return AnyShapeStyle(LinearGradient(colors: [.white, Color(red: 0.78, green: 0.92, blue: 1)], startPoint: .top, endPoint: .bottom).opacity(0.85))
+        case "rose": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.89, blue: 0.87), Color(red: 0.75, green: 0.43, blue: 0.43), Color(red: 1, green: 0.85, blue: 0.85)], startPoint: .top, endPoint: .bottom))
+        case "carved": return AnyShapeStyle(Color(red: 0.1, green: 0.06, blue: 0.02).opacity(0.6))
+        case "slime": return AnyShapeStyle(Color(red: 0.47, green: 1, blue: 0.35))
+        case "ink": return AnyShapeStyle(Color(red: 0.2, green: 0.2, blue: 0.24))
         case "pixel": return AnyShapeStyle(Color(red: 0.86, green: 0.95, blue: 0.7))
         case "comic": return AnyShapeStyle(Color(red: 1, green: 0.84, blue: 0))
         case "chalk": return AnyShapeStyle(Color(white: 0.95).opacity(0.9))
@@ -85,8 +109,8 @@ struct PhotoGlyphIcon: View {
                 }
             }
             .foregroundStyle(finishStyle)
-            .shadow(color: finish == "neon" ? theme.accent : .black.opacity(0.6), radius: size * (finish == "neon" ? 0.08 : 0.05), y: finish == "neon" ? 0 : size * 0.02)
-            .shadow(color: finish == "neon" ? theme.accent.opacity(0.8) : .clear, radius: size * 0.03)
+            .shadow(color: glow ?? .black.opacity(0.6), radius: size * (glow != nil ? 0.08 : 0.05), y: glow != nil ? 0 : size * 0.02)
+            .shadow(color: glow?.opacity(0.8) ?? .clear, radius: size * 0.03)
         }
         .frame(width: size, height: size)
         .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: max(1, size * 0.02)))
