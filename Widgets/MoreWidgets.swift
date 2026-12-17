@@ -34,6 +34,7 @@ struct ExtraWidgets: WidgetBundle {
         LavaLampWidget()
         AdventWidget()
         HandheldWidget()
+        FishTankWidget()
     }
 }
 
@@ -721,6 +722,40 @@ struct LavaLampWidget: Widget {
         }
         .configurationDisplayName("Lava lamp")
         .description("A lava lamp with wax that keeps flowing. Tap it to change the colours.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+enum FishStore {
+    static let key = "plugd.fish.fedAt"
+    static var fedAt: Date? {
+        let v = UserDefaults.standard.double(forKey: key)
+        return v > 0 ? Date(timeIntervalSince1970: v) : nil
+    }
+}
+
+struct FeedFishIntent: AppIntent {
+    static var title: LocalizedStringResource = "Feed the fish"
+    static var isDiscoverable = false
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: FishStore.key)
+        return .result()
+    }
+}
+
+/// A fish tank in your theme's trim with fish that keep swimming. Tap to feed them.
+struct FishTankWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdFishTank", intent: StickerIntent.self, provider: LavaProvider()) { e in
+            Button(intent: FeedFishIntent()) {
+                FishTankFace(theme: e.theme, date: e.date, fedAt: FishStore.fedAt)
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Fish tank")
+        .description("A little tank with fish that swim all day. Tap it to feed them.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

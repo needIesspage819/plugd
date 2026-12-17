@@ -19,9 +19,18 @@ enum Cutouts {
 
     static func ownName(_ id: String, _ n: Int) -> String { "\(id)_c\(n).png" }
 
+    /// Art every theme shares (Resources/Cutouts/shared_<name>.webp), like the fish tank's fish.
+    static func shared(_ name: String) -> UIImage? {
+        let k = "shared_\(name)" as NSString
+        if let c = cache.object(forKey: k) { return c }
+        guard let img = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts")
+            .flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
+        cache.setObject(img, forKey: k); return img
+    }
+
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...32 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...35 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -493,6 +502,132 @@ struct LavaLampFace: View {
             }
         }
         .frame(width: S, height: S)
+    }
+}
+
+/// Fish tank (small widget): the theme's tank and stand (`_c33`), glass (`_c34`) and water mask (`_c35`).
+/// The water holds a soft view of the theme photo, gravel and plants, bubbles and five fish that swim
+/// a new path every few minutes. Feed them with a tap and they come up for the flakes.
+struct FishTankFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var fedAt: Date? = nil
+
+    /// Water box inside the 512 square (make_aquarium.py prints it).
+    static let water = CGRect(x: 0.131, y: 0.275, width: 0.738, height: 0.42)
+    private var fed: Bool { fedAt.map { date.timeIntervalSince($0) < 600 } ?? false }
+
+    private static let sprites: [UIImage] = (0..<4).compactMap { Cutouts.shared("fish\($0)") }
+
+    var body: some View {
+        if let tank = Cutouts.image(theme, 33), let glass = Cutouts.image(theme, 34), let mask = Cutouts.image(theme, 35) {
+            GeometryReader { g in
+                let S = min(g.size.width, g.size.height)
+                let w = Self.water
+                let wr = CGRect(x: w.minX * S, y: w.minY * S, width: w.width * S, height: w.height * S)
+                ZStack {
+                    // The hood lamp lights the wall behind the tank.
+                    Image(uiImage: mask).resizable().renderingMode(.template).foregroundStyle(Color(hex: "7FE3FF"))
+                        .blur(radius: S * 0.07).opacity(0.35)
+                    ZStack {
+                        water(wr.size).frame(width: wr.width, height: wr.height).position(x: wr.midX, y: wr.midY)
+                    }
+                    .frame(width: S, height: S)
+                    .mask(Image(uiImage: mask).resizable())
+                    Image(uiImage: glass).resizable()
+                    Image(uiImage: tank).resizable().widgetAccentedRenderingMode(.fullColor)
+                }
+                .frame(width: S, height: S)
+                .scaleEffect(1.08)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            SnowGlobeFace(theme: theme)
+        }
+    }
+
+    private func water(_ sz: CGSize) -> some View {
+        let t = date.timeIntervalSince1970 / 1200
+        let hour = Calendar.current.component(.hour, from: date)
+        return ZStack(alignment: .bottom) {
+            // Back wall: the theme photo, soft and blue as if seen through water.
+            if let ph = theme.widgetPhoto(hour) {
+                Image(uiImage: ph).resizable().scaledToFill().frame(width: sz.width, height: sz.height).clipped()
+                    .blur(radius: sz.width * 0.012)
+            }
+            LinearGradient(colors: [Color(hex: "1FA6C9").opacity(0.45), Color(hex: "0B4D6E").opacity(0.7)], startPoint: .top, endPoint: .bottom)
+            // Light from the hood lamp falling through the water.
+            HStack(spacing: sz.width * 0.12) {
+                ForEach(0..<4, id: \.self) { i in
+                    LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(width: sz.width * (0.05 + 0.03 * Double(i % 2)))
+                        .rotationEffect(.degrees(12))
+                }
+            }
+            .frame(width: sz.width, height: sz.height * 1.2)
+            if let floor = Cutouts.shared("tankfloor") {
+                Image(uiImage: floor).resizable().frame(width: sz.width * 1.02, height: sz.width * 1.02 * 170 / 600)
+            }
+            bubbles(sz, t: t)
+            ForEach(0..<5, id: \.self) { i in fish(i, sz, t: t) }
+            if fed { flakes(sz) }
+            // Water surface just under the hood.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom).frame(height: sz.height * 0.05)
+                Spacer()
+            }
+        }
+        .frame(width: sz.width, height: sz.height)
+    }
+
+    private func fish(_ i: Int, _ sz: CGSize, t: Double) -> some View {
+        let k = Double(i)
+        let speed = 0.6 + 0.23 * k.truncatingRemainder(dividingBy: 3)
+        let ph = t * speed + k * 0.29
+        let x = 0.5 + 0.36 * sin(ph * 2 * .pi)
+        let left = cos(ph * 2 * .pi) < 0
+        let baseY = fed ? 0.2 + 0.05 * k.truncatingRemainder(dividingBy: 3) : 0.22 + 0.13 * k.truncatingRemainder(dividingBy: 4)
+        let y = baseY + 0.04 * sin(ph * 5 + k)
+        let size = sz.width * (0.17 + 0.03 * (k.truncatingRemainder(dividingBy: 2)))
+        return Group {
+            if !Self.sprites.isEmpty {
+                Image(uiImage: Self.sprites[i % Self.sprites.count]).resizable().scaledToFit()
+                    .frame(width: size)
+                    .scaleEffect(x: left ? -1 : 1, y: 1)
+                    .rotationEffect(.degrees(4 * sin(ph * 3)))
+                    .shadow(color: .black.opacity(0.25), radius: 2, y: 2)
+                    .position(x: sz.width * x, y: sz.height * y)
+            }
+        }
+    }
+
+    private func bubbles(_ sz: CGSize, t: Double) -> some View {
+        Canvas { ctx, size in
+            for j in 0..<9 {
+                let q = Double(j)
+                let ph = (t * 6 + q / 9).truncatingRemainder(dividingBy: 1)
+                let y = size.height * (0.92 - 0.88 * ph)
+                let x = size.width * (0.12 + 0.02 * sin(q * 2.3 + t * 40))
+                let r = size.width * (0.008 + 0.006 * ph)
+                let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.75)), lineWidth: max(0.6, r * 0.3))
+                ctx.fill(Path(ellipseIn: rect.insetBy(dx: r * 0.5, dy: r * 0.5).offsetBy(dx: -r * 0.3, dy: -r * 0.3)), with: .color(.white.opacity(0.6)))
+            }
+        }
+        .frame(width: sz.width, height: sz.height)
+    }
+
+    private func flakes(_ sz: CGSize) -> some View {
+        Canvas { ctx, size in
+            for j in 0..<16 {
+                let q = Double(j)
+                let x = size.width * (0.3 + 0.4 * (q * 0.618).truncatingRemainder(dividingBy: 1))
+                let y = size.height * (0.06 + 0.1 * (q * 0.37).truncatingRemainder(dividingBy: 1))
+                let colors: [Color] = [Color(hex: "E85A2A"), Color(hex: "F2C14E"), Color(hex: "7BB661")]
+                ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: 3, height: 2), cornerRadius: 0.6), with: .color(colors[j % 3]))
+            }
+        }
+        .frame(width: sz.width, height: sz.height)
     }
 }
 
