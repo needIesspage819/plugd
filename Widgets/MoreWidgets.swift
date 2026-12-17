@@ -7,8 +7,26 @@ struct MoreWidgets: WidgetBundle {
     var body: some Widget {
         ClockWidget()
         CountdownWidget()
+        ShelfWidget()
     }
 }
+
+// MARK: - Shelf
+
+/// A floating wall shelf with the theme's two real objects standing on it. Wide, so it fits the medium size.
+struct ShelfWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdShelf", intent: StickerIntent.self, provider: StickerProvider()) { e in
+            ShelfFace(theme: e.theme)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Shelf")
+        .description("Your theme's objects on a little floating shelf. Pick its spot to blend it into your wallpaper.")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
 
 // MARK: - Clock
 

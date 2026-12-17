@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...3 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...4 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -100,6 +100,23 @@ struct ObjectBatteryFace: View {
             }
             .padding(s * 0.06)
             .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// Floating wall shelf with the theme's two objects standing on it (Resources/Cutouts/<theme>_c4.webp).
+struct ShelfFace: View {
+    let theme: PlugdTheme
+    var body: some View {
+        if let img = Cutouts.image(theme, 4) {
+            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            HStack(spacing: 0) {
+                StickerFace(theme: theme, variant: 1)
+                StickerFace(theme: theme, variant: 3).rotationEffect(.degrees(6)).scaleEffect(0.9)
+            }
         }
     }
 }
