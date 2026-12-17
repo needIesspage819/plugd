@@ -966,12 +966,18 @@ struct AdventFace: View {
     /// The opened hole with one whole photo, a shadow inside the cut, and the door folded open on its left hinge.
     private func open(_ n: Int, _ r: CGRect) -> some View {
         ZStack(alignment: .topLeading) {
+            // A theme has 3 widget photos and a board shows 12 doors: each photo comes back as a different
+            // close-up (whole, then three corners), so no two open doors on a board look the same.
+            let pass = (n / max(1, theme.widgetPhotos.count)) % 4
+            let zoom: CGFloat = pass == 0 ? 1 : 1.9
+            let corner: Alignment = [.center, .topLeading, .bottomTrailing, .topTrailing][pass]
             Group {
                 if let ph = theme.widgetPhoto(n) {
                     Image(uiImage: ph).resizable().scaledToFill()
+                        .frame(width: r.width * zoom, height: r.height * zoom).clipped()
                 } else { theme.accent }
             }
-            .frame(width: r.width, height: r.height).clipped()
+            .frame(width: r.width, height: r.height, alignment: corner).clipped()
             .overlay(LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .leading, endPoint: .init(x: 0.3, y: 0.5)))
             .clipShape(RoundedRectangle(cornerRadius: r.height * 0.05))
             // The door: card back swung out about 70 degrees.
