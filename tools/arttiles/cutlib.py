@@ -1023,3 +1023,61 @@ def crt_tv2(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0):
         fm = Image.new('L', (34, 30), 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, 33, 29), 6, fill=255)
         out.alpha_composite(_plastic(fm, (40, 30, 24), bevel=5, gloss=0.2), (fx, top + H - 4))
     return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def paper_lantern(photo, cap=(30, 26, 24), glow=(255, 190, 120), size=512, tilt=0, seed=0):
+    """Glowing round paper lantern: the photo lit from inside through ribbed washi paper, lacquered caps and a cord."""
+    W, H = 420, 470; P = 80; out = Image.new('RGBA', (W + 2 * P, H + 150), (0, 0, 0, 0)); d = ImageDraw.Draw(out)
+    d.line((P + W / 2, 0, P + W / 2, 80), fill=(150, 30, 30, 255), width=4)
+    ph = np.array(ImageOps.fit(photo.convert('RGB'), (W, H), Image.LANCZOS), np.float32) / 255
+    yy, xx = (np.mgrid[0:H, 0:W] / np.array([H - 1, W - 1])[:, None, None] - 0.5) * 2
+    r = np.sqrt(xx ** 2 + (yy * 1.0) ** 2); z = np.sqrt(np.clip(1 - r ** 2, 0, 1))
+    k = 0.82 + 0.18 * z
+    ph = cv2.remap(ph, ((xx * k / 2 + .5) * (W - 1)).astype(np.float32), ((yy * k / 2 + .5) * (H - 1)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    g = np.array(glow, np.float32) / 255
+    inner = np.exp(-(xx ** 2 + (yy - 0.1) ** 2) / 0.5)
+    col = ph * 0.72 + g * 0.28; col = col * (0.55 + 0.75 * inner[..., None]) + 0.25 * inner[..., None] * g
+    rng = np.random.default_rng(seed)
+    fib = cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 1.5); col = col * (0.95 + 0.05 * fib[..., None])
+    ribs = np.abs(np.sin(np.arcsin(np.clip(yy, -1, 1)) * 9)) ** 30
+    col = col * (1 - 0.35 * ribs[..., None])
+    col = col * (0.62 + 0.38 * z ** 0.4)[..., None] + 0.12 * g * (1 - z)[..., None]
+    a = cv2.GaussianBlur(((xx ** 2 + yy ** 2) <= 1).astype(np.float32), (0, 0), 0.8)
+    body = Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+    halo = Image.new('RGBA', out.size, glow + (0,)); hm = Image.new('L', out.size, 0)
+    ImageDraw.Draw(hm).ellipse((P + 10, 90, P + W - 10, 80 + H - 10), fill=150); halo.putalpha(hm.filter(ImageFilter.GaussianBlur(40)))
+    out.alpha_composite(halo); out.alpha_composite(body, (P, 80))
+    cw, ch = 170, 34
+    top = _turned(cw, ch, lambda y: 70 + 15 * (y / ch), cap, 0.5, 2); out.alpha_composite(top, (P + W // 2 - cw // 2, 70))
+    bot = _turned(cw, ch, lambda y: 85 - 15 * (y / ch), cap, 0.5, 3); out.alpha_composite(bot, (P + W // 2 - cw // 2, 80 + H - 26))
+    d = ImageDraw.Draw(out)
+    for dx in (-14, 0, 14): d.line((P + W / 2 + dx, 80 + H + 8, P + W / 2 + dx * 1.6, 80 + H + 66), fill=(170, 34, 34, 255), width=3)
+    return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.02, op=0.35, size=size)
+
+def mason_jar(photo, lid=(196, 160, 80), size=512, tilt=0, seed=0, sparks=True):
+    """Glass mason jar holding the photo like a captured scene: cylinder refraction, glass streaks, thick base, threaded metal lid, glowing specks."""
+    W, H = 360, 470; out = Image.new('RGBA', (W, H + 90), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); u = (xx / (W - 1) - .5) * 2
+    shoulder = 44; rad = 40
+    m = Image.new('L', (W, H), 0); md = ImageDraw.Draw(m); md.rounded_rectangle((0, shoulder - 10, W - 1, H - 1), rad, fill=255)
+    md.rounded_rectangle((26, 0, W - 27, shoulder + 30), 30, fill=255)
+    ph = np.array(ImageOps.fit(photo.convert('RGB'), (W, H), Image.LANCZOS), np.float32) / 255
+    nz = np.sqrt(np.clip(1 - u ** 2, 0, 1)); sx = (np.arcsin(np.clip(u, -1, 1)) / (np.pi / 2) * 0.5 + 0.5) * (W - 1)
+    ph = cv2.remap(ph, sx.astype(np.float32), yy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    col = ph * (0.6 + 0.45 * nz[..., None])
+    col = col * 0.88 + 0.12 * np.array([0.75, 0.9, 0.85])
+    for c0, w0, s0 in ((-0.62, 0.07, 0.6), (-0.42, 0.025, 0.35), (0.7, 0.05, 0.3)):
+        st = np.exp(-((u - c0) / w0) ** 2) * s0; col = col + st[..., None] * (1 - col)
+    edge = np.clip(1 - nz, 0, 1) ** 2.5; col = col + edge[..., None] * 0.35 * (1 - col)
+    base = np.clip((yy - (H - 36)) / 36, 0, 1); col = col * (1 - 0.3 * base[..., None]) + 0.25 * base[..., None] * np.array([0.7, 0.9, 0.85])
+    if sparks:
+        rng = np.random.default_rng(seed); sp = np.zeros((H, W), np.float32)
+        for _ in range(26):
+            x, y = rng.integers(40, W - 40), rng.integers(shoulder + 30, H - 50); sp[y, x] = rng.uniform(0.6, 1)
+        sp = cv2.GaussianBlur(sp, (0, 0), 2.2) * 60 + cv2.GaussianBlur(sp, (0, 0), 8) * 120
+        col = col + np.clip(sp, 0, 1)[..., None] * np.array([1, 0.85, 0.4]) * (1 - col)
+    a = np.array(m, np.float32) / 255
+    out.alpha_composite(Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA'), (0, 90))
+    lw, lh = W - 40, 86
+    def half(y): return lw / 2 - 2 - 4 * (np.sin(y / lh * np.pi * 9) > 0.2) * (y > 18)
+    out.alpha_composite(_turned(lw, lh, half, lid, 0.8, seed), (20, 30))
+    return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)

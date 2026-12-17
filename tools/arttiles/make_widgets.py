@@ -38,7 +38,7 @@ PHONE = {'brainrot', 'auraFarm'}
 GLOBE = {'silentNight', 'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
 PORT = {'oceanDeep', 'milkyWay', 'borealis', 'midnightGlass', 'deepSpace'}
 COIN = set()
-FILM = {'monoNoir', 'sakuraNight', 'campfire'}
+FILM = {'monoNoir'}
 CARD = {'thunder', 'volcano'}
 
 def make_c1(t):
@@ -70,6 +70,8 @@ def make_c1(t):
         if t == 'lightTrails': return rear_mirror(im, tilt=tilt // 2)
         if t in PORT: return porthole(im)
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
+        if t == 'sakuraNight': return paper_lantern(im, seed=seed(t))
+        if t == 'campfire': return mason_jar(im, seed=seed(t))
         if t in FILM: return film_strip(im, tilt=tilt)
         if t in CARD:
             return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
