@@ -31,6 +31,42 @@ enum IconPack {
     }
 }
 
+// MARK: - Photo icon for apps without a prebuilt one
+
+/// Same look as the photo packs, built live: a slice of one of the theme's photos with the app's logo lifted on it.
+struct PhotoGlyphIcon: View {
+    let app: CatalogApp
+    let theme: PlugdTheme
+    var size: CGFloat
+    var rounded = true
+
+    var body: some View {
+        let k = app.id.unicodeScalars.reduce(17) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+        ZStack {
+            if let img = theme.widgetPhoto(k % 3) {
+                Image(uiImage: img).resizable().scaledToFill()
+                    .frame(width: size * 1.9, height: size * 1.9)
+                    .offset(x: CGFloat(k % 5 - 2) * size * 0.2, y: CGFloat(k / 5 % 5 - 2) * size * 0.2)
+                    .frame(width: size, height: size).clipped()
+                    .saturation(1.1)
+            }
+            RadialGradient(colors: [.black.opacity(0.42), .black.opacity(0.05)], center: .center, startRadius: 0, endRadius: size * 0.55)
+            Group {
+                if let g = GlyphBank.image(app) {
+                    Image(uiImage: g).renderingMode(.template).resizable().scaledToFit().frame(width: size * 0.5, height: size * 0.5)
+                } else {
+                    Image(systemName: app.symbol).font(.system(size: size * 0.42, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: size * 0.05, y: size * 0.02)
+        }
+        .frame(width: size, height: size)
+        .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: max(1, size * 0.02)))
+        .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+    }
+}
+
 // MARK: - Themed icon view
 
 /// One themed app icon. `rounded` is off when exporting, because iOS rounds the corners itself.
@@ -53,6 +89,8 @@ struct ThemedIcon: View {
             Image(uiImage: packed).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+        } else if s == .photo, custom == nil, !monogram, !theme.hasPhotos, theme.widgetPhoto(0) != nil {
+            PhotoGlyphIcon(app: app, theme: theme, size: size, rounded: rounded)
         } else if s == .theme, custom == nil {
             MaterialIcon(app: app, theme: theme, size: size, rounded: rounded, monogram: monogram)
         } else {
