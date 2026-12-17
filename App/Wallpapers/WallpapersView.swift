@@ -54,6 +54,7 @@ struct WallpapersView: View {
     @State private var showAllThemes = false
     @State private var showGuide = false
     @State private var openLive: LiveScene?
+    @State private var showStudio = false
 
     private var theme: PlugdTheme { state.theme }
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -103,6 +104,7 @@ struct WallpapersView: View {
                                 }
                             }
                         }
+                        studioCard
                         LiveRow(open: $openLive)
                         chargingSwitchCard
                         LazyVGrid(columns: columns, spacing: 14) {
@@ -120,15 +122,48 @@ struct WallpapersView: View {
             .fullScreenCover(item: $open) { spec in WallpaperDetail(spec: spec).environmentObject(state) }
             .fullScreenCover(item: $openLive) { s in LiveDetail(scene: s).environmentObject(state) }
             .sheet(isPresented: $showGuide) { AutomationGuide(kind: .wallpaper).environmentObject(state) }
+            .fullScreenCover(isPresented: $showStudio) { ObjectStudio().environmentObject(state) }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 if Snapshot.screen == "live-detail" && openLive == nil { openLive = theme.liveScene }
+                if Snapshot.screen == "object-studio" { showStudio = true }
                 if Snapshot.screen == "wall-detail" && open == nil {
                     open = WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)
                 }
             }
         }
         .tint(theme.accent)
+    }
+
+    private var studioCard: some View {
+        Button { Haptics.tap(); showStudio = true } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    if let bg = theme.wallPhoto(0) {
+                        Image(uiImage: bg).resizable().scaledToFill().blur(radius: 4)
+                    } else { theme.accent }
+                    if let obj = Cutouts.trimmed(theme, 1) {
+                        Image(uiImage: obj).resizable().scaledToFit().padding(6)
+                            .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+                    }
+                }
+                .frame(width: 64, height: 100)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Object Studio")
+                        .font(.system(size: 18, weight: .bold, design: theme.fontDesign))
+                        .foregroundStyle(theme.ink)
+                    Text("Lift anyone or anything out of a photo and make it float on your wallpaper. Save it as a sticker too.")
+                        .font(.system(size: 13, design: theme.fontDesign))
+                        .foregroundStyle(theme.inkSoft)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(theme.inkSoft)
+            }
+            .card(theme)
+        }
+        .buttonStyle(PressStyle())
     }
 
     private var chargingSwitchCard: some View {
