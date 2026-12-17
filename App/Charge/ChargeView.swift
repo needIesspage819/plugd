@@ -35,7 +35,7 @@ struct ChargingScreenView: View {
 
                 Spacer()
                 ChargeAnimation(style: app.chargeStyle, theme: t, level: battery.level)
-                    .frame(width: 250, height: app.chargeStyle == .liquid ? 340 : 280)
+                    .frame(width: 250, height: (app.chargeStyle == .liquid || app.chargeStyle == .develop) ? 340 : 280)
                 Spacer()
 
                 VStack(spacing: 6) {

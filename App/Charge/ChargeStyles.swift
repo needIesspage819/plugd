@@ -17,6 +17,9 @@ struct ChargeAnimation: View {
             case .digits: DigitsCharge(theme: theme, level: level, t: t)
             case .bars: BarsCharge(theme: theme, level: level, t: t)
             case .object: ObjectCharge(theme: theme, level: level, t: t)
+            case .develop: DevelopCharge(theme: theme, level: level, t: t)
+            case .portal: PortalCharge(theme: theme, level: level, t: t)
+            case .neon: NeonCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -234,6 +237,151 @@ private struct ObjectCharge: View {
                     }
                 }
                 .allowsHitTesting(false)
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// An instant photo of the theme that develops as you charge: blank and pale at 0%, full colour at 100%.
+private struct DevelopCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height * 0.82)
+            let dev = min(1, max(0, level))
+            VStack(spacing: 0) {
+                ZStack {
+                    Color(red: 0.16, green: 0.15, blue: 0.14)
+                    if let img = theme.widgetPhoto(0) ?? theme.wallPhoto(0) {
+                        Image(uiImage: img).resizable().scaledToFill()
+                            .saturation(dev)
+                            .brightness(0.35 * (1 - dev))
+                            .contrast(0.55 + 0.45 * dev)
+                            .blur(radius: 6 * (1 - dev))
+                            .opacity(0.15 + 0.85 * dev)
+                    }
+                    // milky film that clears as it develops
+                    LinearGradient(colors: [Color(red: 0.55, green: 0.6, blue: 0.62), Color(red: 0.42, green: 0.45, blue: 0.5)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .opacity(0.75 * (1 - dev))
+                }
+                .frame(width: s * 0.86, height: s * 0.86)
+                .clipped()
+                .padding(.top, s * 0.07)
+                HStack {
+                    Text(theme.name.lowercased())
+                        .font(.system(size: s * 0.06, weight: .medium, design: .serif).italic())
+                    Spacer()
+                    Text("\(Int((level * 100).rounded()))%")
+                        .font(.system(size: s * 0.08, weight: .semibold, design: .rounded)).monospacedDigit()
+                }
+                .foregroundStyle(Color(white: 0.22))
+                .padding(.horizontal, s * 0.07)
+                .frame(height: s * 0.2)
+            }
+            .frame(width: s)
+            .background(Color(red: 0.98, green: 0.97, blue: 0.94))
+            .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
+            .rotationEffect(.degrees(-3 + sin(t * 0.6) * 1.2))
+            .offset(y: sin(t * 0.9) * 4)
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// A round window into the theme photo, slowly drifting, ringed by 60 ticks that light up with the level.
+private struct PortalCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let lit = Int((level * 60).rounded())
+            ZStack {
+                Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.5), .clear], center: .center, startRadius: s * 0.2, endRadius: s * 0.55))
+                    .scaleEffect(1 + sin(t * 1.7) * 0.03)
+                ForEach(0..<60, id: \.self) { i in
+                    Capsule()
+                        .fill(i < lit ? theme.accent : theme.ink.opacity(0.15))
+                        .frame(width: s * 0.012, height: s * (i % 5 == 0 ? 0.06 : 0.04))
+                        .shadow(color: i < lit ? theme.accent : .clear, radius: 4)
+                        .offset(y: -s * 0.46)
+                        .rotationEffect(.degrees(Double(i) * 6))
+                }
+                Group {
+                    if let img = theme.wallPhoto(0) ?? theme.widgetPhoto(0) {
+                        Image(uiImage: img).resizable().scaledToFill()
+                            .scaleEffect(1.25 + sin(t * 0.15) * 0.08)
+                            .offset(x: sin(t * 0.11) * s * 0.05, y: cos(t * 0.13) * s * 0.04)
+                    } else {
+                        ThemeArt(theme: theme, variant: 1)
+                    }
+                }
+                .frame(width: s * 0.78, height: s * 0.78)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1.5))
+                .overlay(
+                    Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .topLeading, endPoint: .center))
+                        .frame(width: s * 0.78, height: s * 0.78)
+                )
+                .shadow(color: .black.opacity(0.45), radius: 16, y: 8)
+                // motes drifting into the portal
+                Canvas { ctx, size in
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                    for i in 0..<18 {
+                        let seed = Double(i) * 7.31
+                        let a = seed + t * 0.25
+                        let phase = (t * 0.18 + Double(i) / 18).truncatingRemainder(dividingBy: 1)
+                        let r = s * (0.62 - phase * 0.24)
+                        let p = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
+                        let d = 2 + (sin(seed) * 0.5 + 0.5) * 3
+                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)),
+                                 with: .color(theme.accent.opacity(0.8 * (1 - phase))))
+                    }
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// The level as a glowing neon sign on the theme photo, with a soft flicker.
+private struct NeonCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let flick = (sin(t * 23) > 0.97 || sin(t * 7.3) > 0.995) ? 0.55 : 1.0
+            ZStack {
+                Group {
+                    if let img = theme.widgetPhoto(1) ?? theme.wallPhoto(0) {
+                        Image(uiImage: img).resizable().scaledToFill().brightness(-0.35).saturation(0.6)
+                    } else { Color.black }
+                }
+                .frame(width: g.size.width, height: g.size.height)
+                .clipShape(RoundedRectangle(cornerRadius: s * 0.12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: s * 0.12, style: .continuous).strokeBorder(theme.accent.opacity(0.6), lineWidth: 2))
+                VStack(spacing: s * 0.02) {
+                    Text("\(Int((level * 100).rounded()))%")
+                        .font(.system(size: s * 0.34, weight: .regular, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .shadow(color: theme.accent, radius: 2)
+                        .shadow(color: theme.accent, radius: 10)
+                        .shadow(color: theme.accent, radius: 26)
+                        .opacity(flick)
+                    Text("CHARGING")
+                        .font(.system(size: s * 0.07, weight: .semibold, design: .rounded)).tracking(s * 0.02)
+                        .foregroundStyle(theme.accent)
+                        .shadow(color: theme.accent, radius: 8)
+                    // tube bar
+                    Capsule().fill(theme.ink.opacity(0.12))
+                        .frame(width: s * 0.6, height: s * 0.03)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(.white).frame(width: s * 0.6 * max(0.03, level), height: s * 0.03)
+                                .shadow(color: theme.accent, radius: 6).shadow(color: theme.accent, radius: 14)
+                        }
+                        .padding(.top, s * 0.04)
+                }
             }
             .frame(width: g.size.width, height: g.size.height)
         }
