@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...20 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...23 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -114,7 +114,7 @@ struct PowerJarFace: View {
     var label: String? = nil
     var symbol: String? = nil
     // Inside of the jar body in the 512px art: rows 0.235 (just under the lid) to 0.897 (glass floor).
-    private let top = 0.235, bottom = 0.897
+    let top = 0.235, bottom = 0.897
     var body: some View {
         let lv = max(0, min(1, level ?? 0))
         if let empty = Cutouts.image(theme, 10), let full = Cutouts.image(theme, 11) {
@@ -234,6 +234,73 @@ struct RetroTVFace: View {
     }
 }
 
+/// Snow globe (small widget): baked `_c21` base with an empty glass dome, a theme photo inside it (masked by
+/// `_c23`), snow drawn on top that swirls up when the globe is tapped and settles on the floor, then the dome's
+/// glass (`_c22`). Each tap also turns to the next photo.
+struct SnowGlobeFace: View {
+    let theme: PlugdTheme
+    var shakes = 0
+    var swirl = false
+    var date: Date = .now
+    // Dome in the 512px art: centre (0.5, 0.415), radius 0.311.
+    let cx = 0.4995, cy = 0.4145, rad = 0.3115
+
+    private func h(_ i: Int, _ k: Int) -> Double {
+        var x = UInt64(truncatingIfNeeded: (i &* 73_856_093) ^ (k &* 19_349_663) ^ (shakes &* 83_492_791))
+        x ^= x >> 33; x = x &* 0xff51afd7ed558ccd; x ^= x >> 33
+        return Double(x % 10_000) / 10_000
+    }
+    /// Where flake `i` is, as a fraction of the art.
+    private func spot(_ i: Int) -> CGPoint {
+        if swirl || i % 6 == 0 {
+            let a = h(i, 1) * 2 * .pi, r = sqrt(h(i, 2)) * rad * 0.9
+            return CGPoint(x: cx + cos(a) * r, y: cy + sin(a) * r)
+        }
+        let y = cy + rad * (0.86 - 0.16 * h(i, 3) * h(i, 3))
+        let half = sqrt(max(0, rad * rad - (y - cy) * (y - cy))) * 0.9
+        return CGPoint(x: cx + (h(i, 4) * 2 - 1) * half, y: y)
+    }
+
+    var body: some View {
+        if let base = Cutouts.image(theme, 21), let glass = Cutouts.image(theme, 22), let mask = Cutouts.image(theme, 23) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let day = Int(date.timeIntervalSince1970 / 86_400)
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        Group {
+                            if let ph = theme.widgetPhoto(day + shakes) {
+                                Image(uiImage: ph).resizable().scaledToFill()
+                            } else { ThemeArt(theme: theme, variant: 2) }
+                        }
+                        .frame(width: s * rad * 2, height: s * rad * 2)
+                        .clipped()
+                        .offset(x: s * (cx - rad), y: s * (cy - rad))
+                        ForEach(0..<54, id: \.self) { i in
+                            let p = spot(i), d = s * (0.008 + 0.012 * h(i, 5))
+                            Circle().fill(.white.opacity(0.75 + 0.25 * h(i, 6)))
+                                .frame(width: d, height: d)
+                                .shadow(color: .black.opacity(0.25), radius: 0.5)
+                                .position(x: s * p.x, y: s * p.y)
+                        }
+                    }
+                    .frame(width: s, height: s, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
+                    .animation(.easeOut(duration: 1.8), value: swirl)
+                    .animation(.easeInOut(duration: 1.2), value: shakes)
+                    Image(uiImage: glass).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
+                    Image(uiImage: base).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                }
+                .frame(width: s, height: s).clipped()
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            PhotoStackFace(theme: theme, date: date)
+        }
+    }
+}
+
 /// What the sky is doing, from a WMO weather code (Open-Meteo).
 enum Sky: String, Codable {
     case clear, cloudy, fog, rain, snow, storm
@@ -297,8 +364,10 @@ struct WeatherWindowWideFace: View {
                         }
                         if days.isEmpty { Text("set your city").opacity(0.6) }
                     }
-                    .font(.custom("Noteworthy-Bold", size: h * 0.085))
+                    .font(.custom("Noteworthy-Bold", size: h * 0.076))
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.24))
+                    .frame(maxWidth: h * 0.82)
                     .rotationEffect(.degrees(-3))
                     .offset(y: h * 0.03)
                 }

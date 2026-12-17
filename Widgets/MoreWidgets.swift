@@ -27,6 +27,7 @@ struct ExtraWidgets: WidgetBundle {
         WeatherWindowWidget()
         ChecklistWidget()
         HabitJarWidget()
+        SnowGlobeWidget()
     }
 }
 
@@ -564,6 +565,65 @@ struct HabitJarWidget: Widget {
         }
         .configurationDisplayName("Habit jar")
         .description("Tap the jar each time you drink water (or any daily habit). It fills up and starts over every morning.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Snow globe
+
+/// How many times the globe has been shaken, and when last, in the widget's own storage.
+enum GlobeStore {
+    static var shakes: Int { UserDefaults.standard.integer(forKey: "plugd.globe.shakes") }
+    static var last: Date { UserDefaults.standard.object(forKey: "plugd.globe.at") as? Date ?? .distantPast }
+    static func shake() {
+        UserDefaults.standard.set(shakes + 1, forKey: "plugd.globe.shakes")
+        UserDefaults.standard.set(Date(), forKey: "plugd.globe.at")
+    }
+}
+
+struct ShakeGlobeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Shake the snow globe"
+    static var isDiscoverable = false
+    init() {}
+    func perform() async throws -> some IntentResult {
+        GlobeStore.shake()
+        return .result()
+    }
+}
+
+struct GlobeProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let shakes: Int; let swirl: Bool }
+    private let base = StickerProvider()
+    func placeholder(in context: Context) -> Entry { Entry(date: .now, sticker: base.placeholder(in: context), shakes: 0, swirl: false) }
+    func snapshot(for c: StickerIntent, in context: Context) async -> Entry {
+        Entry(date: .now, sticker: base.entry(c), shakes: GlobeStore.shakes, swirl: false)
+    }
+    func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> {
+        let now = Date(), n = GlobeStore.shakes
+        let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))
+        // Just shaken: snow up now, settled a few seconds later.
+        if now.timeIntervalSince(GlobeStore.last) < 10 {
+            let up = Entry(date: now, sticker: base.entry(c, at: now), shakes: n, swirl: true)
+            let down = Entry(date: now.addingTimeInterval(4), sticker: base.entry(c, at: now.addingTimeInterval(4)), shakes: n, swirl: false)
+            return Timeline(entries: [up, down], policy: .after(midnight))
+        }
+        return Timeline(entries: [Entry(date: now, sticker: base.entry(c, at: now), shakes: n, swirl: false)], policy: .after(midnight))
+    }
+}
+
+/// A snow globe with your theme inside. Tap it to shake: the snow flies up and the scene changes.
+struct SnowGlobeWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdSnowGlobe", intent: StickerIntent.self, provider: GlobeProvider()) { e in
+            Button(intent: ShakeGlobeIntent()) {
+                SnowGlobeFace(theme: e.sticker.theme, shakes: e.shakes, swirl: e.swirl, date: e.date)
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
+        }
+        .configurationDisplayName("Snow globe")
+        .description("A glass snow globe with your theme inside. Tap it to shake the snow, and see a new scene.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

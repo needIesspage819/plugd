@@ -220,7 +220,7 @@ def _globe_base(W, H, wood, brass, ph, rng):
     alpha = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 0.8)
     return Image.fromarray((np.dstack([np.clip(col, 0, 1), alpha]) * 255).astype(np.uint8), 'RGBA')
 
-def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
+def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0, snow_n=170, refl=True):
     """Real photo sealed inside a glass snow globe on a wooden base: lens bulge, falling snow, glass glints."""
     from PIL import ImageDraw, ImageFilter
     D = 400; W, H = 460, 520; rng = np.random.default_rng(seed)
@@ -231,7 +231,7 @@ def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
     a = cv2.remap(ph, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     a = a * (1 - 0.35 * np.clip((r - 0.7) / 0.3, 0, 1)[..., None] ** 2)     # darker toward the glass edge
     snow = np.zeros((D, D), np.float32)
-    for _ in range(170):
+    for _ in range(snow_n):
         x, y = rng.uniform(0.08, 0.92, 2) * D; rr = rng.uniform(1.2, 3.6)
         cv2.circle(snow, (int(x), int(y)), int(rr), float(rng.uniform(0.6, 1.0)), -1, cv2.LINE_AA)
     snow = cv2.GaussianBlur(snow, (0, 0), 0.8)[..., None]; a = a + snow * (1 - a)
@@ -248,7 +248,7 @@ def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
     al = np.clip((1 - r) * D / 3, 0, 1)
     globe = Image.fromarray((np.dstack([a, al]) * 255).clip(0, 255).astype(np.uint8), 'RGBA')
     out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    out.alpha_composite(_globe_base(W, H, hx(base), hx('C9A253'), ph, rng))   # real brass, whatever the theme
+    out.alpha_composite(_globe_base(W, H, hx(base), hx('C9A253'), ph if refl else np.full_like(ph, 0.5), rng))   # real brass, whatever the theme
     out.alpha_composite(globe, (30, 0))
     return drop_shadow(out, blur=0.03, off=0.02, op=0.5, size=size)
 

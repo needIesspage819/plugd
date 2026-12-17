@@ -294,6 +294,7 @@ struct ThemeDetailView: View {
                                         Group {
                                             if Cutouts.image(t, 17) != nil { WeatherWindowFace(theme: t, temp: 34, sky: .snow).frame(width: 130, height: 130) }
                                             if Cutouts.image(t, 20) != nil { ChecklistFace(theme: t).frame(width: 130, height: 130) }
+                                            if Cutouts.image(t, 21) != nil { SnowGlobeFace(theme: t).frame(width: 130, height: 130) }
                                         }
                                     }
                                     .background(t.wallPhoto(0).map { Image(uiImage: $0).resizable().scaledToFill().blur(radius: 6) }.map(AnyView.init) ?? AnyView(t.c0))

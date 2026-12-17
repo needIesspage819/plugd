@@ -175,6 +175,7 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 17) != nil { tile("Weather window", 158) { WeatherWindowFace(theme: theme, temp: 34, sky: .snow) } }
                 if Cutouts.image(theme, 17) != nil { tile("Weather wide", 338) { WeatherWindowWideFace(theme: theme, temp: 34, sky: .snow) } }
                 if Cutouts.image(theme, 20) != nil { tile("Checklist", 158) { ChecklistFace(theme: theme) } }
+                if Cutouts.image(theme, 21) != nil { tile("Snow globe", 158) { SnowGlobeFace(theme: theme) } }
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }
