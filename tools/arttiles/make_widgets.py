@@ -24,6 +24,9 @@ STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everfo
 PIN = {'auraFarm', 'brainrot', 'crush', 'popArt', 'arcade', 'pixelQuest', 'handheldGreen', 'blockBuilder', 'candyCane',
        'gingerbread', 'vaporwave', 'synthwave84', 'lavaLamp', 'cyberRed', 'tokyoNeon'}
 GLOBE = {'silentNight', 'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
+PORT = {'oceanDeep', 'milkyWay', 'borealis', 'midnightGlass'}
+COIN = set()
+FILM = {'monoNoir', 'sakuraNight', 'campfire'}
 CARD = {'dracula', 'villainHour', 'haunt', 'thunder', 'volcano', 'oneDark', 'gruvbox', 'solarized', 'catppuccin', 'tokyoNight'}
 
 def make_c1(t):
@@ -36,6 +39,9 @@ def make_c1(t):
             c = COL.get(t, {}); return pin(im, rim=min(c.get('pal', ['1A1A1A']), key=lum))
         if t in GLOBE:
             c = COL.get(t, {}); return snow_globe(im, base='4A2716', trim_c=c.get('acc', 'D8B25A'), seed=seed(t))
+        if t in PORT: return porthole(im)
+        if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
+        if t in FILM: return film_strip(im, tilt=tilt)
         if t in CARD:
             return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
         return polaroid(im, cap, font('caveat', 50), tilt=tilt)

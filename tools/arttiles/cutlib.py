@@ -235,3 +235,80 @@ def holo_card(photo, title, font_t, font_s, sub='', tilt=-5, size=512, seed=0, n
     m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 22, fill=255); card.putalpha(m)
     card = card.rotate(tilt, Image.BICUBIC, expand=True)
     return drop_shadow(card, blur=0.03, off=0.025, op=0.55, size=size)
+
+def _ring_metal(D, r0, r1, base, rng=None):
+    """Brushed metal ring between radii r0..r1 (0-1 of D/2), lit from the top-left."""
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5; r = np.sqrt(xx ** 2 + yy ** 2) * 2; th = np.arctan2(yy, xx)
+    m = ((r >= r0) & (r <= r1)).astype(np.float32)
+    mid = (r - r0) / max(r1 - r0, 1e-3)
+    light = 0.62 + 0.38 * np.cos(th + 2.3) * np.cos((mid - 0.5) * 3.0)
+    light = light + 0.06 * np.sin(th * 90)
+    col = np.array(hx(base), np.float32) / 255 * light[..., None]
+    col = col + 0.5 * np.exp(-((mid - 0.3) ** 2) / 0.01)[..., None] * np.clip(np.cos(th + 2.3), 0, 1)[..., None]
+    return col.clip(0, 1), m, r, th
+
+def porthole(photo, metal='B08D57', size=512, bolts=8):
+    """Real photo seen through a brass ship porthole: thick ring, bolts, glass glare."""
+    D = 460; ph = np.array(ImageOps.fit(photo.convert('RGB'), (D, D), Image.LANCZOS), np.float32) / 255
+    col, ring, r, th = _ring_metal(D, 0.74, 1.0, metal)
+    glass = (r < 0.74).astype(np.float32)
+    a = ph * glass[..., None]
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5
+    gl = np.clip(1 - np.abs((xx + yy) * 3.2 + 0.6), 0, 1) ** 3 * 0.35
+    a = a + (gl * glass)[..., None] * (1 - a)
+    a = a * (1 - 0.45 * np.clip((r - 0.6) / 0.14, 0, 1) ** 2 * glass)[..., None]   # inner shadow
+    a = a * (1 - ring[..., None]) + col * ring[..., None]
+    img = (a * 255).clip(0, 255).astype(np.uint8)
+    for i in range(bolts):
+        t = i * 2 * math.pi / bolts + math.pi / bolts; cx = int(D / 2 + math.cos(t) * D * 0.435); cy = int(D / 2 + math.sin(t) * D * 0.435)
+        cv2.circle(img, (cx + 2, cy + 3), 11, (30, 22, 12), -1, cv2.LINE_AA)
+        cv2.circle(img, (cx, cy), 11, tuple(int(c * 0.75) for c in hx(metal)), -1, cv2.LINE_AA)
+        cv2.circle(img, (cx - 3, cy - 3), 4, (250, 236, 200), -1, cv2.LINE_AA)
+    al = np.clip((1 - r) * D / 3, 0, 1)
+    im = Image.fromarray(np.dstack([img, (al * 255).astype(np.uint8)]), 'RGBA')
+    return drop_shadow(im, blur=0.035, off=0.025, op=0.55, size=size)
+
+def coin(photo, metal='D4AF37', size=512, label='', font=None):
+    """Real photo struck into a gold coin: embossed relief from the photo, reeded rim, lettering."""
+    from PIL import ImageDraw
+    D = 460; g = np.array(ImageOps.fit(photo.convert('L'), (D, D), Image.LANCZOS), np.float32) / 255
+    g = cv2.GaussianBlur(g, (0, 0), 1.2)
+    gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3); gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+    relief = np.clip(0.62 + 0.9 * (-gx - gy) * 0.5 + 0.25 * (g - 0.5), 0, 1.2)
+    col, ring, r, th = _ring_metal(D, 0.86, 1.0, metal)
+    face = (r < 0.86).astype(np.float32)
+    base = np.array(hx(metal), np.float32) / 255
+    a = base * relief[..., None]
+    reed = 0.75 + 0.25 * np.sign(np.sin(th * 120))
+    a = a * (1 - ring[..., None]) + (col * reed[..., None]) * ring[..., None]
+    rim2 = ((r > 0.8) & (r < 0.86)).astype(np.float32)[..., None]; a = a * (1 - 0.35 * rim2)
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5
+    a = a + 0.35 * np.exp(-(((xx + 0.2) ** 2) + ((yy + 0.22) ** 2)) / 0.03)[..., None] * (1 - a)
+    al = np.clip((1 - r) * D / 3, 0, 1)
+    im = Image.fromarray((np.dstack([a.clip(0, 1), al]) * 255).astype(np.uint8), 'RGBA')
+    if label and font:
+        d = ImageDraw.Draw(im); n = len(label); R = D * 0.355
+        for i, ch in enumerate(label):
+            t = math.pi * (1.25 + 0.5 * (i + 0.5) / n); x = D / 2 + R * math.cos(t); y = D / 2 + R * math.sin(t)
+            L = Image.new('RGBA', (60, 60)); ImageDraw.Draw(L).text((30, 30), ch, font=font, fill=tuple(int(c * 0.45 * 255) for c in base) + (255,), anchor='mm')
+            L = L.rotate(-math.degrees(t) - 90, Image.BICUBIC); im.alpha_composite(L, (int(x - 30), int(y - 30)))
+    return drop_shadow(im, blur=0.035, off=0.025, op=0.55, size=size)
+
+def film_strip(photo, size=512, tilt=-8, frames=3):
+    """Real photo as a strip of 35mm film frames: sprocket holes, edge print."""
+    from PIL import ImageDraw
+    fw, fh = 300, 200; W = fw + 80; H = frames * (fh + 16) + 24
+    strip = Image.new('RGBA', (W, H), (18, 16, 14, 255)); d = ImageDraw.Draw(strip)
+    src = photo.convert('RGB'); sw, sh = src.size
+    for i in range(frames):
+        cx = 0.3 + 0.2 * i; crop = src.crop((int(sw * (cx - 0.3)), 0, int(sw * (cx + 0.3)) if cx + 0.3 <= 1 else sw, sh))
+        fr = ImageOps.fit(crop, (fw, fh), Image.LANCZOS); y = 20 + i * (fh + 16); strip.paste(fr, (40, y))
+    for y in range(10, H - 14, 26):
+        for x in (12, W - 28): d.rounded_rectangle((x, y, x + 16, y + 14), 3, fill=(240, 236, 228, 0))
+    a = np.array(strip); 
+    holes = Image.new('L', (W, H), 255); hd = ImageDraw.Draw(holes)
+    for y in range(10, H - 14, 26):
+        for x in (12, W - 28): hd.rounded_rectangle((x, y, x + 16, y + 14), 3, fill=0)
+    strip.putalpha(holes)
+    strip = strip.rotate(tilt, Image.BICUBIC, expand=True)
+    return drop_shadow(strip, blur=0.03, off=0.025, op=0.55, size=size)
