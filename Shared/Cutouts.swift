@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...13 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...16 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -179,6 +179,46 @@ struct InstantCameraFace: View {
                     .rotationEffect(.degrees(-3))
                     .offset(y: s * 0.53)
                     Image(uiImage: cam).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                }
+                .frame(width: s, height: s).clipped()
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            PhotoStackFace(theme: theme, date: date)
+        }
+    }
+}
+
+/// Retro TV (small widget): baked `_c14` cabinet with a see-through tube, a theme photo behind it masked by
+/// `_c16`, and the tube glass `_c15` on top. The photo changes every hour, like flipping the channel.
+struct RetroTVFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var body: some View {
+        if let cab = Cutouts.image(theme, 14), let glass = Cutouts.image(theme, 15), let mask = Cutouts.image(theme, 16) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let hour = Int(date.timeIntervalSince1970 / 3600)
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if let ph = theme.widgetPhoto(hour) {
+                            Image(uiImage: ph).resizable().scaledToFill()
+                        } else { ThemeArt(theme: theme, variant: 1) }
+                    }
+                    .frame(width: s * 0.54, height: s * 0.54)
+                    .clipped()
+                    .offset(x: s * 0.149, y: s * 0.279)
+                    .frame(width: s, height: s, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
+                    Image(uiImage: glass).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
+                    Text(String(format: "CH %02d", hour % 12 + 2))
+                        .font(.system(size: s * 0.05, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color(red: 0.55, green: 1, blue: 0.55))
+                        .shadow(color: .green.opacity(0.8), radius: s * 0.01)
+                        .rotationEffect(.degrees(-3))
+                        .offset(x: s * 0.2, y: s * 0.32)
+                    Image(uiImage: cab).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
                         .frame(width: s, height: s)
                 }
                 .frame(width: s, height: s).clipped()

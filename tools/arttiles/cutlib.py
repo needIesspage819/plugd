@@ -1007,7 +1007,7 @@ def handheld2(photo, shell=(200, 200, 194), screen_tint=None, size=512, tilt=5, 
         im.alpha_composite(_plastic(sl, tuple(int(c * 0.7) for c in shell), bevel=3, inset=True, gloss=0))
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
 
-def crt_tv2(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0):
+def crt_tv2(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0, grain=True):
     """Retro CRT television: moulded cabinet with wood grain, recessed bezel, curved glowing tube, domed knobs, grille, chrome antenna."""
     W, H, top = 600, 470, 120
     out = Image.new('RGBA', (W, H + top + 34), (0, 0, 0, 0))
@@ -1023,8 +1023,8 @@ def crt_tv2(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0):
     m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 40, fill=255)
     cab = _plastic(m, body, bevel=22, gloss=0.35, seed=seed); a = np.array(cab, np.float32)
     rng = np.random.default_rng(seed + 3)
-    grain = np.sin(np.linspace(0, 34, H)[:, None] + np.cumsum(rng.normal(0, .025, W))[None, :] + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 14) * 3)
-    a[..., :3] *= (0.9 + 0.1 * grain)[..., None]
+    grain_ = np.sin(np.linspace(0, 34, H)[:, None] + np.cumsum(rng.normal(0, .025, W))[None, :] + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 14) * 3)
+    a[..., :3] *= (0.9 + 0.1 * grain_)[..., None] if grain else (0.985 + 0.015 * grain_)[..., None]
     out.alpha_composite(Image.fromarray(a.clip(0, 255).astype(np.uint8)), (0, top))
     sx0, sy0, sw, sh = 36, top + 36, 400, H - 72
     bz = Image.new('L', (sw + 32, sh + 32), 0); ImageDraw.Draw(bz).rounded_rectangle((0, 0, sw + 31, sh + 31), 50, fill=255)

@@ -23,6 +23,7 @@ struct ExtraWidgets: WidgetBundle {
     var body: some Widget {
         InstantCameraWidget()
         StickyNoteWidget()
+        RetroTVWidget()
     }
 }
 
@@ -298,6 +299,21 @@ struct InstantCameraWidget: Widget {
         }
         .configurationDisplayName("Instant camera")
         .description("A little camera that prints a new photo from your theme every hour.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Retro TV
+
+struct RetroTVWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdRetroTV", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+            RetroTVFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Retro TV")
+        .description("An old TV that flips to a new photo from your theme every hour.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
