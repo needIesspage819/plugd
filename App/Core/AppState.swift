@@ -71,6 +71,7 @@ final class AppState: ObservableObject {
         withAnimation(.spring(duration: 0.45)) {
             if previous != theme.id { recent = Array(([previous] + recent.filter { $0 != previous && $0 != theme.id }).prefix(8)) }
             themeID = theme.id
+            if previous != theme.id { IconStore.shared.saved.style = nil }
             if withChargeStyle { chargeStyle = theme.chargeStyle }
         }
         flash("\(theme.name) applied")

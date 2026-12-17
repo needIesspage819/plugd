@@ -17,6 +17,14 @@ struct ThemedIcon: View {
 
     var body: some View {
         let s = style ?? theme.iconStyle
+        if s == .theme, custom == nil {
+            MaterialIcon(app: app, theme: theme, size: size, rounded: rounded, monogram: monogram)
+        } else {
+            classic(s)
+        }
+    }
+
+    private func classic(_ s: IconStyle) -> some View {
         ZStack {
             if let custom {
                 Image(uiImage: custom).resizable().scaledToFill()
@@ -91,7 +99,7 @@ struct ThemedIcon: View {
                 .rotationEffect(.degrees(-8))
         case .doodle:
             content.foregroundStyle(theme.c3).rotationEffect(.degrees(-5))
-        case .photo, .real3D:
+        case .photo, .real3D, .theme:
             content.foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.55), radius: size * 0.05, y: size * 0.02)
         }
@@ -106,7 +114,7 @@ private struct IconBackground: View {
 
     var body: some View {
         switch style {
-        case .real3D:
+        case .real3D, .theme:
             ZStack {
                 if let img = theme.photo((seed & 0x7fffffff) % 7 + 1) {
                     let k = seed & 0x7fffffff

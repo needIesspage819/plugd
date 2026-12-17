@@ -69,10 +69,9 @@ enum StockArt {
 
     /// Gives a built-in theme its real wallpaper and 3D icons.
     static func dress(_ t: PlugdTheme) -> PlugdTheme {
-        guard let p = themePhotos[t.id] else { return t }
         var t = t
-        t.photos = p
-        t.iconStyle = .real3D
+        t.iconStyle = .theme
+        if let p = themePhotos[t.id] { t.photos = p }
         return t
     }
 

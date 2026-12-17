@@ -9,6 +9,21 @@ enum PreviewApps {
         let pop = AppCatalog.all.filter { $0.popular }
         return Array((picked + pop.filter { p in !picked.contains(where: { $0.id == p.id }) }).prefix(24))
     }
+
+    private static let dockNames = ["Phone", "Safari", "Messages", "Music"]
+    private static let gridNames = ["Instagram", "TikTok", "Snapchat", "YouTube", "WhatsApp", "Spotify", "Discord", "Netflix",
+                                    "Photos", "Camera", "Pinterest", "Reddit", "X", "Roblox", "Gmail", "Maps",
+                                    "Twitch", "Uber", "Venmo", "Settings", "Chrome", "Duolingo", "Weather", "Notes"]
+    private static func named(_ n: [String]) -> [CatalogApp] { n.compactMap { name in AppCatalog.all.first { $0.name == name } } }
+
+    /// Home screen apps: what you picked, else a popular mix like a real phone.
+    static var grid: [CatalogApp] {
+        let picked = IconStore.shared.selectedApps.filter { !dockNames.contains($0.name) }
+        if picked.count >= 16 { return Array(picked.prefix(20)) }
+        let base = named(gridNames)
+        return Array((picked + base.filter { b in !picked.contains(where: { $0.id == b.id }) }).prefix(20))
+    }
+    static var dock: [CatalogApp] { named(dockNames) }
 }
 
 /// Widgets a theme puts on the home screen, drawn at any size.
@@ -61,8 +76,137 @@ struct ThemeWidgetView: View {
     }
 }
 
-/// A small fake home screen in a theme, laid out like a real setup:
-/// photo widget + battery, icons, a wide clock widget, more icons, dock.
+/// A widget on a themed home screen. Photo widgets always use the theme's widget photos, never the wallpaper.
+enum HomeWidget {
+    case photo(Int), photoClock(Int), photoDate(Int), battery(Int), large(Int), quote(Int)
+}
+
+/// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
+struct HomeLayout {
+    struct Slot { var widget: HomeWidget; var col: Int; var row: Int; var w: Int; var h: Int }
+    var slots: [Slot]
+
+    static let all: [HomeLayout] = [
+        // 0 zigzag: photo left, photo right, photo left (WallPics style)
+        HomeLayout(slots: [.init(widget: .photo(0), col: 0, row: 0, w: 2, h: 2), .init(widget: .photoDate(1), col: 2, row: 2, w: 2, h: 2), .init(widget: .photo(2), col: 0, row: 4, w: 2, h: 2)]),
+        // 1 hero: wide photo clock on top, battery + photo at the bottom
+        HomeLayout(slots: [.init(widget: .photoClock(0), col: 0, row: 0, w: 4, h: 2), .init(widget: .photo(1), col: 0, row: 4, w: 2, h: 2), .init(widget: .battery(2), col: 2, row: 4, w: 2, h: 2)]),
+        // 2 big bottom: icons on top, one large photo below
+        HomeLayout(slots: [.init(widget: .large(0), col: 0, row: 2, w: 4, h: 4)]),
+        // 3 twins: two photos on top, wide photo date at the bottom
+        HomeLayout(slots: [.init(widget: .photo(0), col: 0, row: 0, w: 2, h: 2), .init(widget: .photoClock(1), col: 2, row: 0, w: 2, h: 2), .init(widget: .quote(2), col: 0, row: 4, w: 4, h: 2)]),
+        // 4 side stack: right column of widgets
+        HomeLayout(slots: [.init(widget: .photoClock(0), col: 2, row: 0, w: 2, h: 2), .init(widget: .photo(1), col: 2, row: 2, w: 2, h: 2), .init(widget: .battery(2), col: 0, row: 4, w: 2, h: 2)]),
+        // 5 framed: wide photo top, wide photo bottom
+        HomeLayout(slots: [.init(widget: .photo(0), col: 0, row: 0, w: 4, h: 2), .init(widget: .photoDate(1), col: 0, row: 4, w: 4, h: 2)]),
+    ]
+
+    private static let picks: [String: Int] = [
+        "northPole": 0, "candyCane": 3, "silentNight": 2, "twinkle": 0, "evergreen": 1, "citySnow": 4, "skiLodge": 1,
+        "tokyoNeon": 4, "brainrot": 3, "blockBuilder": 5, "heroSplash": 3, "milkyWay": 2, "goldRush": 0, "auraFarm": 5,
+    ]
+
+    static func pick(for t: PlugdTheme) -> HomeLayout {
+        if let i = picks[t.id] { return all[i] }
+        let h = t.id.unicodeScalars.reduce(5) { ($0 &* 33 &+ Int($1.value)) & 0xffff }
+        return all[h % all.count]
+    }
+}
+
+/// A themed widget drawn at any size.
+struct HomeWidgetView: View {
+    let theme: PlugdTheme
+    let widget: HomeWidget
+    var level: Double = 0.64
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height, m = min(w, h)
+            let r = m * 0.2
+            ZStack {
+                switch widget {
+                case .photo(let n):
+                    pic(n)
+                case .photoClock(let n):
+                    ZStack(alignment: .bottomLeading) {
+                        pic(n)
+                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
+                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                                .font(.system(size: m * 0.3, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                                .minimumScaleFactor(0.5).lineLimit(1)
+                        }
+                        .padding(m * 0.09)
+                    }
+                case .photoDate(let n):
+                    ZStack(alignment: .topLeading) {
+                        pic(n)
+                        LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .center)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(Date().formatted(.dateTime.month(.abbreviated)).uppercased())
+                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                            Text(Date().formatted(.dateTime.day()))
+                                .font(.system(size: m * 0.34, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                        }
+                        .padding(m * 0.09)
+                    }
+                case .battery(let n):
+                    ZStack {
+                        pic(n).blur(radius: m * 0.06)
+                        Color.black.opacity(0.4)
+                        BatterySmallFace(theme: theme, level: level, charging: true, fullText: "Full in 34 min")
+                            .frame(width: 158, height: 158).scaleEffect(m / 176)
+                    }
+                case .large(let n):
+                    ZStack(alignment: .bottomLeading) {
+                        pic(n)
+                        LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                                .font(.system(size: m * 0.055, weight: .semibold, design: theme.fontDesign)).foregroundStyle(.white.opacity(0.85))
+                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                                .font(.system(size: m * 0.2, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                        }
+                        .padding(m * 0.07)
+                    }
+                case .quote(let n):
+                    ZStack(alignment: .leading) {
+                        pic(n)
+                        LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .leading, endPoint: .trailing)
+                        VStack(alignment: .leading, spacing: m * 0.03) {
+                            Text(theme.name.uppercased())
+                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                            Text(theme.vibe)
+                                .font(.system(size: m * 0.13, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                                .lineLimit(2).minimumScaleFactor(0.6)
+                        }
+                        .frame(width: w * 0.6, alignment: .leading)
+                        .padding(.leading, m * 0.1)
+                    }
+                }
+            }
+            .frame(width: w, height: h)
+            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        }
+    }
+
+    @ViewBuilder private func pic(_ n: Int) -> some View {
+        if let img = theme.widgetPhoto(n) {
+            GeometryReader { g in
+                Image(uiImage: img).resizable().scaledToFill()
+                    .frame(width: g.size.width, height: g.size.height).clipped()
+            }
+        } else {
+            ThemeArt(theme: theme, variant: 2 + n)
+        }
+    }
+}
+
+/// A small fake home screen in a theme, on the real 4 x 6 grid with the theme's own widget layout.
 struct HomeScreenMock: View {
     let theme: PlugdTheme
     var showWallpaper = true
@@ -71,40 +215,42 @@ struct HomeScreenMock: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width
-            let pad = w * 0.075
-            let icon = (w - pad * 2) / 4 * 0.70
-            let gap = (w - pad * 2 - icon * 4) / 3
-            let big = icon * 2 + gap
-            let apps = PreviewApps.list
-            ZStack(alignment: .top) {
+            let w = g.size.width, h = g.size.height
+            let pad = w * 0.06
+            let colW = (w - pad * 2) / 4
+            let icon = colW * 0.72
+            let gapX = colW - icon
+            let top = h * 0.075
+            let dockH = icon * 1.5
+            let rowH = (h - top - dockH - h * 0.05) / 6
+            let layout = HomeLayout.pick(for: theme)
+            let apps = PreviewApps.grid
+            let cells = freeCells(layout)
+            ZStack(alignment: .topLeading) {
                 if showWallpaper { ThemeArt(theme: theme) }
-                VStack(spacing: icon * 0.36) {
-                    Spacer().frame(height: g.size.height * 0.065)
-                    HStack(spacing: gap) {
-                        ThemeWidgetView(theme: theme, kind: .art, level: level).frame(width: big, height: big)
-                        ThemeWidgetView(theme: theme, kind: .battery, level: level).frame(width: big, height: big)
-                    }
-                    iconRow(apps, from: 0, icon: icon, gap: gap)
-                    iconRow(apps, from: 4, icon: icon, gap: gap)
-                    ThemeWidgetView(theme: theme, kind: .wide, level: level).frame(width: w - pad * 2, height: big * 0.92)
-                    iconRow(apps, from: 8, icon: icon, gap: gap)
-                    Spacer(minLength: 0)
-                    dock(apps: Array(apps.dropFirst(12).prefix(4)), icon: icon, width: w - pad)
-                        .padding(.bottom, g.size.height * 0.022)
+                ForEach(Array(layout.slots.enumerated()), id: \.offset) { _, s in
+                    HomeWidgetView(theme: theme, widget: s.widget, level: level)
+                        .frame(width: CGFloat(s.w) * colW - gapX, height: CGFloat(s.h) * rowH - (rowH - icon) + (showLabels ? 0 : 0))
+                        .offset(x: pad + CGFloat(s.col) * colW + gapX / 2, y: top + CGFloat(s.row) * rowH)
                 }
-                .padding(.horizontal, pad)
+                ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
+                    if i < apps.count {
+                        appCell(apps[i], icon: icon)
+                            .frame(width: colW)
+                            .offset(x: pad + CGFloat(c.0) * colW, y: top + CGFloat(c.1) * rowH)
+                    }
+                }
+                dock(apps: PreviewApps.dock, icon: icon, width: w - pad * 1.4)
+                    .offset(x: pad * 0.7, y: h - dockH - h * 0.03)
             }
-            .frame(width: g.size.width, height: g.size.height)
+            .frame(width: w, height: h, alignment: .topLeading)
         }
     }
 
-    private func iconRow(_ apps: [CatalogApp], from: Int, icon: CGFloat, gap: CGFloat) -> some View {
-        HStack(spacing: showLabels ? max(0, gap - icon * 0.3) : gap) {
-            ForEach(from..<from + 4, id: \.self) { i in
-                if i < apps.count { appCell(apps[i], icon: icon) }
-            }
-        }
+    private func freeCells(_ l: HomeLayout) -> [(Int, Int)] {
+        var used = Set<Int>()
+        for s in l.slots { for r in s.row..<(s.row + s.h) { for c in s.col..<(s.col + s.w) { used.insert(r * 4 + c) } } }
+        return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
     private func appCell(_ app: CatalogApp, icon: CGFloat) -> some View {
@@ -114,7 +260,7 @@ struct HomeScreenMock: View {
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.17), weight: .medium))
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.4), radius: 2)
+                    .shadow(color: .black.opacity(0.5), radius: 2)
                     .lineLimit(1)
                     .frame(width: icon * 1.3)
             }
@@ -125,9 +271,8 @@ struct HomeScreenMock: View {
         HStack(spacing: (width - icon * 4) / 5) {
             ForEach(apps) { app in ThemedIcon(app: app, theme: theme, size: icon) }
         }
-        .padding(.vertical, icon * 0.22)
-        .frame(width: width)
-        .background(RoundedRectangle(cornerRadius: icon * 0.6, style: .continuous).fill(.ultraThinMaterial).opacity(0.85))
+        .frame(width: width, height: icon * 1.36)
+        .background(RoundedRectangle(cornerRadius: icon * 0.55, style: .continuous).fill(.ultraThinMaterial).opacity(0.7))
     }
 }
 

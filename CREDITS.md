@@ -361,3 +361,6 @@ From Wikimedia Commons (found through Openverse). Free licenses: CC0, CC BY, CC 
 - volcano: Lava Fountains and Lava Flows at Piton de la Fournaise 2016 by Martin Mergili (BOKU University, Vienna) (https://imaggeo.egu.eu/user/358/), BY 3.0 (https://commons.wikimedia.org/w/index.php?curid=69318265)
 - volcano_w1: Alkaline olivine basalt (Bonito Lava Flow, upper Holocene, erupted from Sunset Crater; San Francisco Volcanic Field, Arizona, USA) 10 (49127584488) by James St. John, BY 2.0 (https://commons.wikimedia.org/w/index.php?curid=84400647)
 - volcano_w2: Bonito Lava Flow by The original uploader was Geographer at English Wikipedia., BY 2.5 (https://commons.wikimedia.org/w/index.php?curid=35152232)
+
+## App logos
+App glyphs in Resources/Glyphs come from Simple Icons (https://simpleicons.org), CC0. Logos belong to their owners; used only to label each app's own shortcut.

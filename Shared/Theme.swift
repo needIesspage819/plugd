@@ -3,10 +3,11 @@ import SwiftUI
 // MARK: - Style choices
 
 enum IconStyle: String, CaseIterable, Codable, Identifiable {
-    case real3D, gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle, photo
+    case theme, real3D, gradient, glass, neon, mono, soft, outline, comic, blocky, pixel, sticker, doodle, photo
     var id: String { rawValue }
     var label: String {
         switch self {
+        case .theme: return "Theme"
         case .real3D: return "3D"
         case .gradient: return "Gradient"
         case .glass: return "Glass"
@@ -187,7 +188,8 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     }
     /// Square photos for widgets; falls back to the theme's other photos.
     func widgetPhoto(_ n: Int) -> UIImage? {
-        let p = widgetPhotos; guard !p.isEmpty else { return (photos?.count ?? 0) > 1 ? photo(n + 1) : nil }
+        let p = widgetPhotos
+        guard !p.isEmpty else { let c = photos?.count ?? 0; return c > 1 ? photo(1 + n % (c - 1)) : nil }
         return PhotoBank.image(p[n % p.count])
     }
     func photo(_ n: Int) -> UIImage? {

@@ -408,7 +408,7 @@ struct ThemeMakerSheet: View {
                     }
 
                     group("Icon style") {
-                        picker(IconStyle.allCases.filter { $0 != .photo && $0 != .real3D }, selected: draft.iconStyle, label: \.label) { draft.iconStyle = $0 }
+                        picker(IconStyle.allCases.filter { $0 != .photo && $0 != .real3D && $0 != .theme }, selected: draft.iconStyle, label: \.label) { draft.iconStyle = $0 }
                     }
                     group("Wallpaper") {
                         picker(WallStyle.allCases, selected: draft.wallStyle, label: \.label) { draft.wallStyle = $0 }

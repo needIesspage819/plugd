@@ -27,6 +27,9 @@ targets:
       - path: Resources/Icons3D
         type: folder
         buildPhase: resources
+      - path: Resources/Glyphs
+        type: folder
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
