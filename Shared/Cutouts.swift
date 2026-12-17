@@ -446,11 +446,37 @@ struct LavaLampFace: View {
     var date: Date = .now
     var taps = 0
 
+    /// Liquid and wax come from the theme's own palette: a deep, saturated theme colour for the liquid and the
+    /// accent, lifted to glow, for the wax. Each tap picks the next pair from the same palette (Christmas stays red on green).
     var colors: (liquid: Color, wax: Color) {
-        let pairs: [(String, String)] = [(theme.palette[0], theme.accentHex), ("2A0F5C", "FF4F9A"), ("0E2A44", "FFB21F"),
-                                         ("0B3B2E", "FF6A2B"), ("3A0A0A", "FFD84D"), ("101018", "3DF5FF")]
-        let p = pairs[taps % pairs.count]
+        let p = Self.pairs(theme)[taps % 3]
         return (Color(hex: p.0), Color(hex: p.1))
+    }
+
+    static func pairs(_ t: PlugdTheme) -> [(String, String)] {
+        func rgb(_ h: String) -> (Double, Double, Double) {
+            let v = UInt32(h.prefix(6), radix: 16) ?? 0
+            return (Double((v >> 16) & 255), Double((v >> 8) & 255), Double(v & 255))
+        }
+        func lum(_ h: String) -> Double { let c = rgb(h); return 0.299 * c.0 + 0.587 * c.1 + 0.114 * c.2 }
+        func sat(_ h: String) -> Double { let c = rgb(h); let mx = max(c.0, c.1, c.2); return mx == 0 ? 0 : (mx - min(c.0, c.1, c.2)) / mx }
+        func hex(_ c: (Double, Double, Double)) -> String {
+            String(format: "%02X%02X%02X", Int(max(0, min(255, c.0))), Int(max(0, min(255, c.1))), Int(max(0, min(255, c.2))))
+        }
+        /// A deep, tinted liquid (about a quarter bright) and a bright wax (lifted until it glows), never grey.
+        func scaled(_ h: String, _ k: Double) -> String { let c = rgb(h); return hex((c.0 * k, c.1 * k, c.2 * k)) }
+        func deep(_ h: String) -> String { scaled(h, 70 / max(lum(h), 4)) }
+        func lit(_ h: String) -> String { scaled(h, max(1, 165 / max(lum(h), 4))) }
+        func far(_ a: String, _ b: String) -> Bool {
+            let x = rgb(a), y = rgb(b); return abs(x.0 - y.0) + abs(x.1 - y.1) + abs(x.2 - y.2) > 150
+        }
+        let all = t.palette + [t.accentHex]
+        let byLum = all.sorted { lum($0) < lum($1) }
+        let bySat = all.sorted { sat($0) > sat($1) }
+        let liquid = bySat.first { far($0, t.accentHex) && sat($0) > 0.3 } ?? byLum.first ?? "101018"
+        let wax2 = bySat.filter { lum($0) > 60 }.first { far($0, t.accentHex) } ?? byLum.last ?? t.accentHex
+        let mid = byLum.count > 1 ? byLum[byLum.count / 2] : t.accentHex
+        return [(deep(liquid), lit(t.accentHex)), (deep(mid), lit(wax2)), (deep(t.accentHex), lit(byLum.last ?? "FFFFFF"))]
     }
 
     var body: some View {
@@ -760,29 +786,33 @@ struct FishTankFace: View {
     }
 }
 
-/// Advent calendar (medium widget): the theme's picture printed on card in a frame (`_c29`) with 24 doors.
-/// Through December one door opens each day (and today's opens when you tap it); behind each open door is a
-/// different photo from the theme, with the door folded back on its hinge. Cell layout matches make_advent.py.
+/// Advent calendar (medium widget): a framed card in the theme's colour (`_c29`) with twelve big doors, the half
+/// of December you are in (1-12, then 13-24). Shut doors show only their number. An opened door folds back on its
+/// left hinge and shows one of the theme's photos, so photos appear only where you have opened a door. Today's
+/// door glows until you tap it open.
 struct AdventFace: View {
     let theme: PlugdTheme
     var date: Date = .now
     /// Today's door was tapped open.
     var openedToday = false
 
-    static let order = [7, 19, 2, 13, 24, 10, 15, 4, 21, 9, 1, 17, 11, 22, 6, 18, 3, 14, 20, 5, 16, 8, 23, 12]
-
+    /// December day, or nil outside December.
+    private var day: Int? {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
+        return c.month == 12 ? c.day : nil
+    }
     /// Doors up to this number are open.
     var openUpTo: Int {
-        let c = Calendar.current.dateComponents([.month, .day], from: date)
-        guard c.month == 12, let d = c.day else { return 0 }
+        guard let d = day else { return 0 }
         if d > 24 { return 24 }
         return openedToday ? d : d - 1
     }
     var today: Int? {
-        let c = Calendar.current.dateComponents([.month, .day], from: date)
-        guard c.month == 12, let d = c.day, d <= 24, !openedToday else { return nil }
+        guard let d = day, d <= 24, !openedToday else { return nil }
         return d
     }
+    /// The first door on the board: 1 until the 12th, then 13.
+    var first: Int { (day ?? 1) <= 12 ? 1 : 13 }
 
     var body: some View {
         if let board = Cutouts.image(theme, 29) {
@@ -790,11 +820,20 @@ struct AdventFace: View {
                 let W = g.size.width, H = g.size.height
                 ZStack(alignment: .topLeading) {
                     Image(uiImage: board).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: W, height: H)
-                    ForEach(0..<24, id: \.self) { i in
-                        let r = cell(i, W, H), n = Self.order[i]
-                        if n <= openUpTo { open(n, r) }
+                    ForEach(0..<12, id: \.self) { i in
+                        let r = cell(i, W, H), n = first + i
+                        if n <= openUpTo {
+                            open(n, r)
+                        } else {
+                            Text("\(n)")
+                                .font(.system(size: r.height * 0.42, weight: .bold, design: .serif))
+                                .foregroundStyle(Color(hex: "FAF0DC"))
+                                .shadow(color: .black.opacity(0.45), radius: 2, x: 1, y: 2)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                        }
                         if n == today {
-                            RoundedRectangle(cornerRadius: 3).strokeBorder(Color(hex: "FFD873"), lineWidth: max(1.5, H * 0.012))
+                            RoundedRectangle(cornerRadius: r.height * 0.06).strokeBorder(Color(hex: "FFD873"), lineWidth: max(1.5, H * 0.012))
                                 .shadow(color: Color(hex: "FFC83D"), radius: 4).shadow(color: Color(hex: "FFC83D").opacity(0.7), radius: 9)
                                 .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
                         }
@@ -807,31 +846,27 @@ struct AdventFace: View {
         }
     }
 
+    /// Same 6 x 2 grid as tools/arttiles/make_advent.py (1024 x 480 board, 38 margin, 12 gap).
     private func cell(_ i: Int, _ W: CGFloat, _ H: CGFloat) -> CGRect {
         let sx = W / 1024, sy = H / 480
-        let cw = (1024 - 76) / 6.0, ch = (480 - 76) / 4.0
+        let cw = (1024 - 76) / 6.0, ch = (480 - 76) / 2.0
         let c = Double(i % 6), r = Double(i / 6)
-        return CGRect(x: (38 + c * cw + 7) * sx, y: (38 + r * ch + 7) * sy, width: (cw - 14) * sx, height: (ch - 14) * sy)
+        return CGRect(x: (38 + c * cw + 6) * sx, y: (38 + r * ch + 6) * sy, width: (cw - 12) * sx, height: (ch - 12) * sy)
     }
 
-    /// The opened hole with its photo, a shadow inside the cut, and the door folded open on its left hinge.
+    /// The opened hole with one whole photo, a shadow inside the cut, and the door folded open on its left hinge.
     private func open(_ n: Int, _ r: CGRect) -> some View {
         ZStack(alignment: .topLeading) {
             Group {
-                // A different corner of the theme's photos behind every door, not the same picture 24 times.
                 if let ph = theme.widgetPhoto(n) {
-                    let k = 2.6, fx = Double((n * 37) % 100) / 100, fy = Double((n * 61) % 100) / 100
                     Image(uiImage: ph).resizable().scaledToFill()
-                        .frame(width: r.width * k, height: r.height * k)
-                        .offset(x: -r.width * (k - 1) * fx + r.width * (k - 1) / 2, y: -r.height * (k - 1) * fy + r.height * (k - 1) / 2)
                 } else { theme.accent }
             }
             .frame(width: r.width, height: r.height).clipped()
-            .overlay(LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .leading, endPoint: .init(x: 0.35, y: 0.5)))
-            .overlay(Rectangle().strokeBorder(.black.opacity(0.35), lineWidth: 1))
-            // The door: paper-back card swung out about 70 degrees.
+            .overlay(LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .leading, endPoint: .init(x: 0.3, y: 0.5)))
+            .clipShape(RoundedRectangle(cornerRadius: r.height * 0.05))
+            // The door: card back swung out about 70 degrees.
             LinearGradient(colors: [Color(hex: "F4EBDC"), Color(hex: "D9CBB3")], startPoint: .leading, endPoint: .trailing)
-                .overlay(Text("\(n)").font(.system(size: r.height * 0.32, weight: .bold, design: .serif)).foregroundStyle(Color(hex: "B9A88C")))
                 .frame(width: r.width, height: r.height)
                 .rotation3DEffect(.degrees(-74), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5)
                 .shadow(color: .black.opacity(0.35), radius: 2, x: -2, y: 1)
