@@ -151,6 +151,18 @@ enum LiveParticles {
     static let sparkles: [UIImage] = [glow(UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1)), glow(.white)]
     static let neon: [UIImage] = [glow(UIColor(red: 1, green: 0.3, blue: 0.85, alpha: 1)), glow(UIColor(red: 0.3, green: 0.9, blue: 1, alpha: 1))]
 
+    /// Lava-lamp wax: a soft white disc, melted into its neighbours by a blur + contrast threshold.
+    static let lava: [UIImage] = [{
+        let s: CGFloat = 48
+        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { c in
+            let ctx = c.cgContext, mid = CGPoint(x: s / 2, y: s / 2)
+            let cols = [UIColor.white.cgColor, UIColor.white.cgColor, UIColor.white.withAlphaComponent(0).cgColor] as CFArray
+            if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 0.6, 1]) {
+                ctx.drawRadialGradient(gr, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: s / 2, options: [])
+            }
+        }
+    }()]
+
     /// Soft out-of-focus light (bokeh): a bright core in a wide glow.
     static func glow(_ colour: UIColor) -> UIImage {
         let s: CGFloat = 40

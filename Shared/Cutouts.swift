@@ -494,7 +494,7 @@ struct LavaLampFace: View {
                         .blur(radius: S * 0.08).opacity(0.55)
                     ZStack {
                         LinearGradient(colors: [colors.liquid.opacity(0.75), colors.liquid], startPoint: .top, endPoint: .bottom)
-                        wax(S)
+                        colors.wax.mask(liveWax(S))
                         LinearGradient(colors: [.white.opacity(0.18), .clear, .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
                     }
                     .mask(Image(uiImage: mask).resizable())
@@ -508,6 +508,24 @@ struct LavaLampFace: View {
         } else {
             CorkBoardFace(theme: theme)
         }
+    }
+
+    /// Live wax: blobs rise off the pool and smaller ones sink back, all the time, with no timeline reloads.
+    /// White blobs on black, blurred and pushed through a hard contrast, melt into one another like real wax.
+    private func liveWax(_ S: CGFloat) -> some View {
+        ZStack {
+            Color.black
+            Ellipse().fill(.white).frame(width: S * 0.26, height: S * 0.11).position(x: S * 0.5, y: S * 0.67)
+            LiveDrift(sprites: LiveParticles.lava, direction: .up, crossing: 16, size: 0.1...0.15,
+                      lanes: [0.47, 0.53], perLane: 1, seed: 3 + taps, faceAlong: false)
+            LiveDrift(sprites: LiveParticles.lava, direction: .down, crossing: 26, size: 0.07...0.1,
+                      lanes: [0.5], perLane: 1, seed: 5, faceAlong: false)
+        }
+        .frame(width: S, height: S)
+        .compositingGroup()
+        .blur(radius: S * 0.018)
+        .contrast(14)
+        .luminanceToAlpha()
     }
 
     /// Metaballs: blurred dots pushed through an alpha threshold melt into one another like warm wax.
