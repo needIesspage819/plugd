@@ -43,6 +43,12 @@ private func A(_ name: String, _ url: String, _ symbol: String, _ cat: AppCatego
 }
 
 enum AppCatalog {
+    /// First apps picked on a new install: the ones most people keep on their home screen.
+    static let starterNames = ["Instagram", "TikTok", "Snapchat", "YouTube", "WhatsApp", "Spotify", "Discord", "Netflix",
+                               "Photos", "Camera", "Pinterest", "Reddit", "X", "Roblox", "Gmail", "Maps",
+                               "Twitch", "Uber", "Venmo", "Settings", "Chrome", "Duolingo", "Weather", "Notes",
+                               "Phone", "Safari", "Messages", "Music", "Plugd", "Clock", "Calendar", "Mail"]
+    static var starter: [CatalogApp] { starterNames.compactMap { n in all.first { $0.name == n } } }
     /// Plugd itself comes first so your theme can include it.
     static let all: [CatalogApp] = [
         A("Plugd", "plugd://", "bolt.fill", .tools, "7CFF4F", pop: true),

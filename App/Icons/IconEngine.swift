@@ -263,11 +263,13 @@ final class IconStore: ObservableObject {
     init() {
         if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
             saved = s
+            // Old default (Apple apps first): swap for the starter mix.
+            if saved.selected == AppCatalog.all.filter({ $0.popular }).prefix(24).map({ $0.id }) { saved.selected = AppCatalog.starter.map { $0.id } }
         } else {
-            saved.selected = AppCatalog.all.filter { $0.popular }.prefix(24).map { $0.id }
+            saved.selected = AppCatalog.starter.map { $0.id }
         }
         if Snapshot.isOn {
-            saved.selected = AppCatalog.all.filter { $0.popular }.prefix(28).map { $0.id }
+            saved.selected = AppCatalog.starter.map { $0.id }
         }
         loadPhotos()
     }

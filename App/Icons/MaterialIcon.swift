@@ -148,8 +148,8 @@ enum IconLooks {
         typealias L = IconLook
         switch t.id {
         // Holiday
-        case "northPole": return L(plate: .velvet(Color(hex: "6E0B16")), fill: .lights(fairy), tints: [], edge: .gold, corner: 0.24, scale: 0.66)
-        case "candyCane": return L(plate: .solid(Color(hex: "FFF7F2")), fill: .candy, tints: [], edge: .thin(Color(hex: "E5383B")), corner: 0.3, scale: 0.6)
+        case "northPole": return L(plate: .velvet(Color(hex: "6E0B16")), fill: .lights(fairy), tints: [], edge: .gold, corner: 0.24, scale: 0.7)
+        case "candyCane": return L(plate: .velvet(Color(hex: "0F3D2A")), fill: .candy, tints: [], edge: .thin(.white.opacity(0.85)), corner: 0.3, scale: 0.64)
         case "silentNight": return L(plate: .blurPhoto(dim: 0.45), fill: .gold, tints: [], edge: .gold, corner: 0.5, scale: 0.52)
         case "twinkle": return L(plate: .none, fill: .lights([Color(hex: "FFE7A0"), Color(hex: "FFD27A"), Color(hex: "FFF6D8")]), tints: [], scale: 0.72)
         case "gingerbread": return L(plate: .gradient(Color(hex: "B8733A"), Color(hex: "7A4420")), fill: .solid, tints: [Color(hex: "FFF8EC")], edge: .stitch(Color(hex: "FFF8EC")), corner: 0.32)
@@ -198,6 +198,11 @@ enum IconLooks {
         case "oneDark": return L(plate: .solid(Color(hex: "282C34")), fill: .solid, tints: [Color(hex: "61AFEF"), Color(hex: "C678DD"), Color(hex: "98C379"), Color(hex: "E5C07B")], corner: 0.24)
         case "nightOwl": return L(plate: .glass, fill: .neon, tints: [Color(hex: "82AAFF"), Color(hex: "C792EA"), Color(hex: "7FDBCA")], corner: 0.3)
         // Places
+        case "tokyoNeon": return L(plate: .solid(Color(hex: "05040A").opacity(0.7)), fill: .neon, tints: [Color(hex: "FF2A6D"), Color(hex: "05D9E8"), Color(hex: "D1F7FF")], edge: .glow, corner: 0.24)
+        case "campfire": return L(plate: .blurPhoto(dim: 0.5), fill: .ember, tints: [], edge: .stitch(Color(hex: "FFBA08").opacity(0.5)), corner: 0.26)
+        case "deepSpace": return L(plate: .blurPhoto(dim: 0.35), fill: .holo, tints: [], edge: .thin(Color(hex: "C9C3FF").opacity(0.4)), corner: 0.5, scale: 0.5)
+        case "lavaLamp": return L(plate: .gradient(Color(hex: "FF4D6D"), Color(hex: "3D0A2A")), fill: .solid, tints: [Color(hex: "FFE0B0")], corner: 0.5, scale: 0.5)
+        case "espresso": return L(plate: .velvet(Color(hex: "3C2A21")), fill: .gold, tints: [], edge: .thin(Color(hex: "D4A373").opacity(0.6)), corner: 0.3)
         case "skiLodge": return L(plate: .blurPhoto(dim: 0.3), fill: .solid, tints: [Color(hex: "F2E8DA")], edge: .stitch(Color(hex: "F2E8DA").opacity(0.7)), corner: 0.28)
         case "citySnow": return L(plate: .glass, fill: .solid, tints: [.white], edge: .thin(.white.opacity(0.5)), corner: 0.5, scale: 0.48)
         case "hotCocoa": return L(plate: .velvet(Color(hex: "4A2C1E")), fill: .emboss, tints: [Color(hex: "F6EBDD")], edge: .thin(Color(hex: "B8865B")), corner: 0.34)
@@ -373,13 +378,13 @@ struct MaterialIcon: View {
                 .shadow(color: Color(hex: "FF3D00").opacity(0.7), radius: s * 0.12)
         case .candy:
             Canvas { ctx, sz in
-                let w = sz.width / 5
+                let w = sz.width / 3.2
                 for i in -6..<12 {
                     var p = Path()
                     let x = CGFloat(i) * w
                     p.move(to: .init(x: x, y: 0)); p.addLine(to: .init(x: x + w * 0.5, y: 0))
                     p.addLine(to: .init(x: x + w * 0.5 + sz.height, y: sz.height)); p.addLine(to: .init(x: x + sz.height, y: sz.height))
-                    ctx.fill(p, with: .color(Color(hex: i % 2 == 0 ? "E5383B" : "2D6A4F")))
+                    ctx.fill(p, with: .color(Color(hex: "E5383B")))
                 }
             }
             .background(Color.white)
@@ -404,7 +409,7 @@ struct MaterialIcon: View {
                 .shadow(color: .black.opacity(0.7), radius: s * 0.01, x: s * 0.012, y: s * 0.014)
         case .lights(let cols):
             ZStack {
-                Color.black.opacity(0.35).mask(mask)
+                Color(hex: "FFE7A0").opacity(0.55).mask(mask)
                 LightBulbs(colors: cols, seed: seed).mask(mask)
             }
             .shadow(color: Color(hex: "FFD27A").opacity(0.75), radius: s * 0.04)
@@ -509,9 +514,9 @@ struct LightBulbs: View {
     var seed: Int
     var body: some View {
         Canvas { ctx, sz in
-            let step = sz.width / 12
+            let step = sz.width / 17
             var s = UInt32(truncatingIfNeeded: seed) | 1
-            for r in 0..<13 { for c in 0..<13 {
+            for r in 0..<18 { for c in 0..<18 {
                 s ^= s << 13; s ^= s >> 17; s ^= s << 5
                 let col = colors[Int(s) % colors.count]
                 let x = CGFloat(c) * step + (r % 2 == 0 ? 0 : step / 2), y = CGFloat(r) * step
