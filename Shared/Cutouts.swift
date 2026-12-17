@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...8 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...9 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -304,6 +304,19 @@ struct GarlandFace: View {
     let theme: PlugdTheme
     var body: some View {
         if let img = Cutouts.image(theme, 8) {
+            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            PhotoStackFace(theme: theme, date: .now)
+        }
+    }
+}
+
+/// Record player (medium widget): baked `_c9`, a wooden turntable with the theme photo as the record label and its album sleeve.
+struct RecordPlayerFace: View {
+    let theme: PlugdTheme
+    var body: some View {
+        if let img = Cutouts.image(theme, 9) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

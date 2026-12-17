@@ -12,6 +12,7 @@ struct MoreWidgets: WidgetBundle {
         AlarmClockWidget()
         CorkBoardWidget()
         GarlandWidget()
+        RecordPlayerWidget()
     }
 }
 
@@ -78,6 +79,19 @@ struct GarlandWidget: Widget {
         }
         .configurationDisplayName("Photo garland")
         .description("Your theme's photos as instant prints, pegged to a string of tiny lights.")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+struct RecordPlayerWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdRecordPlayer", intent: StickerIntent.self, provider: StickerProvider()) { e in
+            RecordPlayerFace(theme: e.theme)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Record player")
+        .description("A wooden turntable spinning your theme, with its album sleeve beside it.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
