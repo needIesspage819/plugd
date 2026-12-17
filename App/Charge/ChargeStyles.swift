@@ -21,6 +21,7 @@ struct ChargeAnimation: View {
             case .portal: PortalCharge(theme: theme, level: level, t: t)
             case .neon: NeonCharge(theme: theme, level: level, t: t)
             case .jar: JarCharge(theme: theme, level: level, t: t)
+            case .tv: TVCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -426,6 +427,65 @@ private struct JarCharge: View {
                     .offset(y: bob)
                     .shadow(color: theme.accent.opacity(0.35 * lv), radius: 24)
                 }
+                .frame(width: g.size.width, height: g.size.height)
+            } else {
+                LiquidCharge(theme: theme, level: level, t: t)
+            }
+        }
+    }
+}
+
+/// The theme's retro TV: static that clears as the battery fills, the picture flickering through, a rolling
+/// scan bar and the level in green on-screen digits.
+private struct TVCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let lv = max(0, min(1, level))
+            let pane = CGRect(x: s * 0.149, y: s * 0.279, width: s * 0.54, height: s * 0.54)
+            if let cab = Cutouts.image(theme, 14), let glass = Cutouts.image(theme, 15), let mask = Cutouts.image(theme, 16) {
+                ZStack(alignment: .topLeading) {
+                    ZStack {
+                        Group {
+                            if let ph = theme.widgetPhoto(Int(t / 20)) { Image(uiImage: ph).resizable().scaledToFill() }
+                            else { ThemeArt(theme: theme, variant: 1) }
+                        }
+                        .frame(width: pane.width, height: pane.height).clipped()
+                        .brightness(0.04 * sin(t * 23) - 0.3 * (1 - lv))
+                        Canvas { ctx, size in
+                            let frame = Int(t * 24)
+                            func r(_ i: Int, _ k: Int) -> Double {
+                                Double(((i &* 73_856_093) ^ (k &* 19_349_663) ^ (frame &* 83_492_791)) & 0xFFFF) / 65_535
+                            }
+                            let n = Int(900 * (1 - lv) + 40)
+                            for i in 0..<n {
+                                let x = r(i, 1) * size.width, y = r(i, 2) * size.height
+                                let gray = r(i, 3)
+                                ctx.fill(Path(CGRect(x: x, y: y, width: 3, height: 2)), with: .color(Color(white: gray).opacity(0.85)))
+                            }
+                            let roll = (t * 0.35).truncatingRemainder(dividingBy: 1) * size.height
+                            ctx.fill(Path(CGRect(x: 0, y: roll, width: size.width, height: size.height * 0.08)),
+                                     with: .linearGradient(Gradient(colors: [.clear, .white.opacity(0.18), .clear]),
+                                                           startPoint: CGPoint(x: 0, y: roll), endPoint: CGPoint(x: 0, y: roll + size.height * 0.08)))
+                        }
+                        .frame(width: pane.width, height: pane.height)
+                        .opacity(0.25 + 0.75 * (1 - lv))
+                    }
+                    .offset(x: pane.minX, y: pane.minY)
+                    .frame(width: s, height: s, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
+                    Image(uiImage: glass).resizable().frame(width: s, height: s)
+                    Text("CH \(Int((lv * 100).rounded()))%")
+                        .font(.system(size: s * 0.055, weight: .bold, design: .monospaced)).monospacedDigit()
+                        .foregroundStyle(Color(red: 0.55, green: 1, blue: 0.55))
+                        .shadow(color: .green.opacity(0.9), radius: s * 0.012)
+                        .rotationEffect(.degrees(-3))
+                        .offset(x: s * 0.2, y: s * 0.32)
+                    Image(uiImage: cab).resizable().interpolation(.high).frame(width: s, height: s)
+                }
+                .frame(width: s, height: s)
+                .shadow(color: theme.accent.opacity(0.3), radius: 30)
                 .frame(width: g.size.width, height: g.size.height)
             } else {
                 LiquidCharge(theme: theme, level: level, t: t)
