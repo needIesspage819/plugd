@@ -65,12 +65,12 @@ def fish(body, belly, fin, stripe=None, spots=False, long_fins=False, seed=0):
     return im
 
 
-def floor(W=600, H=170, seed=3):
+def floor(W=600, H=170, seed=3, plants=True):
     rng = np.random.default_rng(seed)
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     # plants at the back
     pl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pl)
-    for k in range(26):
+    for k in range(26 if plants else 0):
         x0 = rng.uniform(10, W - 10); h = rng.uniform(60, 160); g = rng.uniform(0.5, 1)
         base = (int(20 + 40 * g), int(80 + 70 * g), int(34 + 30 * g))
         if rng.random() < 0.18: base = (int(150 + 50 * g), int(50 + 20 * g), int(40 + 20 * g))   # a red stem plant
@@ -86,7 +86,8 @@ def floor(W=600, H=170, seed=3):
                 (xa, ya), (xb, yb) = pts[i], pts[i + 1]; ww = wdt * (1 - i / 12)
                 shade = 0.7 + 0.3 * (i / 11)
                 pd.line([(xa, ya), (xb, yb)], fill=(int(base[0] * shade), int(base[1] * shade), int(base[2] * shade), 235), width=max(1, int(ww)))
-    pl = pl.filter(ImageFilter.GaussianBlur(0.6)); im.alpha_composite(pl)
+    pl = pl.filter(ImageFilter.GaussianBlur(0.6))
+    if plants: im.alpha_composite(pl)
     # gravel bed
     gh = 46; gy = H - gh
     yy, xx = np.mgrid[0:gh, 0:W].astype(np.float32)
