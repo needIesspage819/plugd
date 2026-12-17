@@ -26,6 +26,7 @@ enum AutoSetup {
     static let automations = URL(string: "shortcuts://")!
 
     /// Points Shortcuts' Get Wallpaper at this theme (normal and charging).
+    @MainActor
     static func target(_ theme: PlugdTheme) {
         WallpaperMaker.store(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0), key: WallpaperMaker.normalKey)
         WallpaperMaker.store(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 1), key: WallpaperMaker.chargingKey)
