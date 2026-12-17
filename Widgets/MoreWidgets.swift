@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 import AppIntents
 
@@ -32,6 +33,7 @@ struct ExtraWidgets: WidgetBundle {
         NeonSignWidget()
         LavaLampWidget()
         AdventWidget()
+        HandheldWidget()
     }
 }
 
@@ -755,6 +757,32 @@ struct AdventWidget: Widget {
         .description("A picture advent calendar with a photo behind every door. Tap it each day in December to open that day's door.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
+    }
+}
+
+/// A retro handheld playing your theme as pixel art. Hearts show battery. Tap for the next level.
+struct HandheldWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdHandheld", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+            HandheldWidgetView(entry: e)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Handheld")
+        .description("A retro handheld playing your theme as pixel art. The hearts are your battery. Tap it for the next level.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+private struct HandheldWidgetView: View {
+    let entry: StickerProvider.Entry
+    var body: some View {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let raw = UIDevice.current.batteryLevel
+        return Button(intent: TapIntent(kind: "handheld")) {
+            HandheldFace(theme: entry.theme, date: entry.date, taps: TapStore.count("handheld"), level: raw >= 0 ? Double(raw) : nil)
+        }
+        .buttonStyle(.plain)
     }
 }
 

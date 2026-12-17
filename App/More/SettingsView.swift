@@ -180,6 +180,7 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 25) != nil { tile("Neon sign", 338) { NeonSignFace(theme: theme).padding(-16) } }
                 if Cutouts.image(theme, 26) != nil { tile("Lava lamp", 158) { LavaLampFace(theme: theme) } }
                 if Cutouts.image(theme, 29) != nil { tile("Advent calendar", 338) { AdventFace(theme: theme).padding(-16) } }
+                if Cutouts.image(theme, 30) != nil { tile("Handheld", 158) { HandheldFace(theme: theme, level: 0.6) } }
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }

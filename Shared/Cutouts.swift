@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...29 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...32 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -574,6 +574,73 @@ struct AdventFace: View {
         }
         .frame(width: r.width, height: r.height)
         .offset(x: r.minX, y: r.minY)
+    }
+}
+
+/// Retro handheld console (small widget): moulded shell in the theme's colours (`_c30`), screen glass (`_c31`),
+/// screen mask (`_c32`). The screen plays the theme's photo as chunky pixel art with a game HUD on top: one
+/// heart per 20% of battery. Taps load the next level (next photo).
+struct HandheldFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var taps = 0
+    /// Battery 0...1, or nil when unknown.
+    var level: Double? = nil
+    // Screen box in the art (fractions of the 512 square), from make_handheld.py.
+    let x0 = 0.3379, y0 = 0.1777, x1 = 0.6621, y1 = 0.4824
+
+    var body: some View {
+        if let shell = Cutouts.image(theme, 30), let glass = Cutouts.image(theme, 31), let mask = Cutouts.image(theme, 32) {
+            GeometryReader { g in
+                let S = min(g.size.width, g.size.height)
+                let w = S * (x1 - x0), h = S * (y1 - y0)
+                let hour = Calendar.current.component(.hour, from: date)
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        Group {
+                            if let ph = theme.widgetPhoto(hour + taps), let px = Self.pixelate(ph, 52, 46) {
+                                Image(uiImage: px).resizable().interpolation(.none)
+                            } else { theme.accent }
+                        }
+                        .frame(width: w, height: h).clipped()
+                        hud(w, h)
+                    }
+                    .offset(x: S * x0, y: S * y0)
+                    .frame(width: S, height: S, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable())
+                    Image(uiImage: glass).resizable()
+                    Image(uiImage: shell).resizable().widgetAccentedRenderingMode(.fullColor)
+                }
+                .frame(width: S, height: S)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            CorkBoardFace(theme: theme)
+        }
+    }
+
+    private func hud(_ w: CGFloat, _ h: CGFloat) -> some View {
+        let hearts = level.map { max(1, Int(($0 * 5).rounded(.up))) } ?? 3
+        return HStack(spacing: w * 0.012) {
+            ForEach(0..<5, id: \.self) { i in
+                Image(systemName: i < hearts ? "heart.fill" : "heart")
+                    .font(.system(size: h * 0.1, weight: .black))
+                    .foregroundStyle(i < hearts ? Color(hex: "FF3B4E") : .white.opacity(0.7))
+                    .shadow(color: .black, radius: 0, x: 1, y: 1)
+            }
+        }
+        .padding(w * 0.04)
+    }
+
+    /// Shrink a photo to a few dozen pixels so it draws as crisp pixel art when scaled back up.
+    static func pixelate(_ img: UIImage, _ w: Int, _ h: Int) -> UIImage? {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let size = CGSize(width: w, height: h)
+        let k = max(size.width / img.size.width, size.height / img.size.height)
+        let d = CGSize(width: img.size.width * k, height: img.size.height * k)
+        return UIGraphicsImageRenderer(size: size, format: f).image { _ in
+            img.draw(in: CGRect(x: (size.width - d.width) / 2, y: (size.height - d.height) / 2, width: d.width, height: d.height))
+        }
     }
 }
 
