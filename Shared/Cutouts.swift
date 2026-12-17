@@ -136,6 +136,19 @@ struct PowerJarFace: View {
                     Image(uiImage: full).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
                         .frame(width: s, height: s)
                         .mask(alignment: .top) { Rectangle().frame(width: s, height: s - y).offset(y: y) }
+                    // Live: glowing motes rise through the fill (faster while charging), kept inside the glass.
+                    if lv > 0.04 {
+                        ZStack(alignment: .topLeading) {
+                            LiveDrift(sprites: LiveParticles.sparkles, direction: .up, crossing: charging ? 3.2 : 6.5, size: 0.06...0.1,
+                                      lanes: [0.2, 0.42, 0.6, 0.8], perLane: 1, seed: 4, faceAlong: false, opacity: charging ? 0.95 : 0.6)
+                                .frame(width: s * 0.5, height: max(1, s * bottom - y))
+                                .offset(x: s * 0.25, y: y)
+                        }
+                        .frame(width: s, height: s, alignment: .topLeading)
+                        .mask(Image(uiImage: full).resizable().frame(width: s, height: s))
+                        .blendMode(.screen)
+                        .allowsHitTesting(false)
+                    }
                     if lv > 0.01 && lv < 0.99 {
                         Capsule().fill(LinearGradient(colors: [.clear, theme.accent.opacity(0.9), .white.opacity(0.9), theme.accent.opacity(0.9), .clear],
                                                       startPoint: .leading, endPoint: .trailing))
