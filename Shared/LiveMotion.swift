@@ -151,6 +151,35 @@ enum LiveParticles {
     static let sparkles: [UIImage] = [glow(UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1)), glow(.white)]
     static let neon: [UIImage] = [glow(UIColor(red: 1, green: 0.3, blue: 0.85, alpha: 1)), glow(UIColor(red: 0.3, green: 0.9, blue: 1, alpha: 1))]
 
+    /// A falling raindrop streak, fading in from its tail.
+    static let rain: [UIImage] = [0.55, 0.38].map { a in
+        UIGraphicsImageRenderer(size: CGSize(width: 14, height: 64)).image { c in
+            let ctx = c.cgContext
+            ctx.setLineCap(.round); ctx.setLineWidth(1.6)
+            let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(a).cgColor] as CFArray
+            ctx.move(to: CGPoint(x: 9, y: 2)); ctx.addLine(to: CGPoint(x: 5, y: 62)); ctx.replacePathWithStrokedPath(); ctx.clip()
+            if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 1]) {
+                ctx.drawLinearGradient(gr, start: CGPoint(x: 7, y: 0), end: CGPoint(x: 7, y: 64), options: [])
+            }
+        }
+    }
+
+    /// A soft drifting cloud: a few overlapping blurred puffs.
+    static let cloud: [UIImage] = [0, 1].map { v in
+        UIGraphicsImageRenderer(size: CGSize(width: 160, height: 80)).image { c in
+            let ctx = c.cgContext, cs = CGColorSpaceCreateDeviceRGB()
+            let puffs: [(CGFloat, CGFloat, CGFloat)] = v == 0
+                ? [(40, 50, 26), (72, 40, 32), (108, 46, 28), (128, 54, 20)]
+                : [(34, 52, 22), (64, 44, 28), (96, 38, 30), (124, 50, 24)]
+            for (x, y, r) in puffs {
+                let cols = [UIColor.white.withAlphaComponent(0.5).cgColor, UIColor.white.withAlphaComponent(0).cgColor] as CFArray
+                if let gr = CGGradient(colorsSpace: cs, colors: cols, locations: [0.2, 1]) {
+                    ctx.drawRadialGradient(gr, startCenter: CGPoint(x: x, y: y), startRadius: 0, endCenter: CGPoint(x: x, y: y), endRadius: r, options: [])
+                }
+            }
+        }
+    }
+
     /// The bright band that rolls down an old TV picture.
     static let scanBar: [UIImage] = [UIGraphicsImageRenderer(size: CGSize(width: 96, height: 14)).image { c in
         let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.16).cgColor,

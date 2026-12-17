@@ -1115,6 +1115,7 @@ struct WeatherWindowFace: View {
                         .saturation(sky == .clear ? 1.05 : sky == .snow ? 0.7 : 0.6)
                         .brightness(isDay ? (sky == .storm ? -0.12 : 0) : -0.28)
                         SkyLayer(sky: sky, isDay: isDay).frame(width: pane.width, height: pane.height)
+                        LiveSky(sky: sky).frame(width: pane.width, height: pane.height)
                     }
                     .offset(x: pane.minX, y: pane.minY)
                     .frame(width: s, height: s, alignment: .topLeading)
@@ -1143,6 +1144,26 @@ struct WeatherWindowFace: View {
 }
 
 /// Weather painted on the glass. Fixed seeds, so a widget snapshot looks the same every time it draws.
+/// The moving part of the weather in the window: rain and snow fall, clouds and fog drift past.
+private struct LiveSky: View {
+    let sky: Sky
+    var body: some View {
+        switch sky {
+        case .rain, .storm:
+            LiveDrift(sprites: LiveParticles.rain, direction: .down, crossing: sky == .storm ? 0.8 : 1.2, size: 0.14...0.22,
+                      lanes: [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84, 0.96], perLane: 2, seed: 1, faceAlong: false, opacity: 0.85)
+        case .snow:
+            LiveDrift(sprites: LiveParticles.snow, direction: .down, crossing: 7, size: 0.04...0.07,
+                      lanes: [0.1, 0.27, 0.44, 0.61, 0.78, 0.92], perLane: 2, seed: 2, faceAlong: false)
+        case .cloudy, .fog:
+            LiveDrift(sprites: LiveParticles.cloud, direction: .right, crossing: 30, size: 0.7...0.95,
+                      lanes: [0.1, 0.32], perLane: 1, seed: 3, faceAlong: false, opacity: sky == .fog ? 0.55 : 0.75)
+        case .clear:
+            Color.clear
+        }
+    }
+}
+
 private struct SkyLayer: View {
     let sky: Sky
     let isDay: Bool
