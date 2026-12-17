@@ -95,30 +95,38 @@ def wall_hero(name):
     al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)
     return sticker(Image.fromarray(np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8), 'RGBA'), border=12)
 
-def alt_look(t):
+def alt_look(t, salt='c3', pick_photo=0, skip=()):
     """A different object from the theme's other photo, in a style the first look doesn't use."""
     src, m, cap, tile, *_ = spec.S[t]
     others = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f[:-4] not in (src, tile)]
     if not others: others = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f[:-4] != src]
     if not others: return None
     others.sort(key=lambda o: -np.array(photo(o).convert('L'), np.float32).std())
-    im = photo(others[0])
+    im = photo(tile if pick_photo and tile in [f[:-4] for f in os.listdir(P)] else others[0])
     if np.array(im.convert('L'), np.float32).std() < 30: return None   # only plain photos left: keep the first look
-    tilt = [6, -5, 8, -7][seed(t) % 4]
+    tilt = [6, -5, 8, -7][seed(t + salt) % 4]
     kind = ('stamp' if t in STAMP else 'globe' if t in GLOBE else 'card' if t in CARD else 'window' if t in WINDOW else
             'frame' if t in FRAME else 'tarot' if t in TAROT else 'laptop' if t in LAPTOP else 'tv' if t in CRT else 'other')
     pal = COL.get(t, {}).get('pal', ['1A1A1A']); acc = COL.get(t, {}).get('acc', 'D8B25A')
     dark = np.array(im.convert('L'), np.float32).mean() < 90
     pool = ['frame', 'window', 'stamp', 'polaroid', 'jar' if not dark else 'lantern']
-    pool = [k for k in pool if k != kind]
-    pick = pool[seed(t + 'c3') % len(pool)]
-    if pick == 'frame' and seed(t) % 2: return gilt_frame(im, metal=[(120, 76, 42), (92, 70, 48), (150, 92, 46)][seed(t) % 3], wood=True, seed=seed(t), tilt=tilt // 2)
+    pool = [k for k in pool if k != kind and k not in skip]
+    pick = pool[seed(t + salt) % len(pool)]
+    alt_look.last = pick
+    if pick == 'frame' and seed(t + salt) % 2: return gilt_frame(im, metal=[(120, 76, 42), (92, 70, 48), (150, 92, 46)][seed(t) % 3], wood=True, seed=seed(t), tilt=tilt // 2)
     if pick == 'frame': return gilt_frame(im, seed=seed(t), tilt=tilt // 2)
     if pick == 'window': return window_view(im, paint=[(244, 242, 236), (40, 36, 34), (120, 80, 50), (70, 90, 80)][seed(t) % 4], seed=seed(t))
     if pick == 'jar': return mason_jar(im, seed=seed(t), sparks=False)
     if pick == 'lantern': return paper_lantern(im, glow=hx(acc), seed=seed(t))
     if pick == 'stamp': return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
     return polaroid(im, cap, font('caveat', 50), tilt=tilt)
+alt_look.last = None
+
+def shelf_extra(t):
+    """Third object only the shelf shows: another photo, another kind than the second look."""
+    alt_look(t)  # find what c3 used
+    used = (alt_look.last,) if spec.S[t][1] not in ('grab', 'grabr', 'stk', 'ink') else ()
+    return alt_look(t, salt='c4', pick_photo=1, skip=used + ('window', 'polaroid'))
 
 def make_c3(t):
     """Second look. Pop-out: the real photo in a frame, its subject breaking out over the top."""

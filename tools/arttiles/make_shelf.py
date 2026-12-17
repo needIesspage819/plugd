@@ -28,7 +28,14 @@ def plank(W, H, col, seed):
 
 def shelf(t, size=(1024, 480)):
     W, H = size; out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    objs = [Image.open(os.path.join(OUT, f'{t}_c{n}.webp')).convert('RGBA') for n in (1, 3) if os.path.exists(os.path.join(OUT, f'{t}_c{n}.webp'))]
+    objs = [Image.open(os.path.join(OUT, f'{t}_c{n}.webp')).convert('RGBA') for n in (3,) if os.path.exists(os.path.join(OUT, f'{t}_c{n}.webp'))]
+    try:
+        from make_widgets import shelf_extra
+        ex = shelf_extra(t)
+    except Exception as e:
+        print('extra failed', t, e); ex = None
+    if ex is None and os.path.exists(os.path.join(OUT, f'{t}_c1.webp')): ex = Image.open(os.path.join(OUT, f'{t}_c1.webp')).convert('RGBA')
+    if ex is not None: objs.insert(0, ex.convert('RGBA'))
     objs = [trim(solid(o)) for o in objs]
     seed = sum(map(ord, t)); col = WOODS[seed % len(WOODS)]
     top_y = H - 92; pw = W - 120; x0 = 60
