@@ -180,6 +180,15 @@ enum LiveParticles {
         }
     }
 
+    /// A soft upright band of light that sweeps across neon tubes.
+    static let sweep: [UIImage] = [UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { c in
+        let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.75).cgColor,
+                    UIColor.white.withAlphaComponent(0).cgColor] as CFArray
+        if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0.38, 0.5, 0.62]) {
+            c.cgContext.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 64, y: 0), options: [])
+        }
+    }]
+
     /// The bright band that rolls down an old TV picture.
     static let scanBar: [UIImage] = [UIGraphicsImageRenderer(size: CGSize(width: 96, height: 14)).image { c in
         let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.16).cgColor,

@@ -444,15 +444,27 @@ struct NeonSignFace: View {
                         .shadow(color: .black.opacity(0.5), radius: 1.5, x: 1, y: 2)
                         .position(x: W * (i % 2 == 0 ? 0.15 : 0.85), y: H * (i < 2 ? 0.21 : 0.79))
                 }
-                HStack(spacing: W * 0.035) {
-                    neon(Image(systemName: symbol).font(.system(size: H * 0.26, weight: .light)))
-                    neon(Text(date, style: .time).font(.system(size: H * 0.30, weight: .light, design: .rounded))
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5))
-                }
-                .frame(width: W * 0.70)
+                tubes(W: W, H: H)
+                    // Live: a bright pulse of current runs along the tubes every few seconds.
+                    .overlay {
+                        LiveDrift(sprites: LiveParticles.sweep, direction: .right, crossing: 3.4, size: 1.6...1.6,
+                                  lanes: [0.5], perLane: 1, seed: 0, faceAlong: false, opacity: 0.9)
+                            .mask(tubes(W: W, H: H))
+                            .blendMode(.plusLighter)
+                            .allowsHitTesting(false)
+                    }
             }
             .frame(width: W, height: H)
         }
+    }
+
+    private func tubes(W: CGFloat, H: CGFloat) -> some View {
+        HStack(spacing: W * 0.035) {
+            neon(Image(systemName: symbol).font(.system(size: H * 0.26, weight: .light)))
+            neon(Text(date, style: .time).font(.system(size: H * 0.30, weight: .light, design: .rounded))
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5))
+        }
+        .frame(width: W * 0.70)
     }
 
     /// A lit glass tube: a pale core with the colour glowing around it in layers.
