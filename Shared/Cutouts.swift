@@ -462,6 +462,7 @@ struct LavaLampFace: View {
                     Image(uiImage: lamp).resizable().widgetAccentedRenderingMode(.fullColor)
                 }
                 .frame(width: S, height: S)
+                .scaleEffect(1.18)  // the lamp is tall and thin, so let it fill the square
                 .frame(width: g.size.width, height: g.size.height)
             }
         } else {

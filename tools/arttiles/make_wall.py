@@ -47,9 +47,9 @@ def concrete(W, H, base, rng):
 def wall(t, W=1024, H=480):
     seed = sum(map(ord, t)); rng = np.random.default_rng(seed)
     f = FINISH.get(t, 'white')
-    if f in ('chrome', 'frost', 'glass', 'holo'):
-        a = concrete(W, H, (128, 128, 130) if f != 'frost' else (172, 178, 184), rng)
-    elif f in ('rose', 'lights', 'chalk', 'ink', 'pixel', 'comic'):
+    if f in ('chrome', 'glass', 'holo'):
+        a = concrete(W, H, (128, 128, 130), rng)
+    elif f in ('rose', 'lights', 'frost', 'chalk', 'ink', 'pixel', 'comic'):
         a = brick(W, H, (226, 222, 214), (200, 196, 188), rng, var=0.05)  # white painted brick
     elif f in ('neon', 'slime'):
         a = brick(W, H, (58, 46, 50), (34, 30, 32), rng)
