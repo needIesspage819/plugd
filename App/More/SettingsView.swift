@@ -155,6 +155,10 @@ struct WidgetGallery: View {
                 tile("Battery wide", 338) { BatteryMediumFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }
                 tile("Art", 158, art: true) { ArtFace(theme: theme, date: Date()) }
+                tile("Sticker", 158) { StickerFace(theme: theme) }
+                if let img = Cutouts.image(theme, 2) {
+                    tile("Art tile", 338) { Image(uiImage: img).resizable().scaledToFill().padding(-16) }
+                }
                 tile("Lock Screen", 338, dark: true) { ChargeLockFace(theme: theme.forcedDark, state: state) }
             }
             .padding(.horizontal, 16)

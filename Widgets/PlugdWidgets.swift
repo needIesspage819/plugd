@@ -9,6 +9,8 @@ struct PlugdWidgetBundle: WidgetBundle {
         BatteryWidget()
         DateWidget()
         ArtWidget()
+        StickerWidget()
+        TileWidget()
         ChargeLiveActivity()
         ChargeControl()
     }
@@ -127,6 +129,40 @@ struct ArtWidget: Widget {
         .configurationDisplayName("Theme art")
         .description("Your theme's art with the time.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+/// The theme's floating real-photo object (cut-out, sticker, stamp, pin or instant photo).
+/// In iOS's clear widget style the background drops away and it floats on the wallpaper.
+struct StickerWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdSticker", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            StickerFace(theme: e.theme)
+                .containerBackground(for: .widget) { e.theme.c0.opacity(0.35) }
+        }
+        .configurationDisplayName("Sticker")
+        .description("A real photo object for your theme.")
+        .supportedFamilies([.systemSmall, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+struct TileWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdTile", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            Color.clear
+                .containerBackground(for: .widget) {
+                    if let img = Cutouts.image(e.theme, 2) {
+                        Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
+                    } else {
+                        ThemeArt(theme: e.theme, variant: 2)
+                    }
+                }
+        }
+        .configurationDisplayName("Art tile")
+        .description("Your theme's real photo with big type.")
+        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
 }

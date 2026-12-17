@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 /// Floating widget objects: frameless transparent art per theme (Resources/Cutouts/<theme>_c<n>.webp, made by tools/cutouts).
@@ -11,3 +12,19 @@ enum Cutouts {
         cache.setObject(img, forKey: k); return img
     }
 }
+
+/// Floating real-photo object for a theme (widget + in-app preview).
+struct StickerFace: View {
+    let theme: PlugdTheme
+    var body: some View {
+        if let img = Cutouts.image(theme, 1) {
+            Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                .padding(6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ThemeArt(theme: theme, variant: 1)
+        }
+    }
+}
+
+/// Full-bleed real photo with the theme's big line of type ("Money talks.", "deck the halls").
