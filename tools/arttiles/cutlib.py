@@ -581,9 +581,15 @@ def neon_sign(photo, col=(255, 40, 120), size=512, tilt=0):
     m = Image.new('L', (P, P), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, P - 1, P - 1), 30, fill=255); ph.putalpha(m)
     im.alpha_composite(ph, (pad, pad))
     core = Image.new('RGBA', (W, H), tuple(int(c * .35 + 255 * .65) for c in col) + (0,)); core.putalpha(tube.filter(ImageFilter.GaussianBlur(1.2)))
-    im.alpha_composite(core); d = ImageDraw.Draw(im)
+    im.alpha_composite(core)
+    hl = Image.new('L', (W, H), 0); ImageDraw.Draw(hl).rounded_rectangle((bx[0] - 3, bx[1] - 3, bx[2] - 3, bx[3] - 3), 46, outline=255, width=2)
+    hl = Image.fromarray((np.array(hl, np.float32) * (np.array(tube, np.float32) / 255)).astype(np.uint8))   # glass highlight along the tube
+    wl = Image.new('RGBA', (W, H), (255, 255, 255, 0)); wl.putalpha(hl.filter(ImageFilter.GaussianBlur(0.8))); im.alpha_composite(wl)
     for x, y in ((W // 2 - 90, pad - 30), (W // 2 + 90, pad - 30), (W // 2 - 90, H - pad + 18), (W // 2 + 90, H - pad + 18)):
-        d.rounded_rectangle((x - 9, y - 6, x + 9, y + 18), 3, fill=(150, 150, 158, 255))
+        cm = Image.new('L', (20, 26), 0); ImageDraw.Draw(cm).rounded_rectangle((0, 0, 19, 25), 4, fill=255)
+        im.alpha_composite(_plastic(cm, (165, 165, 172), bevel=4, gloss=0.8), (x - 10, y - 6))
+        sm = Image.new('L', (8, 8), 0); ImageDraw.Draw(sm).ellipse((0, 0, 7, 7), fill=255)
+        im.alpha_composite(_plastic(sm, (90, 90, 96), dome=True, gloss=0.6), (x - 4, y + 5))
     im = im.rotate(tilt, resample=Image.BICUBIC, expand=True)
     out = Image.new('RGBA', (size, size), (0, 0, 0, 0)); s = size / max(im.size); im = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
     out.alpha_composite(im, ((size - im.width) // 2, (size - im.height) // 2)); return out
@@ -591,7 +597,12 @@ def neon_sign(photo, col=(255, 40, 120), size=512, tilt=0):
 def smartphone(photo, size=512, tilt=-8, frame=(30, 30, 34)):
     """Modern phone (no brand) showing the photo full screen with a status bar and notification pill."""
     W, H = 330, 660; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, W - 1, H - 1), 56, fill=(150, 150, 158, 255)); d.rounded_rectangle((5, 5, W - 6, H - 6), 52, fill=frame + (255,))
+    fm = Image.new('L', (W, H), 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, W - 1, H - 1), 56, fill=255)
+    im.alpha_composite(_plastic(fm, (170, 170, 178), bevel=7, gloss=0.9))
+    for y0, y1 in ((120, 150), (170, 230), (240, 300)):
+        bm = Image.new('L', (8, y1 - y0), 0); ImageDraw.Draw(bm).rounded_rectangle((0, 0, 7, y1 - y0 - 1), 3, fill=255)
+        im.alpha_composite(_plastic(bm, (150, 150, 158), bevel=3, gloss=0.7), (0, y0))
+    d = ImageDraw.Draw(im); d.rounded_rectangle((6, 6, W - 7, H - 7), 51, fill=frame + (255,))
     ph = ImageOps.fit(photo.convert('RGB'), (W - 30, H - 30), Image.LANCZOS).convert('RGBA')
     m = Image.new('L', ph.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, ph.width - 1, ph.height - 1), 42, fill=255); ph.putalpha(m)
     sh = Image.new('RGBA', ph.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sh)
@@ -601,7 +612,6 @@ def smartphone(photo, size=512, tilt=-8, frame=(30, 30, 34)):
     d.rounded_rectangle((40, 38, 72, 50), 4, fill=(255, 255, 255, 230))
     d.rounded_rectangle((W - 74, 37, W - 42, 51), 4, outline=(255, 255, 255, 230), width=2); d.rectangle((W - 71, 40, W - 52, 48), fill=(255, 255, 255, 230))
     d.rounded_rectangle((W // 2 - 60, H - 34, W // 2 + 60, H - 28), 3, fill=(255, 255, 255, 210))
-    d.rectangle((W - 2, 150, W + 2, 230), fill=(120, 120, 128, 255))
     g = Image.new('RGBA', (W, H), (0, 0, 0, 0)); gd = ImageDraw.Draw(g); gd.polygon([(15, 15), (W * 0.55, 15), (15, H * 0.45)], fill=(255, 255, 255, 26))
     im.alpha_composite(g)
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
