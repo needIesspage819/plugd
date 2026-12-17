@@ -142,8 +142,14 @@ def ink_cut(im, dark_lum=80):
 def stamp(photo, label, value, font_l, font_v, tilt=5, ink='2B2B2B', size=512, postmark=True):
     """Real photo as a perforated postage stamp, with a wavy ink postmark over one corner."""
     W, H = 380, 470; m = 22; P = (W - 2 * m, H - 2 * m - 46)
-    card = Image.new('RGBA', (W, H), (248, 245, 236, 255))
-    card.paste(ImageOps.fit(photo.convert('RGB'), P, Image.LANCZOS), (m, m))
+    rng = np.random.default_rng(len(label) * 31 + H)
+    paper = np.full((H, W, 3), (248, 245, 236), np.float32)
+    paper += cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 1.2)[..., None] * 5
+    paper += cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 25)[..., None] * 6
+    card = Image.fromarray(paper.clip(0, 255).astype(np.uint8)).convert('RGBA')
+    pr = np.array(ImageOps.fit(photo.convert('RGB'), P, Image.LANCZOS), np.float32)   # printed look: soft grain, paper shows in highlights
+    pr = pr * 0.94 + 10 + rng.normal(0, 4, pr.shape)
+    card.paste(Image.fromarray(pr.clip(0, 255).astype(np.uint8)), (m, m))
     d = ImageDraw.Draw(card); c = tuple(int(ink[i:i+2], 16) for i in (0, 2, 4))
     d.rectangle((m - 1, m - 1, m + P[0], m + P[1]), outline=c + (90,), width=1)
     d.text((m, H - m - 34), label.upper(), font=font_l, fill=c)
@@ -155,13 +161,17 @@ def stamp(photo, label, value, font_l, font_v, tilt=5, ink='2B2B2B', size=512, p
     card.putalpha(Image.fromarray(a))
     big = Image.new('RGBA', (W + 160, H + 80), (0, 0, 0, 0)); big.alpha_composite(card, (20, 60))
     if postmark:   # cancellation: ring + wavy lines, semi-transparent ink, overlapping the edge like a real one
-        pm = Image.new('RGBA', big.size, (0, 0, 0, 0)); pd = ImageDraw.Draw(pm); cx, cy = W - 10, 120
+        pm = Image.new('RGBA', big.size, (0, 0, 0, 0)); pd = ImageDraw.Draw(pm); cx, cy = W - 60, 110
         pd.ellipse((cx - 70, cy - 70, cx + 70, cy + 70), outline=c + (150,), width=5)
         pd.ellipse((cx - 52, cy - 52, cx + 52, cy + 52), outline=c + (120,), width=2)
         for k in range(5):
-            pts = [(cx + 70 + x, cy - 40 + k * 20 + 7 * math.sin(x / 13)) for x in range(0, 150, 3)]
+            pts = [(cx - 160 + x, cy - 40 + k * 20 + 7 * math.sin(x / 13)) for x in range(0, 150, 3)]
             pd.line(pts, fill=c + (140,), width=4)
-        big.alpha_composite(pm.filter(ImageFilter.GaussianBlur(0.6)))
+        pm = pm.filter(ImageFilter.GaussianBlur(0.6)); pa = np.array(pm, np.float32)
+        paper_a = np.zeros(pa.shape[:2], np.float32); paper_a[60:60 + H, 20:20 + W] = np.array(card.split()[3], np.float32) / 255
+        broken = np.clip(0.55 + 0.6 * cv2.GaussianBlur(rng.normal(0, 1, pa.shape[:2]).astype(np.float32), (0, 0), 2.0), 0, 1)
+        pa[..., 3] *= paper_a * broken                          # ink only lands on the paper, unevenly
+        big.alpha_composite(Image.fromarray(pa.clip(0, 255).astype(np.uint8)))
     big = big.rotate(tilt, resample=Image.BICUBIC, expand=True)
     return drop_shadow(big, blur=0.02, off=0.015, op=0.5, size=size)
 
