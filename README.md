@@ -26,6 +26,8 @@ Free Apple ID: re-sign every 7 days. Plugd's Home tab shows the days left and ca
 
 ## Themed icons
 
+Every stock theme has its own icon look: real app logos in the theme's material (gold, neon, fairy lights, candy stripes, pixel blocks, comic, ice and more), its own photo widgets and its own home layout.
+
 Icons tab > pick apps > **Build icon pack** > **Install with Safari** > Settings > **Profile Downloaded** > Install. Move the real apps to the App Library. Remove them all at once in Settings > General > VPN & Device Management.
 
 ## Automations (Shortcuts)

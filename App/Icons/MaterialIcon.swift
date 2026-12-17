@@ -160,7 +160,7 @@ enum IconLooks {
         case "crush": return L(plate: .solid(Color(hex: "14030B").opacity(0.85)), fill: .neon, tints: [Color(hex: "FF2E88")], edge: .glow, corner: 0.28)
         case "bloom": return L(plate: .photo(dim: 0.1), fill: .solid, tints: [.white], edge: .thin(.white.opacity(0.8)), corner: 0.5, scale: 0.5)
         case "rainyDay": return L(plate: .glass, fill: .silver, tints: [], edge: .thin(.white.opacity(0.35)))
-        case "poolDay": return L(plate: .photo(dim: 0.0), fill: .solid, tints: [.white], corner: 0.32)
+        case "poolDay": return L(plate: .velvet(Color(hex: "F2FBFD")), fill: .solid, tints: [Color(hex: "0796B5")], edge: .thin(Color(hex: "7FD8E8")), corner: 0.32)
         case "tropical": return L(plate: .cycle, fill: .solid, tints: [Color(hex: "062A2A")], corner: 0.5, scale: 0.5)
         case "goldenHour": return L(plate: .solid(Color(hex: "1A0907").opacity(0.75)), fill: .photo, tints: [], edge: .thin(Color(hex: "FFD39A").opacity(0.6)))
         case "harvest": return L(plate: .blurPhoto(dim: 0.35), fill: .emboss, tints: [Color(hex: "FCD9A5")], edge: .stitch(Color(hex: "FCD9A5")), corner: 0.2)
