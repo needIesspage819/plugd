@@ -184,11 +184,11 @@ private struct ObjectCharge: View {
                     .fill(RadialGradient(colors: [theme.accent.opacity(0.55), theme.accent.opacity(0)], center: .center, startRadius: 4, endRadius: s * 0.5))
                     .frame(width: s * (0.7 + level * 0.35), height: s * (0.7 + level * 0.35))
                     .scaleEffect(1 + sin(t * 2.1) * 0.03)
-                if let img = Cutouts.image(theme, 1) {
+                if let img = Cutouts.trimmed(theme, 1) {
                     ZStack {
                         // uncharged part: dim and grey
                         Image(uiImage: img).resizable().scaledToFit()
-                            .saturation(0).brightness(-0.25).opacity(0.55)
+                            .saturation(0).brightness(-0.35).opacity(0.45)
                         // charged part: full colour, revealed from the bottom
                         Image(uiImage: img).resizable().scaledToFit()
                             .mask(alignment: .bottom) {
@@ -201,8 +201,17 @@ private struct ObjectCharge: View {
                                 }
                             }
                             .shadow(color: theme.accent.opacity(0.5 * level), radius: 18)
+                        // glowing fill line at the level
+                        GeometryReader { m in
+                            Capsule().fill(.white).frame(height: 2).blur(radius: 1.5)
+                                .shadow(color: theme.accent, radius: 8)
+                                .position(x: m.size.width / 2, y: m.size.height * (1 - level))
+                                .opacity(level < 0.99 ? 0.8 : 0)
+                        }
+                        .mask(Image(uiImage: img).resizable().scaledToFit())
                     }
-                    .frame(width: s * 0.78, height: s * 0.78)
+                    .aspectRatio(img.size, contentMode: .fit)
+                    .frame(maxWidth: s * 0.82, maxHeight: s * 0.82)
                     .rotationEffect(.degrees(tilt))
                     .offset(y: bob)
                     // ground shadow
