@@ -450,3 +450,133 @@ def slate(photo, caption, font, size=512, tilt=-4):
     d.rounded_rectangle((f + 40, ly - 6, f + 110, ly + 6), 4, fill=(246, 246, 240, 255))
     d.rounded_rectangle((f + 130, ly - 5, f + 175, ly + 5), 4, fill=(250, 210, 225, 255))
     return drop_shadow(sl.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.025, off=0.02, op=0.5, size=size)
+
+def _barrel(ph, k=0.12):
+    """Bulge a photo like a curved CRT tube."""
+    a = np.array(ph, np.float32); H, W = a.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); x = xx / (W - 1) * 2 - 1; y = yy / (H - 1) * 2 - 1
+    r2 = x * x + y * y; f = 1 - k * r2 + k * 0.5
+    sx = ((x * f + 1) / 2 * (W - 1)).astype(np.float32); sy = ((y * f + 1) / 2 * (H - 1)).astype(np.float32)
+    return Image.fromarray(cv2.remap(a, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).clip(0, 255).astype(np.uint8))
+
+def _screen(ph, w, h, rad, scan=True, glare=True):
+    """Glass screen: bulge, scanlines, vignette, glare, rounded tube corners."""
+    ph = _barrel(ImageOps.fit(ph.convert('RGB'), (w, h), Image.LANCZOS))
+    a = np.array(ph, np.float32) / 255
+    if scan: a *= (0.86 + 0.14 * (np.arange(h) % 4 < 2))[:, None, None]
+    yy, xx = np.mgrid[0:h, 0:w]; vx = (xx / (w - 1) - .5) * 2; vy = (yy / (h - 1) - .5) * 2
+    a *= (1 - 0.38 * np.clip(vx ** 2 * vy ** 2 + 0.18 * (vx ** 4 + vy ** 4), 0, 1))[..., None]
+    if glare:
+        g = np.exp(-(((vx + 0.35) ** 2) / 0.25 + ((vy + 0.55) ** 2) / 0.05))[..., None]; a = a + 0.32 * g * (1 - a)
+    im = Image.fromarray((a * 255).clip(0, 255).astype(np.uint8)).convert('RGBA')
+    m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), rad, fill=255); im.putalpha(m)
+    return im
+
+def _shade(W, H, base, top=1.18, bot=0.72, noise=3, seed=0):
+    """Vertical lit-from-above plastic/wood gradient."""
+    rng = np.random.default_rng(seed); g = np.linspace(top, bot, H)[:, None, None]
+    a = np.array(base, np.float32)[None, None] * g + rng.normal(0, noise, (H, W, 1))
+    return Image.fromarray(np.broadcast_to(a, (H, W, 3)).clip(0, 255).astype(np.uint8)).convert('RGBA')
+
+def crt_tv(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0):
+    """Retro wood-grain CRT television with rabbit-ear antenna, knobs and speaker grille, the photo on the tube."""
+    W, H, top = 600, 470, 110
+    out = Image.new('RGBA', (W, H + top + 30), (0, 0, 0, 0)); d = ImageDraw.Draw(out)
+    cx = W * 0.42
+    for ang in (-32, 38):                                     # rabbit ears
+        r = math.radians(ang); x2 = cx + math.sin(r) * 150; y2 = top + 10 - math.cos(r) * 130
+        d.line((cx, top + 14, x2, y2), fill=(70, 70, 76, 255), width=7); d.ellipse((x2 - 8, y2 - 8, x2 + 8, y2 + 8), fill=(40, 40, 44, 255))
+    d.ellipse((cx - 34, top - 14, cx + 34, top + 30), fill=(46, 46, 50, 255))
+    wood = _shade(W, H, body, seed=seed); a = np.array(wood, np.float32)
+    rng = np.random.default_rng(seed + 3)
+    a[..., :3] += (np.sin(np.linspace(0, 28, H)[:, None] + np.cumsum(rng.normal(0, .02, W))[None, :]) * 12)[..., None]
+    wood = Image.fromarray(a.clip(0, 255).astype(np.uint8)); m = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 38, fill=255); wood.putalpha(m)
+    out.alpha_composite(wood, (0, top)); d = ImageDraw.Draw(out)
+    sx0, sy0, sw, sh = 34, top + 34, 400, H - 68
+    d.rounded_rectangle((sx0 - 14, sy0 - 14, sx0 + sw + 14, sy0 + sh + 14), 46, fill=(28, 26, 24, 255))
+    out.alpha_composite(_screen(photo, sw, sh, 42), (sx0, sy0)); d = ImageDraw.Draw(out)
+    px0 = sx0 + sw + 34; d.rounded_rectangle((px0 - 8, sy0 - 6, W - 26, sy0 + sh + 6), 16, fill=(52, 44, 36, 255))
+    for i, ky in enumerate((sy0 + 52, sy0 + 150)):            # chunky dials
+        kx = (px0 - 8 + W - 26) / 2
+        d.ellipse((kx - 38, ky - 38, kx + 38, ky + 38), fill=(205, 196, 178, 255)); d.ellipse((kx - 30, ky - 30, kx + 30, ky + 30), fill=(176, 166, 148, 255))
+        aa = math.radians(40 + 70 * i); d.line((kx, ky, kx + math.cos(aa) * 26, ky + math.sin(aa) * 26), fill=(60, 52, 44, 255), width=6)
+    for j in range(7):
+        yy_ = sy0 + 214 + j * 15; d.rounded_rectangle((px0 + 6, yy_, W - 40, yy_ + 6), 3, fill=(24, 20, 18, 255))
+    for fx in (60, W - 90): d.rounded_rectangle((fx, top + H - 4, fx + 34, top + H + 24), 6, fill=(40, 30, 24, 255))
+    return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def handheld(photo, shell=(200, 200, 194), screen_tint=None, size=512, tilt=5):
+    """Chunky retro handheld game console with the photo on its screen, d-pad and A/B buttons (no brand)."""
+    W, H = 380, 600; im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    body = _shade(W, H, shell, 1.08, 0.86, 2); m = Image.new('L', (W, H), 0)
+    md = ImageDraw.Draw(m); md.rounded_rectangle((0, 0, W - 1, H - 1), 26, fill=255)
+    md.rectangle((W - 90, H - 90, W, H), fill=0); md.pieslice((W - 180, H - 180, W - 1, H - 1), 0, 90, fill=255)
+    body.putalpha(m); im.alpha_composite(body); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((28, 34, W - 28, 314), 18, fill=(86, 88, 104, 255))
+    d.ellipse((46, 150, 60, 164), fill=(220, 30, 50, 255))
+    ph = photo.convert('RGB')
+    if screen_tint:
+        g = np.array(ImageOps.grayscale(ph), np.float32) / 255; q = np.floor(np.clip(g, 0, .999) * 4) / 3
+        lo, hi = np.array(screen_tint[0], np.float32), np.array(screen_tint[1], np.float32)
+        ph = Image.fromarray((lo + (hi - lo) * q[..., None]).astype(np.uint8))
+    im.alpha_composite(_screen(ph, 230, 210, 8, scan=False), (84, 62)); d = ImageDraw.Draw(im)
+    cx, cy = 98, 410                                            # d-pad
+    d.rounded_rectangle((cx - 50, cy - 16, cx + 50, cy + 16), 6, fill=(34, 34, 38, 255))
+    d.rounded_rectangle((cx - 16, cy - 50, cx + 16, cy + 50), 6, fill=(34, 34, 38, 255))
+    d.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=(52, 52, 58, 255))
+    for bx, by in ((W - 70, 386), (W - 136, 420)):
+        d.ellipse((bx - 30, by - 30, bx + 30, by + 30), fill=(150, 26, 70, 255)); d.ellipse((bx - 22, by - 26, bx + 18, by + 10), fill=(180, 50, 96, 255))
+    for sx in (118, 186): d.rounded_rectangle((sx, 500, sx + 52, 512), 6, fill=(120, 120, 128, 255))
+    for k in range(6): d.line((W - 110 + k * 14, H - 40, W - 70 + k * 14, H - 80), fill=(140, 140, 134, 255), width=5)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def neon_sign(photo, col=(255, 40, 120), size=512, tilt=0):
+    """Photo mounted inside a glowing neon tube frame with wall brackets."""
+    P, pad = 380, 70; W = H = P + 2 * pad; im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    tube = Image.new('L', (W, H), 0); td = ImageDraw.Draw(tube); bx = (pad - 22, pad - 22, W - pad + 21, H - pad + 21)
+    td.rounded_rectangle(bx, 46, outline=255, width=12)
+    glow = np.array(tube.filter(ImageFilter.GaussianBlur(22)), np.float32) / 255 * 1.9 + np.array(tube.filter(ImageFilter.GaussianBlur(7)), np.float32) / 255 * 1.4
+    g = Image.new('RGBA', (W, H), col + (0,)); g.putalpha(Image.fromarray((np.clip(glow, 0, 1) * 235).astype(np.uint8))); im.alpha_composite(g)
+    ph = ImageOps.fit(photo.convert('RGB'), (P, P), Image.LANCZOS).convert('RGBA')
+    m = Image.new('L', (P, P), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, P - 1, P - 1), 30, fill=255); ph.putalpha(m)
+    im.alpha_composite(ph, (pad, pad))
+    core = Image.new('RGBA', (W, H), tuple(int(c * .35 + 255 * .65) for c in col) + (0,)); core.putalpha(tube.filter(ImageFilter.GaussianBlur(1.2)))
+    im.alpha_composite(core); d = ImageDraw.Draw(im)
+    for x, y in ((W // 2 - 90, pad - 30), (W // 2 + 90, pad - 30), (W // 2 - 90, H - pad + 18), (W // 2 + 90, H - pad + 18)):
+        d.rounded_rectangle((x - 9, y - 6, x + 9, y + 18), 3, fill=(150, 150, 158, 255))
+    im = im.rotate(tilt, resample=Image.BICUBIC, expand=True)
+    out = Image.new('RGBA', (size, size), (0, 0, 0, 0)); s = size / max(im.size); im = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
+    out.alpha_composite(im, ((size - im.width) // 2, (size - im.height) // 2)); return out
+
+def smartphone(photo, size=512, tilt=-8, frame=(30, 30, 34)):
+    """Modern phone (no brand) showing the photo full screen with a status bar and notification pill."""
+    W, H = 330, 660; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, W - 1, H - 1), 56, fill=(150, 150, 158, 255)); d.rounded_rectangle((5, 5, W - 6, H - 6), 52, fill=frame + (255,))
+    ph = ImageOps.fit(photo.convert('RGB'), (W - 30, H - 30), Image.LANCZOS).convert('RGBA')
+    m = Image.new('L', ph.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, ph.width - 1, ph.height - 1), 42, fill=255); ph.putalpha(m)
+    sh = Image.new('RGBA', ph.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sh)
+    for y in range(90): sd.line((0, y, ph.width, y), fill=(0, 0, 0, int(110 * (1 - y / 90))))
+    ph.alpha_composite(sh); im.alpha_composite(ph, (15, 15)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((W // 2 - 52, 30, W // 2 + 52, 60), 15, fill=(0, 0, 0, 255))
+    d.rounded_rectangle((40, 38, 72, 50), 4, fill=(255, 255, 255, 230))
+    d.rounded_rectangle((W - 74, 37, W - 42, 51), 4, outline=(255, 255, 255, 230), width=2); d.rectangle((W - 71, 40, W - 52, 48), fill=(255, 255, 255, 230))
+    d.rounded_rectangle((W // 2 - 60, H - 34, W // 2 + 60, H - 28), 3, fill=(255, 255, 255, 210))
+    d.rectangle((W - 2, 150, W + 2, 230), fill=(120, 120, 128, 255))
+    g = Image.new('RGBA', (W, H), (0, 0, 0, 0)); gd = ImageDraw.Draw(g); gd.polygon([(15, 15), (W * 0.55, 15), (15, H * 0.45)], fill=(255, 255, 255, 26))
+    im.alpha_composite(g)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def rear_mirror(photo, size=512, tilt=-4):
+    """Car rear-view mirror on its stem, the photo as the reflection."""
+    W, H, top = 620, 230, 120; im = Image.new('RGBA', (W, H + top), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((W // 2 - 16, 0, W // 2 + 16, top + 30), 10, fill=(40, 40, 44, 255)); d.rounded_rectangle((W // 2 - 46, 0, W // 2 + 46, 22), 8, fill=(30, 30, 34, 255))
+    d.rounded_rectangle((0, top, W - 1, top + H - 1), H // 2, fill=(26, 26, 30, 255))
+    d.rounded_rectangle((6, top + 6, W - 7, top + H - 7), H // 2 - 6, fill=(110, 110, 118, 255))
+    ph = ImageOps.mirror(ImageOps.fit(photo.convert('RGB'), (W - 40, H - 40), Image.LANCZOS))
+    a = np.array(ph, np.float32) / 255; yy, xx = np.mgrid[0:H - 40, 0:W - 40]
+    gl = np.clip(1 - np.abs((xx / (W - 40)) - (yy / (H - 40)) * 0.6 - 0.25) * 6, 0, 1)[..., None]; a = a + 0.22 * gl * (1 - a)
+    ph = Image.fromarray((a * 255).astype(np.uint8)).convert('RGBA'); m = Image.new('L', ph.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, ph.width - 1, ph.height - 1), (H - 40) // 2, fill=255); ph.putalpha(m)
+    im.alpha_composite(ph, (20, top + 20))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.03, op=0.55, size=size)

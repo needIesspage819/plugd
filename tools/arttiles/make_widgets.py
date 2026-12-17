@@ -21,10 +21,14 @@ def seed(t): return int(hashlib.md5(t.encode()).hexdigest()[:6], 16)
 
 STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everforest', 'forest', 'matcha', 'koiPond',
          'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
-PIN = {'auraFarm', 'brainrot', 'crush', 'popArt', 'arcade', 'pixelQuest', 'handheldGreen', 'blockBuilder', 'candyCane',
-       'gingerbread', 'vaporwave', 'synthwave84', 'lavaLamp', 'cyberRed', 'tokyoNeon'}
+PIN = {'crush', 'popArt', 'blockBuilder', 'candyCane',
+       'gingerbread', 'lavaLamp'}
+CRT = {'arcade', 'synthwave84', 'vaporwave'}
+HANDHELD = {'handheldGreen': ((15, 56, 15), (155, 188, 15)), 'pixelQuest': None}
+NEON = {'cyberRed', 'tokyoNeon', 'neonVolt'}
+PHONE = {'brainrot', 'auraFarm'}
 GLOBE = {'silentNight', 'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
-PORT = {'oceanDeep', 'milkyWay', 'borealis', 'midnightGlass'}
+PORT = {'oceanDeep', 'milkyWay', 'borealis', 'midnightGlass', 'deepSpace'}
 COIN = set()
 FILM = {'monoNoir', 'sakuraNight', 'campfire'}
 CARD = {'dracula', 'villainHour', 'haunt', 'thunder', 'volcano', 'oneDark', 'gruvbox', 'solarized', 'catppuccin', 'tokyoNight'}
@@ -40,6 +44,11 @@ def make_c1(t):
         if t in GLOBE:
             c = COL.get(t, {}); return snow_globe(im, base='4A2716', trim_c=c.get('acc', 'D8B25A'), seed=seed(t))
         if t == 'goldRush': return bill_fan(photo('$BILL'))
+        if t in CRT: return crt_tv(im, body=[(120, 74, 40), (60, 58, 66), (200, 178, 214)][seed(t) % 3], tilt=tilt // 2, seed=seed(t))
+        if t in HANDHELD: return handheld(im, screen_tint=HANDHELD[t], tilt=tilt // 2)
+        if t in NEON: return neon_sign(im, col=hx(COL.get(t, {}).get('acc', 'FF2D78')), tilt=tilt // 3)
+        if t in PHONE: return smartphone(im, tilt=tilt)
+        if t == 'lightTrails': return rear_mirror(im, tilt=tilt // 2)
         if t in PORT: return porthole(im)
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
         if t in FILM: return film_strip(im, tilt=tilt)
