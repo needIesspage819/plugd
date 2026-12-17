@@ -160,11 +160,13 @@ struct PowerJarFace: View {
 struct InstantCameraFace: View {
     let theme: PlugdTheme
     var date: Date = .now
+    /// Taps on the widget: each one prints the next photo.
+    var taps = 0
     var body: some View {
         if let cam = Cutouts.image(theme, 12) {
             GeometryReader { g in
                 let s = min(g.size.width, g.size.height)
-                let hour = Int(date.timeIntervalSince1970 / 3600)
+                let hour = Int(date.timeIntervalSince1970 / 3600) + taps
                 let pw = s * 0.48
                 ZStack(alignment: .top) {
                     VStack(spacing: 0) {
@@ -182,6 +184,8 @@ struct InstantCameraFace: View {
                     .shadow(color: .black.opacity(0.35), radius: s * 0.012, y: s * 0.008)
                     .rotationEffect(.degrees(-3))
                     .offset(y: s * 0.53)
+                    .id(hour)
+                    .transition(.push(from: .top))
                     Image(uiImage: cam).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
                         .frame(width: s, height: s)
                 }
@@ -199,11 +203,13 @@ struct InstantCameraFace: View {
 struct RetroTVFace: View {
     let theme: PlugdTheme
     var date: Date = .now
+    /// Taps on the widget: each one flips to the next channel.
+    var taps = 0
     var body: some View {
         if let cab = Cutouts.image(theme, 14), let glass = Cutouts.image(theme, 15), let mask = Cutouts.image(theme, 16) {
             GeometryReader { g in
                 let s = min(g.size.width, g.size.height)
-                let hour = Int(date.timeIntervalSince1970 / 3600)
+                let hour = Int(date.timeIntervalSince1970 / 3600) + taps
                 ZStack(alignment: .topLeading) {
                     Group {
                         if let ph = theme.widgetPhoto(hour) {
@@ -212,6 +218,8 @@ struct RetroTVFace: View {
                     }
                     .frame(width: s * 0.54, height: s * 0.54)
                     .clipped()
+                    .id(hour)
+                    .transition(.opacity)
                     .offset(x: s * 0.149, y: s * 0.279)
                     .frame(width: s, height: s, alignment: .topLeading)
                     .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))

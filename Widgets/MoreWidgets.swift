@@ -292,17 +292,40 @@ struct PowerJarWidget: Widget {
     }
 }
 
+// MARK: - Tap to change
+
+/// Tap counts for widgets you can tap to flip (TV channel, camera snap), in the widget's own storage.
+enum TapStore {
+    static func count(_ kind: String) -> Int { UserDefaults.standard.integer(forKey: "plugd.tap." + kind) }
+    static func add(_ kind: String) { UserDefaults.standard.set(count(kind) + 1, forKey: "plugd.tap." + kind) }
+}
+
+struct TapIntent: AppIntent {
+    static var title: LocalizedStringResource = "Next photo"
+    static var isDiscoverable = false
+    @Parameter(title: "Widget") var kind: String
+    init() {}
+    init(kind: String) { self.kind = kind }
+    func perform() async throws -> some IntentResult {
+        TapStore.add(kind)
+        return .result()
+    }
+}
+
 // MARK: - Instant camera
 
 /// An instant camera that prints a new photo from your theme every hour.
 struct InstantCameraWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdInstantCamera", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
-            InstantCameraFace(theme: e.theme, date: e.date)
-                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+            Button(intent: TapIntent(kind: "camera")) {
+                InstantCameraFace(theme: e.theme, date: e.date, taps: TapStore.count("camera"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
         }
         .configurationDisplayName("Instant camera")
-        .description("A little camera that prints a new photo from your theme every hour.")
+        .description("A little camera that prints a new photo from your theme every hour. Tap it to snap the next one.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
@@ -313,11 +336,14 @@ struct InstantCameraWidget: Widget {
 struct RetroTVWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdRetroTV", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
-            RetroTVFace(theme: e.theme, date: e.date)
-                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+            Button(intent: TapIntent(kind: "tv")) {
+                RetroTVFace(theme: e.theme, date: e.date, taps: TapStore.count("tv"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
         }
         .configurationDisplayName("Retro TV")
-        .description("An old TV that flips to a new photo from your theme every hour.")
+        .description("An old TV that flips to a new photo from your theme every hour. Tap it to change the channel.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
