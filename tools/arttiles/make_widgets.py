@@ -19,8 +19,17 @@ def text_on(bg, pal, acc):
     return 'FFFFFF' if lum(bg) < 0.5 else '111111'
 def seed(t): return int(hashlib.md5(t.encode()).hexdigest()[:6], 16)
 
-STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everforest', 'forest', 'matcha', 'koiPond',
-         'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
+STAMP = {'alpine', 'nord', 'tropical', 'sunsetDrive', 'poolDay'}
+WINDOW = {'cherryBlossom': ((246, 244, 238), None, False), 'koiPond': ((60, 40, 32), None, False), 'matcha': ((232, 226, 210), (120, 150, 96), False),
+          'kanagawa': ((40, 36, 34), None, False), 'skiLodge': ((150, 40, 36), (200, 30, 40), True), 'arctic': ((230, 236, 242), None, True)}
+FRAME = {'maple': ((196, 150, 70), False), 'harvest': ((150, 92, 46), True), 'goldenHour': ((206, 160, 80), False),
+         'forest': ((120, 76, 42), True), 'everforest': ((92, 70, 48), True)}
+TAROT = {'dracula', 'villainHour', 'haunt'}
+LAPTOP = {'oneDark': [(198, 120, 221), (152, 195, 121), (97, 175, 239), (229, 192, 123)],
+          'gruvbox': [(251, 73, 52), (184, 187, 38), (250, 189, 47), (131, 165, 152)],
+          'solarized': [(38, 139, 210), (133, 153, 0), (181, 137, 0), (211, 54, 130)],
+          'catppuccin': [(203, 166, 247), (166, 227, 161), (137, 180, 250), (249, 226, 175)],
+          'tokyoNight': [(187, 154, 247), (158, 206, 106), (122, 162, 247), (224, 175, 104)]}
 PIN = set()
 CRT = {'arcade', 'synthwave84', 'vaporwave'}
 HANDHELD = {'handheldGreen': ((15, 56, 15), (155, 188, 15)), 'pixelQuest': None}
@@ -30,12 +39,18 @@ GLOBE = {'silentNight', 'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostb
 PORT = {'oceanDeep', 'milkyWay', 'borealis', 'midnightGlass', 'deepSpace'}
 COIN = set()
 FILM = {'monoNoir', 'sakuraNight', 'campfire'}
-CARD = {'dracula', 'villainHour', 'haunt', 'thunder', 'volcano', 'oneDark', 'gruvbox', 'solarized', 'catppuccin', 'tokyoNight'}
+CARD = {'thunder', 'volcano'}
 
 def make_c1(t):
     src, m, cap, *_ = spec.S[t]; im = photo(src)
     if m == 'pol':
         tilt = [-7, -4, 5, 8, -9, 6][seed(t) % 6]
+        if t in WINDOW:
+            p_, c_, s_ = WINDOW[t]; return window_view(im, paint=p_, curtain=c_, snow=s_, seed=seed(t))
+        if t in FRAME:
+            m_, w_ = FRAME[t]; return gilt_frame(im, metal=m_, wood=w_, seed=seed(t), tilt=[-3, 2, 0, 3, -2][seed(t) % 5])
+        if t in TAROT: return tarot_card(im, spec_name(t), font('bebas', 40), seed=seed(t), tilt=tilt // 2, num=['XIII', 'XV', 'XVIII'][seed(t) % 3])
+        if t in LAPTOP: return laptop(im, code=LAPTOP[t], seed=seed(t), shell={'gruvbox': (88, 80, 70), 'solarized': (30, 70, 84), 'catppuccin': (176, 170, 190), 'tokyoNight': (44, 46, 66)}.get(t, (58, 60, 66)), tilt=[-3, 2, 0, -2, 3][seed(t) % 5])
         if t in STAMP:
             return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
         if t in PIN:

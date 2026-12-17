@@ -744,3 +744,153 @@ def lava_lamp(photo, metal=(190, 190, 200), size=512, tilt=0):
     im.alpha_composite(_turned(W, 170, bh, metal, seed=2), (0, 466))
     d = ImageDraw.Draw(im); d.line([(W * .2, 466 + 85), (W * .8, 466 + 85)], fill=(70, 70, 80, 120), width=2)
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.02, op=0.5, size=size)
+
+def _bevel_frame(W, H, t, base, seed=0, gilt=False):
+    """Moulded picture or window frame, t px thick: each rail shaded by its own slope, lit from the upper left."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dl, dr, dt, db = xx, W - 1 - xx, yy, H - 1 - yy
+    d = np.minimum(np.minimum(dl, dr), np.minimum(dt, db)); inside = d < t
+    side = np.argmin(np.stack([dl, dr, dt, db]), 0)          # which rail
+    u = np.clip(d / t, 0, 1)                                   # 0 outer edge .. 1 inner edge
+    prof = np.cos(u * np.pi * 2.0) * 0.5 + 0.5                 # two-bead moulding profile
+    slope = np.sin(u * np.pi * 2.0)
+    face = np.array([0.95, 0.62, 1.2, 0.5])[side]              # left, right, top, bottom light
+    light = 0.55 + 0.35 * prof + 0.25 * slope * (face - 0.8)
+    light = light * face ** 0.6
+    c = np.array(base, np.float32) / 255
+    col = c[None, None] * light[..., None]
+    rng = np.random.default_rng(seed)
+    if gilt:
+        col = col + 0.45 * np.clip(light - 0.9, 0, 1)[..., None] * np.array([1, .9, .6])
+        col = col * (0.92 + 0.08 * cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 1.2)[..., None])
+    else:
+        g = cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=8, sigmaY=0.8)
+        grain = np.where((side >= 2)[..., None], g[..., None], cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=0.8, sigmaY=8)[..., None])
+        col = col * (0.9 + 0.12 * grain)
+    a = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 0.6)
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+
+def gilt_frame(photo, metal=(196, 150, 70), mat=(236, 230, 216), size=512, tilt=0, seed=0, wood=False):
+    """Moulded gold (or wood) picture frame with a cream mat and inner bevel, the photo as the painting."""
+    W, H, t, mt = 470, 560, 54, 34
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    m = Image.new('RGB', (W - 2 * t, H - 2 * t), mat); md = np.array(m, np.float32)
+    md += np.random.default_rng(seed).normal(0, 2.5, md.shape); m = Image.fromarray(md.clip(0, 255).astype(np.uint8)).convert('RGBA')
+    pw, ph_ = m.width - 2 * mt, m.height - 2 * mt
+    ph = ImageOps.fit(photo.convert('RGB'), (pw, ph_), Image.LANCZOS).convert('RGBA')
+    sh = Image.new('RGBA', ph.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sh)
+    for k in range(10): sd.rectangle((k, k, ph.width - 1 - k, ph.height - 1 - k), outline=(0, 0, 0, int(60 * (1 - k / 10))))
+    ph.alpha_composite(sh)
+    d = ImageDraw.Draw(m)
+    d.rectangle((mt - 4, mt - 4, mt + pw + 3, mt + ph_ + 3), fill=(255, 252, 244, 255))     # cut bevel of the mat
+    d.line((mt - 4, mt + ph_ + 3, mt + pw + 3, mt + ph_ + 3), fill=(205, 198, 182, 255), width=3)
+    d.line((mt + pw + 3, mt - 4, mt + pw + 3, mt + ph_ + 3), fill=(205, 198, 182, 255), width=3)
+    m.alpha_composite(ph, (mt, mt)); im.alpha_composite(m, (t, t))
+    fr = _bevel_frame(W, H, t, metal, seed=seed, gilt=not wood); im.alpha_composite(fr)
+    inner = Image.new('RGBA', (W, H), (0, 0, 0, 0)); idr = ImageDraw.Draw(inner)
+    for k in range(12): idr.rectangle((t + k, t + k, W - t - 1 - k, H - t - 1 - k), outline=(0, 0, 0, int(80 * (1 - k / 12))))
+    im.alpha_composite(inner)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.035, off=0.03, op=0.55, size=size)
+
+def window_view(photo, paint=(244, 242, 236), size=512, tilt=0, seed=0, curtain=None, snow=False):
+    """Divided-light window: painted frame and muntins, glass reflection, a sill, optional curtains and snow on the panes."""
+    W, H, t = 440, 540, 36; sill = 40
+    im = Image.new('RGBA', (W + 40, H + sill), (0, 0, 0, 0))
+    gw, gh = W - 2 * t, H - 2 * t
+    view = ImageOps.fit(photo.convert('RGB'), (gw, gh), Image.LANCZOS)
+    a = np.array(view, np.float32) / 255; yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32)
+    streak = np.exp(-(((xx - yy * 0.6 - gw * 0.1) / (gw * 0.08)) ** 2)) * 0.18 + np.exp(-(((xx - yy * 0.6 - gw * 0.42) / (gw * 0.03)) ** 2)) * 0.12
+    a = a + streak[..., None] * (1 - a)
+    if snow:
+        drift = (yy > gh - 30 - 10 * np.sin(xx / 23)).astype(np.float32)
+        a = a * (1 - drift[..., None] * 0.9) + drift[..., None] * 0.95
+        rng = np.random.default_rng(seed)
+        frost = cv2.GaussianBlur(rng.random((gh, gw)).astype(np.float32), (0, 0), 6)
+        edge = np.clip(1 - np.minimum(np.minimum(xx, gw - xx), np.minimum(yy, gh - yy)) / 60, 0, 1)
+        a = a + (edge * (0.5 + frost))[..., None] * 0.35 * (1 - a)
+    glass = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert('RGBA')
+    im.alpha_composite(glass, (20 + t, t))
+    fr = _bevel_frame(W, H, t, paint, seed=seed); im.alpha_composite(fr, (20, 0))
+    d = ImageDraw.Draw(im); mx, my = 20 + W // 2, H // 2; mw = 14
+    hi = tuple(min(255, int(c * 1.08)) for c in paint); lo = tuple(int(c * 0.7) for c in paint)
+    d.rectangle((mx - mw // 2, t, mx + mw // 2, H - t), fill=paint + (255,)); d.line((mx + mw // 2, t, mx + mw // 2, H - t), fill=lo + (255,), width=3)
+    d.line((mx - mw // 2, t, mx - mw // 2, H - t), fill=hi + (255,), width=2)
+    d.rectangle((20 + t, my - mw // 2, 20 + W - t, my + mw // 2), fill=paint + (255,)); d.line((20 + t, my + mw // 2, 20 + W - t, my + mw // 2), fill=lo + (255,), width=3)
+    d.line((20 + t, my - mw // 2, 20 + W - t, my - mw // 2), fill=hi + (255,), width=2)
+    sl = _shade(W + 40, sill, paint, 1.12, 0.72, 1, seed); m = Image.new('L', sl.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W + 39, sill - 1), 6, fill=255)
+    sl.putalpha(m); im.alpha_composite(sl, (0, H - 6))
+    if curtain:
+        for side in (0, 1):
+            cw, ch = 120, H + 10; yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
+            fold = 0.72 + 0.28 * np.sin(xx / cw * np.pi * 5 + (yy / ch) * 1.2) ** 2
+            col = np.array(curtain, np.float32)[None, None] / 255 * fold[..., None]
+            taper = (cw * (0.55 + 0.45 * np.abs(yy / ch - 0.62) / 0.62))
+            alpha = (xx < taper).astype(np.float32) if side == 0 else (xx > cw - taper).astype(np.float32)
+            c_im = Image.fromarray((np.dstack([np.clip(col, 0, 1), cv2.GaussianBlur(alpha, (0, 0), 1)]) * 255).astype(np.uint8), 'RGBA')
+            im.alpha_composite(c_im, (0 if side == 0 else W + 40 - cw, 0))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.035, off=0.03, op=0.5, size=size)
+
+def tarot_card(photo, title, font_t, gold=(212, 176, 92), ink=(24, 18, 30), size=512, tilt=-6, seed=0, num='XIII'):
+    """Ornate tarot card: dark card stock, gold foil double border with corner stars, arched picture, numeral and title."""
+    W, H = 380, 620; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, W - 1, H - 1), 22, fill=ink + (255,))
+    rng = np.random.default_rng(seed); tex = np.array(im, np.float32); tex[..., :3] += rng.normal(0, 4, tex[..., :3].shape); im = Image.fromarray(tex.clip(0, 255).astype(np.uint8))
+    foil = Image.new('L', (W, H), 0); fd = ImageDraw.Draw(foil)
+    fd.rounded_rectangle((14, 14, W - 15, H - 15), 14, outline=255, width=4); fd.rounded_rectangle((24, 24, W - 25, H - 25), 10, outline=255, width=2)
+    ax0, ay0, ax1, ay1 = 46, 80, W - 46, H - 120
+    ph = ImageOps.fit(photo.convert('RGB'), (ax1 - ax0, ay1 - ay0), Image.LANCZOS).convert('RGBA')
+    am = Image.new('L', ph.size, 0); amd = ImageDraw.Draw(am); r = ph.width // 2
+    amd.pieslice((0, 0, ph.width - 1, 2 * r), 180, 360, fill=255); amd.rectangle((0, r, ph.width - 1, ph.height - 1), fill=255); ph.putalpha(am)
+    im.alpha_composite(ph, (ax0, ay0))
+    fd.arc((ax0 - 6, ay0 - 6, ax1 + 6, ay0 + 2 * r + 6), 180, 360, fill=255, width=4)
+    fd.line((ax0 - 6, ay0 + r, ax0 - 6, ay1 + 6), fill=255, width=4); fd.line((ax1 + 6, ay0 + r, ax1 + 6, ay1 + 6), fill=255, width=4)
+    fd.line((ax0 - 6, ay1 + 6, ax1 + 6, ay1 + 6), fill=255, width=4)
+    for cx, cy in ((44, 44), (W - 44, 44), (44, H - 44), (W - 44, H - 44)):
+        pts = [(cx + (11 if k % 2 == 0 else 4) * math.cos(k * math.pi / 4 - math.pi / 2), cy + (11 if k % 2 == 0 else 4) * math.sin(k * math.pi / 4 - math.pi / 2)) for k in range(8)]
+        fd.polygon(pts, fill=255)
+    fnum = font_t.font_variant(size=int(font_t.size * 0.8)) if hasattr(font_t, 'font_variant') else font_t
+    fd.text((W / 2, 52), num, font=fnum, fill=255, anchor='mm')
+    fd.text((W / 2, H - 70), title.upper(), font=font_t, fill=255, anchor='mm')
+    fa = np.array(foil, np.float32) / 255; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sheen = 0.75 + 0.35 * np.sin((xx + yy) / 40) ** 2 + 0.25 * np.exp(-(((xx - yy * 0.5 - 60) / 60) ** 2))
+    g = np.array(gold, np.float32) / 255 * sheen[..., None]
+    fl = Image.fromarray((np.dstack([np.clip(g, 0, 1), fa]) * 255).astype(np.uint8), 'RGBA'); im.alpha_composite(fl)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def laptop(photo, shell=(58, 60, 66), size=512, tilt=0, code=None, font=None, seed=0):
+    """Open laptop in 3/4 view: lit screen with the photo (and optional code lines), keyboard deck and trackpad (no brand)."""
+    W, Hs, Hb = 600, 380, 150; im = Image.new('RGBA', (W + 40, Hs + Hb + 20), (0, 0, 0, 0))
+    lid = Image.new('RGBA', (W, Hs), shell + (255,)); m = Image.new('L', lid.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, Hs - 1), 20, fill=255); lid.putalpha(m)
+    sw, sh = W - 40, Hs - 44
+    scr = ImageOps.fit(photo.convert('RGB'), (sw, sh), Image.LANCZOS).convert('RGBA')
+    if code:
+        ov = Image.new('RGBA', scr.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+        od.rectangle((0, 0, int(sw * 0.56), sh), fill=(0, 0, 0, 170))
+        rng = np.random.default_rng(seed)
+        for i in range(13):
+            y = 16 + i * 22; x = 14 + 18 * int(rng.integers(0, 4))
+            for j in range(int(rng.integers(1, 4))):
+                w = int(rng.integers(30, 110)); c = code[int(rng.integers(0, len(code)))]
+                if x + w > sw * 0.54: break
+                od.rounded_rectangle((x, y, x + w, y + 9), 4, fill=c + (235,)); x += w + 10
+        scr.alpha_composite(ov)
+    sm = Image.new('L', scr.size, 0); ImageDraw.Draw(sm).rounded_rectangle((0, 0, sw - 1, sh - 1), 6, fill=255); scr.putalpha(sm)
+    lid.alpha_composite(scr, (20, 22))
+    g = Image.new('RGBA', lid.size, (0, 0, 0, 0)); ImageDraw.Draw(g).polygon([(20, 22), (W * 0.48, 22), (W * 0.22, Hs - 22), (20, Hs - 22)], fill=(255, 255, 255, 22)); lid.alpha_composite(g)
+    ImageDraw.Draw(lid).ellipse((W // 2 - 4, 8, W // 2 + 4, 16), fill=(20, 20, 22, 255))
+    im.alpha_composite(lid, (20, 0))
+    # base deck as a trapezoid seen from above-front
+    base = _shade(W + 40, Hb, tuple(int(min(255, c * 1.35)) for c in shell), 1.18, 0.86, 1, seed)
+    bm = Image.new('L', base.size, 0); ImageDraw.Draw(bm).polygon([(20, 0), (W + 20, 0), (W + 39, Hb - 14), (0, Hb - 14)], fill=255)
+    ImageDraw.Draw(bm).rounded_rectangle((0, Hb - 24, W + 39, Hb - 1), 10, fill=255); base.putalpha(bm)
+    bd = ImageDraw.Draw(base)
+    for r in range(5):
+        y0 = 10 + r * 17; inset = 44 - r * 4; n = 14
+        kw = (W + 40 - 2 * inset) / n
+        for k in range(n):
+            x0 = inset + k * kw
+            bd.rounded_rectangle((x0 + 2, y0, x0 + kw - 3, y0 + 12), 3, fill=tuple(int(c * 0.55) for c in shell) + (255,))
+    bd.rounded_rectangle(((W + 40) / 2 - 90, 98, (W + 40) / 2 + 90, Hb - 30), 8, fill=tuple(int(min(255, c * 1.2)) for c in shell) + (255,), outline=tuple(int(c * 0.8) for c in shell) + (255,))
+    bd.line((0, Hb - 24, W + 39, Hb - 24), fill=tuple(int(min(255, c * 1.7)) for c in shell) + (255,), width=2)
+    im.alpha_composite(base, (0, Hs))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
