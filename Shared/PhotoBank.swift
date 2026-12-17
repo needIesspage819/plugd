@@ -38,6 +38,12 @@ enum PhotoBank {
         } catch { return nil }
     }
 
+    /// Saves a see-through image (a lifted object) as PNG. Returns the file name.
+    static func savePNG(_ img: UIImage, name: String) -> String? {
+        guard let data = downscale(img, maxSide: 1200).pngData() else { return nil }
+        do { try data.write(to: folder.appendingPathComponent(name), options: .atomic); return name } catch { return nil }
+    }
+
     static func delete(_ names: [String]) {
         for n in names {
             cache.removeObject(forKey: n as NSString)

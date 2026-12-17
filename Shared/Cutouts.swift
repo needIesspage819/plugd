@@ -9,9 +9,19 @@ enum Cutouts {
         let theme = theme.objectSource
         let k = "\(theme.id)_c\(n)" as NSString
         if let c = cache.object(forKey: k) { return c }
-        guard let u = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts"),
-              let img = UIImage(contentsOfFile: u.path) else { return nil }
+        let bundled = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts")
+            .flatMap { UIImage(contentsOfFile: $0.path) }
+        // Photo themes keep the objects lifted from their own pictures next to the photos.
+        let mine = theme.isCustom ? UIImage(contentsOfFile: PhotoBank.folder.appendingPathComponent(ownName(theme.id, n)).path) : nil
+        guard let img = bundled ?? mine else { return nil }
         cache.setObject(img, forKey: k); return img
+    }
+
+    static func ownName(_ id: String, _ n: Int) -> String { "\(id)_c\(n).png" }
+
+    /// Drop cached objects for a theme whose own objects just changed.
+    static func forget(_ id: String) {
+        for n in 1...3 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).

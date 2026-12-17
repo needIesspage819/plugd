@@ -18,6 +18,10 @@ struct PhotoThemeMaker: View {
     @State private var page = 0
     @State private var showOnline = false
     @State private var themeID = "photo-" + UUID().uuidString.prefix(8).lowercased()
+    @State private var objects: [UIImage] = []
+    @State private var lifting = false
+    @State private var word = ""
+    @State private var wordFailed = false
 
     private let looks: [IconStyle] = [.photo, .real3D, .glass, .neon, .gradient, .sticker, .comic, .mono]
 
@@ -57,6 +61,7 @@ struct PhotoThemeMaker: View {
                     if let t = draft {
                         preview(t)
                         photoStrip(t)
+                        objectStrip(t)
                         TextField("Name", text: $name)
                             .font(.title3.weight(.semibold))
                             .multilineTextAlignment(.center)
@@ -87,7 +92,7 @@ struct PhotoThemeMaker: View {
         }
         .presentationDragIndicator(.visible)
         .onChange(of: picks) { _, items in Task { await load(items) } }
-        .onDisappear { if !saved { PhotoBank.delete(names) } }
+        .onDisappear { if !saved { PhotoBank.delete(names + (1...3).map { Cutouts.ownName(themeID, $0) }); Cutouts.forget(themeID) } }
         .sheet(isPresented: $applyAll, onDismiss: { dismiss() }) {
             if let t = app.customThemes.first(where: { $0.id == themeID }) { ApplyAllSheet(theme: t).environmentObject(app) }
         }
@@ -113,6 +118,8 @@ struct PhotoThemeMaker: View {
             Text("Make a theme from your pics").font(.title2.weight(.bold))
             Text("Pick 1 to 6 photos: a character, a game, your pet, anything. The first becomes the wallpaper, the rest fill widgets, and every icon gets a slice.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            wordBox
+            Text("or").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             PhotosPicker(selection: $picks, maxSelectionCount: 6, matching: .images) {
                 Label("Pick photos", systemImage: "photo.stack.fill")
                     .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
@@ -193,7 +200,107 @@ struct PhotoThemeMaker: View {
         }
     }
 
+    /// Type anything ("Spider-Man", "money", "Tokyo at night") and get a whole theme from real photos.
+    private var wordBox: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkle.magnifyingglass").foregroundStyle(.secondary)
+                TextField("Type anything: Spider-Man, money, Tokyo", text: $word)
+                    .submitLabel(.go).onSubmit { Task { await makeFromWord() } }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.07)))
+            Button { Task { await makeFromWord() } } label: {
+                Label("Make my theme", systemImage: "wand.and.stars")
+                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(Capsule().fill(Color.accentColor)).foregroundStyle(.white)
+            }
+            .disabled(word.trimmingCharacters(in: .whitespaces).isEmpty || loading)
+            if wordFailed {
+                Text("Couldn't find photos for that. Try other words.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func objectStrip(_ t: PlugdTheme) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("FLOATING OBJECT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                if lifting { ProgressView().controlSize(.small) }
+                Spacer()
+            }
+            if objects.isEmpty && !lifting {
+                Text("No clear subject in these photos. Widgets use the photos instead.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(Array(objects.enumerated()), id: \.offset) { i, o in
+                            Button { pickObject(i) } label: {
+                                Image(uiImage: o).resizable().scaledToFit().padding(8)
+                                    .frame(width: 80, height: 80)
+                                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.07)))
+                                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(i == 0 ? t.accent : .clear, lineWidth: 3))
+                            }
+                            .buttonStyle(PressStyle())
+                        }
+                    }
+                }
+                Text("Lifted out of your photos. It floats on the Lock Screen, charging screen and Object Studio. Tap to pick.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     // MARK: Work
+
+    private func makeFromWord() async {
+        let term = word.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return }
+        loading = true; wordFailed = false
+        defer { loading = false }
+        guard let found = await OnlinePhotoSearch.find(term, count: 12), !found.isEmpty else { wordFailed = true; return }
+        var imgs: [UIImage] = []
+        await withTaskGroup(of: (Int, UIImage?).self) { g in
+            for (i, p) in found.prefix(8).enumerated() { g.addTask { (i, await OnlinePhotoSearch.image(p)) } }
+            var got: [(Int, UIImage)] = []
+            for await (i, img) in g { if let img { got.append((i, img)) } }
+            imgs = got.sorted { $0.0 < $1.0 }.prefix(6).map { $0.1 }
+        }
+        guard !imgs.isEmpty else { wordFailed = true; return }
+        name = term.capitalized
+        iconStyle = .photo
+        store(imgs)
+    }
+
+    /// Lifts the main subject out of each photo; the clearest three become the theme's floating objects.
+    private func liftObjects(_ imgs: [UIImage]) async {
+        lifting = true
+        defer { lifting = false }
+        var found: [UIImage] = []
+        for img in imgs.prefix(6) {
+            guard let cut = await SubjectLift.lift(img) else { continue }
+            // Skip slivers and near-full-frame "subjects" (Vision sometimes takes the whole picture).
+            let cover = (cut.size.width * cut.size.height) / max(1, img.size.width * img.size.height)
+            if cover > 0.02 && cover < 0.85 { found.append(cut) }
+            if found.count == 3 { break }
+        }
+        objects = found
+        saveObjects()
+    }
+
+    private func saveObjects() {
+        PhotoBank.delete((1...3).map { Cutouts.ownName(themeID, $0) })
+        for (i, o) in objects.prefix(3).enumerated() { _ = PhotoBank.savePNG(o, name: Cutouts.ownName(themeID, i + 1)) }
+        Cutouts.forget(themeID)
+    }
+
+    private func pickObject(_ i: Int) {
+        guard i > 0, i < objects.count else { return }
+        Haptics.select()
+        withAnimation(.smooth) { objects.insert(objects.remove(at: i), at: 0) }
+        saveObjects()
+    }
 
     private func load(_ items: [PhotosPickerItem]) async {
         guard !items.isEmpty else { return }
@@ -221,6 +328,7 @@ struct PhotoThemeMaker: View {
             names = out
         }
         Haptics.success()
+        Task { await liftObjects(imgs) }
     }
 
     private func makeWallpaper(_ i: Int) {

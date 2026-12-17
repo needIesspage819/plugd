@@ -24,20 +24,22 @@ final class OnlinePhotoSearch: ObservableObject {
         guard !term.isEmpty else { return }
         loading = true; failed = false
         task = Task {
-            var c = URLComponents(string: "https://api.openverse.org/v1/images/")!
-            c.queryItems = [.init(name: "q", value: term), .init(name: "aspect_ratio", value: "tall"),
-                            .init(name: "size", value: "large"), .init(name: "page_size", value: "30"),
-                            .init(name: "mature", value: "false")]
-            var req = URLRequest(url: c.url!, timeoutInterval: 20)
-            req.setValue("Plugd/0.5 (personal iPhone app)", forHTTPHeaderField: "User-Agent")
-            do {
-                let (data, _) = try await URLSession.shared.data(for: req)
-                let r = try JSONDecoder().decode(OpenverseResponse.self, from: data)
-                if !Task.isCancelled { results = r.results; loading = false }
-            } catch {
-                if !Task.isCancelled { failed = true; loading = false }
-            }
+            let r = await Self.find(term)
+            if !Task.isCancelled { results = r ?? []; failed = r == nil; loading = false }
         }
+    }
+
+    /// Free, openly licensed photos for a word (tall, large, safe). nil when the library can't be reached.
+    static func find(_ term: String, count: Int = 30) async -> [OnlinePhoto]? {
+        var c = URLComponents(string: "https://api.openverse.org/v1/images/")!
+        c.queryItems = [.init(name: "q", value: term), .init(name: "aspect_ratio", value: "tall"),
+                        .init(name: "size", value: "large"), .init(name: "page_size", value: "\(count)"),
+                        .init(name: "mature", value: "false")]
+        var req = URLRequest(url: c.url!, timeoutInterval: 20)
+        req.setValue("Plugd/0.5 (personal iPhone app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let r = try? JSONDecoder().decode(OpenverseResponse.self, from: data) else { return nil }
+        return r.results
     }
 
     static func image(_ p: OnlinePhoto) async -> UIImage? {

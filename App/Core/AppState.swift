@@ -88,6 +88,7 @@ final class AppState: ObservableObject {
 
     func deleteCustomTheme(_ id: String) {
         if let t = customThemes.first(where: { $0.id == id }), let p = t.photos { PhotoBank.delete(p) }
+        PhotoBank.delete((1...3).map { Cutouts.ownName(id, $0) }); Cutouts.forget(id)
         customThemes.removeAll { $0.id == id }
         recent.removeAll { $0 == id }
         if themeID == id { themeID = ThemeLibrary.fallback.id }
