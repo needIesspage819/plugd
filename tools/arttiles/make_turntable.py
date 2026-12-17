@@ -10,6 +10,7 @@ import spec
 from make_widgets import photo, COL, seed, OUT, P, spec_name
 from make_board import soft_shadow
 from make_clock import torus, circle_mask, body_color
+from materials import material
 
 W, H = 1024, 480
 
@@ -74,7 +75,12 @@ def turntable(t):
     sleeve = soft_shadow(sleeve.rotate(-5, Image.BICUBIC, expand=True), op=150, blur=10, off=(8, 12))
     # turntable
     bw, bh = 560, 420
-    deck = soft_shadow(wood_block(bw, bh, rng), op=150, blur=12, off=(8, 14))
+    kind, dcol, _, _ = material(t)
+    if kind == 'wood': blk = wood_block(bw, bh, rng, col=dcol)
+    else:
+        mm = Image.new('L', (bw, bh), 0); ImageDraw.Draw(mm).rounded_rectangle((0, 0, bw - 1, bh - 1), 26, fill=255)
+        blk = _plastic(mm, dcol, bevel=14, gloss=0.55, seed=seed(t))
+    deck = soft_shadow(blk, op=150, blur=12, off=(8, 14))
     out.alpha_composite(deck, (W - bw - 40 - 20, (H - bh) // 2 - 20))
     ox, oy = W - bw - 40, (H - bh) // 2
     D = 372

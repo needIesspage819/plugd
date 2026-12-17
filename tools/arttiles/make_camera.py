@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cutlib import _plastic, _glass_sphere, hx
 from make_widgets import COL, seed, OUT
 from make_clock import torus
+from materials import material
 
 S = 512
 BX0, BY0, BX1, BY1 = 60, 34, 452, 300   # body box; slot at BY1 - 22 (the widget uses 0.545 of the height)
@@ -23,13 +24,13 @@ def lens_glass(D):
 def camera(t):
     acc = hx(COL.get(t, {}).get('acc', 'D8B25A'))
     rng = np.random.default_rng(seed(t))
-    shell = (236, 230, 218)
+    _, _, shell, lowc = material(t)
     out = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     # body with a darker lower half, like a two-tone moulding
     m = Image.new('L', (S, S), 0); ImageDraw.Draw(m).rounded_rectangle((BX0, BY0, BX1, BY1), 46, fill=255)
     body = _plastic(m, shell, bevel=22, gloss=0.45, seed=seed(t))
     lower = Image.new('L', (S, S), 0); ImageDraw.Draw(lower).rectangle((0, 190, S, S), fill=255)
-    low = _plastic(m, tuple(int(c * 0.30 + 40) for c in acc), bevel=22, gloss=0.35)
+    low = _plastic(m, lowc, bevel=22, gloss=0.35)
     low.putalpha(Image.fromarray(np.minimum(np.array(m), np.array(lower))))
     sh = Image.new('RGBA', (S, S), (0, 0, 0, 0)); sm = m.filter(ImageFilter.GaussianBlur(14)).point(lambda v: v * 120 // 255)
     sh.putalpha(Image.fromarray(np.roll(np.array(sm), 14, 0))); out.alpha_composite(sh)
