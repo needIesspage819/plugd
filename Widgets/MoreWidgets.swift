@@ -9,6 +9,7 @@ struct MoreWidgets: WidgetBundle {
         CountdownWidget()
         ShelfWidget()
         DeskCalendarWidget()
+        AlarmClockWidget()
     }
 }
 
@@ -36,6 +37,19 @@ struct DeskCalendarWidget: Widget {
         }
         .configurationDisplayName("Desk calendar")
         .description("A tear-off paper calendar with your theme's photo on top. Turns the page at midnight.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+struct AlarmClockWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdAlarmClock", intent: StickerIntent.self, provider: MinuteStickerProvider()) { e in
+            AlarmClockFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Alarm clock")
+        .description("A twin-bell desk clock with your theme's photo on the dial. The hands keep time.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

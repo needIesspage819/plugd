@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...5 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...6 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -244,5 +244,44 @@ private struct DrawnPad: View {
             .offset(y: top - s * 0.04)
         }
         .frame(width: s, height: s, alignment: .top)
+    }
+}
+
+/// Twin-bell alarm clock: baked body with the theme photo as its dial (`_c6`), hands drawn live.
+/// Falls back to the photo clock face for themes made in the app.
+struct AlarmClockFace: View {
+    let theme: PlugdTheme
+    let date: Date
+    var body: some View {
+        if let img = Cutouts.image(theme, 6) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let cal = Calendar.current
+                let m = Double(cal.component(.minute, from: date))
+                let h = Double(cal.component(.hour, from: date) % 12) + m / 60
+                let r = s * 0.255
+                ZStack {
+                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                    Group {
+                        hand(len: r * 0.52, w: r * 0.09).rotationEffect(.degrees(h * 30))
+                        hand(len: r * 0.76, w: r * 0.055).rotationEffect(.degrees(m * 6))
+                        Circle().fill(theme.accent).frame(width: r * 0.13)
+                            .overlay(Circle().fill(.white).frame(width: r * 0.05))
+                    }
+                    .position(x: s / 2, y: s * 0.57)
+                }
+                .frame(width: s, height: s)
+                .position(x: g.size.width / 2, y: g.size.height / 2)
+            }
+        } else {
+            ClockFace(theme: theme, date: date)
+        }
+    }
+
+    private func hand(len: CGFloat, w: CGFloat) -> some View {
+        Capsule().fill(.white)
+            .frame(width: w, height: len)
+            .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+            .offset(y: -len / 2 + w / 2)
     }
 }

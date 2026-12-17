@@ -156,6 +156,7 @@ struct WidgetGallery: View {
                 tile("Battery wide", 338) { BatteryMediumFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }
                 tile("Desk calendar", 158, photo: 1) { DatePadFace(theme: theme, date: Date()).padding(-14) }
+                tile("Alarm clock", 158, photo: 2) { AlarmClockFace(theme: theme, date: Date()).padding(-14) }
                 tile("Clock", 158, photo: 1) { ClockFace(theme: theme, date: Date()) }
                 tile("Countdown", 338, photo: 2) {
                     CountdownBig(theme: theme, days: daysToChristmas, label: daysToChristmas == 0 ? "Christmas is today" : "days until Christmas", object: true).padding(-16)
