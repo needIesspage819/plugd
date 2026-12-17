@@ -49,18 +49,21 @@ def make_c2(t, W=900, H=420):
     bg = crop(ph, W, H, 0.5 if left else 0.5, 0.5, 1.0).filter(ImageFilter.GaussianBlur(16))
     bg = grade(bg, dark, 0.35, 1.05, 1.15, 0.8)
     p = up(ImageOps.fit(ph, (PS, PS), Image.LANCZOS), 1.0); p = grade(p, None, 0, 1.08, 1.1)
+    ml = np.array(p.convert('L')).mean() / 255
+    if ml < 0.2:   # near-black photos (deep sea, night sky): lift so the subject actually shows
+        k2 = min(2.2, 0.3 / max(ml, 0.05)); p = grade(p, None, 0, 1.15, 1.15, k2); bg = grade(bg, None, 0, 1.0, 1.0, min(1.8, k2))
     k = int(PS * 0.55); edge = np.ones(PS, np.float32)
     if left: edge[:k] = np.linspace(0, 1, k) ** 1.6
     else: edge[-k:] = np.linspace(1, 0, k) ** 1.6
     mask = Image.fromarray((np.ones((PS, PS)) * edge[None, :] * 255).astype(np.uint8))
     px = W - PS if left else 0; py = (H - PS) // 2
     bg.paste(p, (px, py), mask)
-    bg = shade(bg, 'left' if left else 'right', 0.62, dark)
+    bg = shade(bg, 'left' if left else 'right', 0.74, dark)
     bg = vignette(grain(bg, 6, s), 0.4)
     tx0_ = 44 if left else W - int(W * 0.58); tx1_ = int(W * 0.58) if left else W - 44
     under = '%02X%02X%02X' % tuple(int(v) for v in np.array(bg)[50:H - 40, tx0_:tx1_].reshape(-1, 3).mean(0))
-    textc = text_on(under, pal, acc)
-    if contrast(textc, under) < 4.0: textc = 'FFFFFF' if lum(under) < 0.45 else '111111'
+    textc = next((c for c in [acc] + sorted(pal, key=lambda c: -contrast(c, under)) if contrast(c, under) >= 4.5),
+                 'FFFFFF' if lum(under) < 0.45 else '111111')
     tx0 = 44 if left else W - int(W * 0.58); tx1 = int(W * 0.58) if left else W - 44
     big = len(lines) == 1
     tl = text_layer((W, H), lines, fname, textc, (tx0, 64 if big else 54, tx1, H - (104 if big else 90)), 'left' if left else 'right', 0.7)
