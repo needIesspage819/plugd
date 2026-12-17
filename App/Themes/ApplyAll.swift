@@ -10,11 +10,14 @@ struct ApplyAllSheet: View {
     let theme: PlugdTheme
 
     @State private var includeLive = true
+    @State private var photoIcons = true
+    @State private var objectLock = true
     @State private var stage = 0          // 0 ready, 1 working, 2 done
     @State private var progress = 0.0
     @State private var note = ""
     @State private var error: String?
 
+    private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
 
     var body: some View {
@@ -31,7 +34,7 @@ struct ApplyAllSheet: View {
 
                         VStack(alignment: .leading, spacing: 12) {
                             row(done: stage > 0, "Theme set in Plugd", "Charging screen, widgets and app colors.")
-                            row(done: stage == 2, "Wallpaper saved to Photos", "Plus a Live Photo version if on.")
+                            row(done: stage == 2, "Wallpaper saved to Photos", hasObject ? "Plus the floating object Lock Screen and a Live Photo if on." : "Plus a Live Photo version if on.")
                             row(done: stage == 2, "\(apps.count) icons ready to install", "Opens Apple's installer in Safari.")
                         }
                         .padding(16)
@@ -41,6 +44,14 @@ struct ApplyAllSheet: View {
                             Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto")
                         }
                         .tint(t.accent)
+                        if hasObject {
+                            Toggle(isOn: $objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
+                                .tint(t.accent)
+                        }
+                        if IconPack.hasPhotos(theme) {
+                            Toggle(isOn: $photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
+                                .tint(t.accent)
+                        }
 
                         if stage == 1 {
                             VStack(alignment: .leading, spacing: 6) {
@@ -85,6 +96,7 @@ struct ApplyAllSheet: View {
             prompt(2, "Open Settings. Tap \"Profile Downloaded\" at the top.", "Tap Install, enter your passcode, tap Install again.")
             prompt(3, "Tap Done.", "Your new icons are on the Home Screen.")
             prompt(4, "Wallpaper: hold the Lock Screen, tap + then Photos.", "Pick the Plugd picture or Live Photo, tap Add.")
+            prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.", "Search Plugd. Sticker and Power Object float the theme's object on your screen.")
             Text("Remove all icons at once any time: Settings > General > VPN & Device Management.")
                 .font(.caption).foregroundStyle(.white.opacity(0.55))
         }
@@ -109,10 +121,15 @@ struct ApplyAllSheet: View {
         stage = 1; progress = 0.05; note = "Setting theme…"
         Haptics.tap(.medium)
         app.apply(theme)
+        if photoIcons, IconPack.hasPhotos(theme) { store.saved.style = .photo }
         if store.selectedApps.isEmpty { for a in apps { store.toggle(a.id) } }
         Task {
             note = "Saving wallpaper…"
             _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+            if objectLock, hasObject {
+                note = "Saving floating object Lock Screen…"
+                _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
+            }
             progress = 0.2
             if includeLive {
                 note = "Making live Lock Screen…"
