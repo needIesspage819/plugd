@@ -1,0 +1,160 @@
+import SwiftUI
+import UIKit
+
+/// Ways to turn one of your photos into an app icon.
+enum IconMakerLook: String, CaseIterable, Identifiable {
+    case photo, logo, cutout, badge, duo
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .photo: "Photo"
+        case .logo: "Photo + logo"
+        case .cutout: "Cutout"
+        case .badge: "Logo badge"
+        case .duo: "Two-tone"
+        }
+    }
+}
+
+/// One finished icon face, drawn from a photo, the app's real logo and the theme.
+struct IconMakerFace: View {
+    let look: IconMakerLook
+    let photo: UIImage
+    let cutout: UIImage?
+    let app: CatalogApp
+    let theme: PlugdTheme
+    var side: CGFloat = 512
+
+    var body: some View {
+        ZStack {
+            switch look {
+            case .photo:
+                fill(photo)
+            case .logo:
+                fill(photo)
+                LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                glyph.frame(width: side * 0.46, height: side * 0.46)
+                    .shadow(color: .black.opacity(0.55), radius: side * 0.03, y: side * 0.012)
+            case .cutout:
+                fill(photo).blur(radius: side * 0.05).saturation(0.6)
+                theme.accent.opacity(0.35)
+                RadialGradient(colors: [.white.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: side * 0.55)
+                if let cutout {
+                    Image(uiImage: cutout).resizable().scaledToFit()
+                        .frame(width: side * 0.86, height: side * 0.86)
+                        .shadow(color: .black.opacity(0.5), radius: side * 0.025, y: side * 0.02)
+                } else {
+                    fill(photo).frame(width: side * 0.7, height: side * 0.7).clipShape(Circle())
+                }
+            case .badge:
+                fill(photo)
+                Circle().fill(.ultraThinMaterial)
+                    .overlay(glyph.padding(side * 0.045))
+                    .frame(width: side * 0.34, height: side * 0.34)
+                    .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: side * 0.008))
+                    .shadow(color: .black.opacity(0.35), radius: side * 0.02, y: side * 0.01)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(side * 0.06)
+            case .duo:
+                fill(photo).grayscale(1).contrast(1.25)
+                    .colorMultiply(theme.accent)
+                    .overlay(theme.accent.opacity(0.15).blendMode(.screen))
+                glyph.frame(width: side * 0.44, height: side * 0.44)
+                    .shadow(color: .black.opacity(0.45), radius: side * 0.025)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipped()
+    }
+
+    private var glyph: some View {
+        Color.white.mask(AppGlyph(app: app))
+    }
+
+    private func fill(_ img: UIImage) -> some View {
+        Image(uiImage: img).resizable().scaledToFill()
+            .frame(width: side, height: side).clipped()
+    }
+
+    /// The face as a square 512 px picture, ready to save as the app's icon.
+    @MainActor static func render(_ look: IconMakerLook, photo: UIImage, cutout: UIImage?, app: CatalogApp, theme: PlugdTheme) -> UIImage? {
+        let r = ImageRenderer(content: IconMakerFace(look: look, photo: photo, cutout: cutout, app: app, theme: theme, side: 512))
+        r.scale = 1
+        return r.uiImage
+    }
+}
+
+/// Pick a look for a photo you chose, see it as a real icon, then save it.
+struct IconMakerSheet: View {
+    let photo: UIImage
+    let app: CatalogApp
+    let theme: PlugdTheme
+    let onSave: (UIImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var look: IconMakerLook = .logo
+    @State private var cutout: UIImage?
+    @State private var lifting = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    IconMakerFace(look: look, photo: photo, cutout: cutout, app: app, theme: theme, side: 150)
+                        .clipShape(RoundedRectangle(cornerRadius: 150 * 0.225, style: .continuous))
+                        .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+                        .padding(.top, 12)
+                    Text(app.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 16) {
+                        ForEach(IconMakerLook.allCases) { l in
+                            Button { Haptics.select(); look = l } label: {
+                                VStack(spacing: 6) {
+                                    IconMakerFace(look: l, photo: photo, cutout: cutout, app: app, theme: theme, side: 76)
+                                        .clipShape(RoundedRectangle(cornerRadius: 76 * 0.225, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 76 * 0.225, style: .continuous)
+                                            .stroke(look == l ? theme.accent : .clear, lineWidth: 3).padding(-4))
+                                        .overlay { if l == .cutout && lifting { ProgressView() } }
+                                    Text(l.title).font(.caption).foregroundStyle(look == l ? .primary : .secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal)
+
+                    Text("The logo is the app's real one when Plugd has it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.bottom, 30)
+            }
+            .background(ScreenBackground(theme: theme))
+            .navigationTitle("Make an icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Use it") {
+                        if let img = IconMakerFace.render(look, photo: photo, cutout: cutout, app: app, theme: theme) {
+                            onSave(img)
+                            Haptics.success()
+                        }
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .task {
+                cutout = await SubjectLift.lift(photo)
+                lifting = false
+            }
+        }
+        .tint(theme.accent)
+        .preferredColorScheme(theme.scheme)
+    }
+}
+
+/// A picked photo, so a sheet can open for it.
+struct IdentifiedPhoto: Identifiable {
+    let id = UUID()
+    let image: UIImage
+}

@@ -345,6 +345,7 @@ struct IconEditSheet: View {
     @State private var link = ""
     @State private var pick: PhotosPickerItem?
     @State private var testResult: String?
+    @State private var makerPhoto: IdentifiedPhoto?
 
     private var theme: PlugdTheme { state.theme }
 
@@ -377,7 +378,7 @@ struct IconEditSheet: View {
                 }
                 Section("Picture") {
                     PhotosPicker(selection: $pick, matching: .images) {
-                        Label("Use my own picture", systemImage: "photo")
+                        Label("Make icon from my photo", systemImage: "wand.and.stars")
                     }
                     if store.photos[app.id] != nil {
                         Button("Use theme icon again", role: .destructive) { store.setPhoto(nil, for: app.id) }
@@ -402,9 +403,13 @@ struct IconEditSheet: View {
                 guard let item else { return }
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        store.setPhoto(img, for: app.id)
+                        makerPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
                     }
+                    pick = nil
                 }
+            }
+            .sheet(item: $makerPhoto) { p in
+                IconMakerSheet(photo: p.image, app: app, theme: theme) { store.setPhoto($0, for: app.id) }
             }
         }
         .tint(theme.accent)
