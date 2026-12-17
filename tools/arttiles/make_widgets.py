@@ -23,7 +23,7 @@ STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everfo
          'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
 PIN = {'auraFarm', 'brainrot', 'crush', 'popArt', 'arcade', 'pixelQuest', 'handheldGreen', 'blockBuilder', 'candyCane',
        'gingerbread', 'vaporwave', 'synthwave84', 'lavaLamp', 'cyberRed', 'tokyoNeon'}
-GLOBE = {'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
+GLOBE = {'silentNight', 'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
 CARD = {'dracula', 'villainHour', 'haunt', 'thunder', 'volcano', 'oneDark', 'gruvbox', 'solarized', 'catppuccin', 'tokyoNight'}
 
 def make_c1(t):
@@ -77,7 +77,8 @@ def make_c2(t, W=900, H=420):
     bg = vignette(grain(bg, 6, s), 0.4)
     tx0_ = 44 if left else W - int(W * 0.58); tx1_ = int(W * 0.58) if left else W - 44
     under = '%02X%02X%02X' % tuple(int(v) for v in np.array(bg)[50:H - 40, tx0_:tx1_].reshape(-1, 3).mean(0))
-    textc = next((c for c in [acc] + sorted(pal, key=lambda c: -contrast(c, under)) if contrast(c, under) >= 4.5),
+    cands = [c for c in [acc] + sorted(pal, key=lambda c: -contrast(c, under)) if (lum(c) > 0.6) == (lum(under) < 0.55)]
+    textc = next((c for c in cands if contrast(c, under) >= 4.5),
                  'FFFFFF' if lum(under) < 0.45 else '111111')
     tx0 = 44 if left else W - int(W * 0.58); tx1 = int(W * 0.58) if left else W - 44
     big = len(lines) == 1
