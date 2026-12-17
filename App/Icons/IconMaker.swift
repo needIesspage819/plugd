@@ -50,7 +50,7 @@ struct IconMakerFace: View {
                 fill(photo)
                 Circle().fill(.ultraThinMaterial)
                     .overlay(glyph.padding(side * 0.045))
-                    .frame(width: side * 0.34, height: side * 0.34)
+                    .frame(width: side * 0.44, height: side * 0.44)
                     .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: side * 0.008))
                     .shadow(color: .black.opacity(0.35), radius: side * 0.02, y: side * 0.01)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -157,4 +157,83 @@ struct IconMakerSheet: View {
 struct IdentifiedPhoto: Identifiable {
     let id = UUID()
     let image: UIImage
+}
+
+/// One photo for every picked app: each icon gets the photo plus its own real logo.
+struct PhotoSetSheet: View {
+    let photo: UIImage
+    @ObservedObject var store: IconStore
+    let theme: PlugdTheme
+    @Environment(\.dismiss) private var dismiss
+    @State private var look: IconMakerLook = .logo
+    @State private var working = false
+    @State private var done = 0
+
+    private let looks: [IconMakerLook] = [.logo, .duo, .badge]
+    private var apps: [CatalogApp] { store.selectedApps }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    Picker("Look", selection: $look) {
+                        ForEach(looks) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 18) {
+                        ForEach(apps.prefix(16)) { app in
+                            VStack(spacing: 5) {
+                                IconMakerFace(look: look, photo: photo, cutout: nil, app: app, theme: theme, side: 62)
+                                    .clipShape(RoundedRectangle(cornerRadius: 62 * 0.225, style: .continuous))
+                                    .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                                Text(store.label(for: app)).font(.system(size: 11)).lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+
+                    if working {
+                        ProgressView(value: Double(done), total: Double(max(apps.count, 1)))
+                            .padding(.horizontal, 30)
+                        Text("Made \(done) of \(apps.count)").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Makes \(apps.count) icons. You can still change any one later.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 16)
+            }
+            .background(ScreenBackground(theme: theme))
+            .navigationTitle("One photo, all icons")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.disabled(working) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Make all") { Task { await makeAll() } }
+                        .fontWeight(.semibold).disabled(working || apps.isEmpty)
+                }
+            }
+        }
+        .tint(theme.accent)
+        .preferredColorScheme(theme.scheme)
+        .interactiveDismissDisabled(working)
+    }
+
+    private func makeAll() async {
+        working = true
+        done = 0
+        let small = PhotoBank.downscale(photo, maxSide: 700)
+        for app in apps {
+            if let img = IconMakerFace.render(look, photo: small, cutout: nil, app: app, theme: theme) {
+                store.setPhoto(img, for: app.id)
+            }
+            done += 1
+            await Task.yield()
+        }
+        Haptics.success()
+        working = false
+        dismiss()
+    }
 }

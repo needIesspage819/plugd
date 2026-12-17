@@ -9,6 +9,8 @@ struct IconsView: View {
     @State private var editing: CatalogApp?
     @State private var showAdd = false
     @State private var showExport = Snapshot.screen == "icons-export"
+    @State private var setPick: PhotosPickerItem?
+    @State private var setPhoto: IdentifiedPhoto?
 
     private var theme: PlugdTheme { state.theme }
     private var style: IconStyle { store.saved.style ?? theme.iconStyle }
@@ -44,6 +46,16 @@ struct IconsView: View {
             .sheet(item: $editing) { app in IconEditSheet(app: app, store: store).environmentObject(state) }
             .sheet(isPresented: $showAdd) { AddAppSheet(store: store).environmentObject(state) }
             .sheet(isPresented: $showExport) { IconExportSheet(store: store).environmentObject(state) }
+            .sheet(item: $setPhoto) { p in PhotoSetSheet(photo: p.image, store: store, theme: theme) }
+            .onChange(of: setPick) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                        setPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
+                    }
+                    setPick = nil
+                }
+            }
         }
         .tint(theme.accent)
     }
@@ -106,6 +118,14 @@ struct IconsView: View {
                 Button("Pick all in this list") {
                     let ids = AppCatalog.filtered(store.allApps, category: category, search: search).map { $0.id }
                     for id in ids where !store.isSelected(id) { store.saved.selected.append(id) }
+                }
+                PhotosPicker(selection: $setPick, matching: .images) {
+                    Label("One photo for all icons", systemImage: "photo.stack")
+                }
+                if !store.photos.isEmpty {
+                    Button("Remove my photo icons", role: .destructive) {
+                        for id in Array(store.photos.keys) { store.setPhoto(nil, for: id) }
+                    }
                 }
                 Button("Clear picks", role: .destructive) { store.saved.selected.removeAll() }
             } label: {
