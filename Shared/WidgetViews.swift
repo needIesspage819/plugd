@@ -143,6 +143,13 @@ struct ChargeLockFace: View {
             HStack(alignment: .center, spacing: 12) {
                 ZStack {
                     Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.55), .clear], center: .center, startRadius: 2, endRadius: 40))
+                    if state.isCharging {
+                        // A ring of light that keeps sweeping round the object while it charges.
+                        Circle()
+                            .strokeBorder(AngularGradient(colors: [theme.accent.opacity(0), theme.accent.opacity(0.15), theme.accent, .white], center: .center), lineWidth: 2.5)
+                            .shadow(color: theme.accent, radius: 5)
+                            .liveRotation(.seconds(3))
+                    }
                     if let img = Cutouts.image(theme, 1) ?? Cutouts.image(theme, 3) {
                         Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
                             .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
@@ -164,11 +171,6 @@ struct ChargeLockFace: View {
                         .font(.system(size: 42, weight: .heavy, design: theme.fontDesign))
                         .monospacedDigit().foregroundStyle(.white)
                         .shadow(color: theme.accent.opacity(0.6), radius: 8)
-                    if state.isCharging {
-                        (Text("Full at ") + Text(state.fullAt, style: .time))
-                            .font(.system(size: 12, weight: .medium, design: theme.fontDesign))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
                 }
                 Spacer(minLength: 0)
                 if state.isCharging {
@@ -195,9 +197,17 @@ struct ChargeLockFace: View {
             .scaleEffect(x: 1, y: 1.6, anchor: .center)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .background(
-            LinearGradient(colors: [Color(hex: theme.palette.first ?? "000000").opacity(0.55), .black.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        )
+        .background {
+            ZStack {
+                // The theme's own photo, softened, so the Lock Screen card feels like part of the theme.
+                if let img = theme.widgetPhoto(0) {
+                    Image(uiImage: img).resizable().scaledToFill().blur(radius: 10).opacity(0.75)
+                }
+                LinearGradient(colors: [Color(hex: theme.palette.first ?? "000000").opacity(0.7), .black.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                if state.isCharging { LiveAmbient(theme: theme, strength: 0.7) }
+            }
+            .clipped()
+        }
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(theme.accent.opacity(0.35), lineWidth: 1))
     }
 }
