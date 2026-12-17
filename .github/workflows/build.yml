@@ -14,7 +14,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  widgets16:
+    # Widgets built with Xcode 16, where the live clock-hand effect still exists. If this fails, the IPA
+    # keeps the Xcode 26 widgets (clocks still tick through the hand fonts, other motion is still).
+    runs-on: macos-15
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode 16
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_16*.app | grep -v beta | sort -V | tail -1)
+          echo "X16=$X" >> $GITHUB_ENV
+          echo "Using $X"
+
+      - name: Probe live clock effect
+        run: |
+          SDK=$(DEVELOPER_DIR=$X16/Contents/Developer xcrun --sdk iphoneos --show-sdk-path)
+          if DEVELOPER_DIR=$X16/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
+            echo "::notice title=Xcode 16 probe::clock effect OK in $X16"
+          else
+            echo "::error title=Xcode 16 probe::$(grep -m1 error: probe.txt)"; exit 1
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make Xcode project
+        run: xcodegen generate
+
+      - name: Build widgets with Xcode 16
+        run: |
+          tools/build_widgets_x16.sh "$X16" ${{ github.run_number }}
+          ditto -c -k --keepParent widgets-x16/PlugdWidgets.appex widgets-x16.zip
+
+      - name: Show errors
+        if: failure()
+        run: |
+          ERRS=$(grep -E "error:" x16.log | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -40)
+          MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\n','%0A'))")
+          echo "::error title=Xcode 16 widget errors::$MSG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widgets-x16
+          path: widgets-x16.zip
+
   build:
+    needs: widgets16
+    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -26,19 +76,6 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-
-      - name: Probe live clock effect on each Xcode
-        continue-on-error: true
-        run: |
-          for X in $(ls -d /Applications/Xcode*.app | sort -V); do
-            SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
-            V=$(DEVELOPER_DIR=$X/Contents/Developer xcodebuild -version 2>/dev/null | head -1)
-            if DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
-              echo "PROBE $X $V : clock OK"
-            else
-              echo "PROBE $X $V : clock FAIL $(grep -m1 error: probe.txt)"
-            fi
-          done
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -77,10 +114,24 @@ jobs:
             echo "::warning title=Build warnings::$MSG"
           fi
 
+      - name: Get Xcode 16 widgets
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: widgets-x16
+          path: x16dl
+
       - name: Pack IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
+          if [ -f x16dl/widgets-x16.zip ]; then
+            rm -rf Payload/Plugd.app/PlugIns/PlugdWidgets.appex
+            ditto -x -k x16dl/widgets-x16.zip Payload/Plugd.app/PlugIns/
+            echo "::notice title=Live widgets::IPA uses the Xcode 16 widgets (smooth live motion)"
+          else
+            echo "::warning title=Live widgets::No Xcode 16 widgets, IPA uses Xcode 26 widgets (clocks tick, other motion still)"
+          fi
           ls Payload/Plugd.app/PlugIns || true
           zip -qry Plugd.ipa Payload
           ls -lh Plugd.ipa
@@ -139,6 +190,7 @@ jobs:
           for s in home themes theme-detail icons walls charging; do
             shoot "$s" tokyoNeon
           done
+          shoot clocks northPole 5
           for t in northPole tokyoNeon brainrot citySnow skiLodge borealis sakuraNight milkyWay candyCane volcano koiPond cherryBlossom; do
             shoot preview-home "$t"
           done

@@ -66,6 +66,15 @@ struct RootView: View {
         ZStack(alignment: .top) {
             if Snapshot.screen == "preview-home" {
                 ZStack { ThemeArt(theme: t); HomeScreenMock(theme: t, showWallpaper: false) }.ignoresSafeArea()
+            } else if Snapshot.screen == "clocks" {
+                // CI check for the live clock fonts: two faces and the raw timer text.
+                VStack(spacing: 24) {
+                    ClockFace(theme: t, date: .now).frame(width: 300, height: 300)
+                    AlarmClockFace(theme: t, date: .now).frame(width: 260, height: 260)
+                    Text(TickHand.reference, style: .timer).font(.title3.monospacedDigit()).foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
             } else if Snapshot.screen == "preview-lock" {
                 ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {

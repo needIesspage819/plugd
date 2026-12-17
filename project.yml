@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.6.82"
+    MARKETING_VERSION: "0.6.83"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -36,6 +36,9 @@ targets:
       - path: Resources/Cutouts
         type: folder
         buildPhase: resources
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
@@ -44,6 +47,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
+        UIAppFonts:
+          - Fonts/PlugdHour.ttf
+          - Fonts/PlugdMinute.ttf
+          - Fonts/PlugdSecond.ttf
         UIApplicationSupportsIndirectInputEvents: true
         NSPhotoLibraryAddUsageDescription: Plugd saves wallpapers to your Photos.
         UISupportedInterfaceOrientations:
@@ -66,6 +73,9 @@ targets:
     sources:
       - Widgets
       - Shared
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
     info:
       path: Widgets/Info.plist
       properties:
@@ -74,6 +84,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts:
+          - Fonts/PlugdHour.ttf
+          - Fonts/PlugdMinute.ttf
+          - Fonts/PlugdSecond.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.plugd.app.widgets

@@ -25,8 +25,18 @@ extension View {
     /// Turns the view a full circle once per `period`, animated live by the system (also inside widgets).
     @ViewBuilder
     func liveRotation(_ period: LivePeriod, anchor: UnitPoint = .center) -> some View {
-        // The clock-hand effect that turned views live was removed from the iOS 26.5 SDK, so this is still for now.
+        #if LIVE_CLOCK
+        // Only in the widgets built with Xcode 16: no Xcode 26 SDK has this effect any more.
+        switch period {
+        case .seconds(let t): _clockHandRotationEffect(.custom(t), in: .current, anchor: anchor)
+        case .secondHand: _clockHandRotationEffect(.secondHand, in: .current, anchor: anchor)
+        case .minuteHand: _clockHandRotationEffect(.minuteHand, in: .current, anchor: anchor)
+        case .hourHand: _clockHandRotationEffect(.hourHand, in: .current, anchor: anchor)
+        }
+        #else
+        // Xcode 26 build: still. Clock faces use TickHand instead, which ticks live.
         self
+        #endif
     }
 }
 

@@ -50,6 +50,7 @@ struct ClockFace: View {
                     .rotationEffect(.degrees(Double(i) * 30))
             }
             // Live hands: the system turns them every frame, so the clock is always right and the second hand sweeps.
+            #if LIVE_CLOCK
             hand(length: side * 0.25, width: side * 0.05, color: .white).liveRotation(.hourHand)
             hand(length: side * 0.36, width: side * 0.03, color: .white).liveRotation(.minuteHand)
             ZStack {
@@ -58,6 +59,11 @@ struct ClockFace: View {
             }
             .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
             .liveRotation(.secondHand)
+            #else
+            TickHand(kind: .hour, size: side).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            TickHand(kind: .minute, size: side).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            TickHand(kind: .second, size: side, color: theme.accent).shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+            #endif
             Circle().fill(theme.accent).frame(width: side * 0.09)
                 .overlay(Circle().fill(.white).frame(width: side * 0.03))
         }

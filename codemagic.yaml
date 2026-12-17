@@ -22,10 +22,20 @@ workflows:
             CURRENT_PROJECT_VERSION=$BUILD_NUMBER CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
           test ${PIPESTATUS[0]} -eq 0
+      - name: Live widgets with Xcode 16
+        script: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode*16.*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$X" ]; then tools/build_widgets_x16.sh "$X" $BUILD_NUMBER || echo "Xcode 16 widgets failed, keeping Xcode 26 ones"; else echo "No Xcode 16 here"; fi
       - name: Pack IPA
         script: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
+          if [ -d widgets-x16/PlugdWidgets.appex ]; then
+            rm -rf Payload/Plugd.app/PlugIns/PlugdWidgets.appex
+            cp -R widgets-x16/PlugdWidgets.appex Payload/Plugd.app/PlugIns/
+            echo "Using Xcode 16 widgets (live motion)"
+          fi
           zip -qry Plugd.ipa Payload
       - name: Simulator app for Appetize
         script: |
