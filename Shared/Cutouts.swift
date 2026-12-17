@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...24 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...25 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -345,6 +345,87 @@ struct ShelfWallFace: View {
     private func stand<V: View>(_ v: V, w: CGFloat, aspect: CGFloat, cx: CGFloat, foot: CGFloat, at: CGFloat) -> some View {
         let h = w * aspect
         return v.frame(width: w, height: h).position(x: cx, y: foot - at * h + h / 2)
+    }
+}
+
+/// Neon sign clock (medium widget): a glowing neon tube clock on a clear acrylic plate, hung on the theme's
+/// own wall (`_c25`: red brick, painted brick, dark brick or concrete) with its cord running off the edge.
+/// Taps cycle the tube colour.
+struct NeonSignFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var taps = 0
+
+    var tube: Color {
+        let pick = [theme.accentHex, theme.palette[min(2, theme.palette.count - 1)], "FF3D9A", "3DF5FF", "FFD23D"]
+        return Color(hex: pick[taps % pick.count])
+    }
+
+    var symbol: String {
+        let key = (theme.id + " " + theme.tags.joined(separator: " ") + " " + theme.vibe).lowercased()
+        let map: [(String, String)] = [("christmas", "snowflake"), ("snow", "snowflake"), ("winter", "snowflake"),
+            ("rose", "heart"), ("love", "heart"), ("valentine", "heart"), ("money", "dollarsign"), ("cash", "dollarsign"),
+            ("music", "music.note"), ("space", "moon.stars"), ("night", "moon.stars"), ("moon", "moon.stars"),
+            ("fire", "flame"), ("ember", "flame"), ("game", "gamecontroller"), ("pixel", "gamecontroller"),
+            ("ocean", "drop"), ("beach", "sun.max"), ("summer", "sun.max"), ("spider", "bolt"), ("hero", "bolt")]
+        return map.first { key.contains($0.0) }?.1 ?? "sparkles"
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height
+            ZStack {
+                if let wall = Cutouts.image(theme, 25) {
+                    Image(uiImage: wall).resizable().scaledToFill().widgetAccentedRenderingMode(.fullColor)
+                        .frame(width: W, height: H).clipped()
+                } else {
+                    Color(hex: "2A2326")
+                }
+                // Room lights off, so the tubes carry the scene even on a pale wall.
+                Color.black.opacity(theme.isDark ? 0.25 : 0.42)
+                // Light the tubes throw on the wall.
+                RadialGradient(colors: [tube.opacity(0.55), tube.opacity(0.12), .clear],
+                               center: .center, startRadius: 0, endRadius: W * 0.55)
+                    .blendMode(.screen)
+                // Cord from the plate's corner off the bottom edge.
+                Path { p in
+                    p.move(to: CGPoint(x: W * 0.80, y: H * 0.80))
+                    p.addCurve(to: CGPoint(x: W * 0.93, y: H + 4),
+                               control1: CGPoint(x: W * 0.82, y: H * 0.98), control2: CGPoint(x: W * 0.90, y: H * 0.86))
+                }
+                .stroke(Color.black.opacity(0.85), style: StrokeStyle(lineWidth: max(1.5, W * 0.006), lineCap: .round))
+                .shadow(color: .black.opacity(0.4), radius: 2, x: 2, y: 3)
+                // Clear acrylic plate with four chrome standoffs.
+                RoundedRectangle(cornerRadius: H * 0.08, style: .continuous)
+                    .fill(.white.opacity(0.07))
+                    .overlay(RoundedRectangle(cornerRadius: H * 0.08, style: .continuous).strokeBorder(.white.opacity(0.28), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.35), radius: 4, x: 3, y: 5)
+                    .frame(width: W * 0.78, height: H * 0.66)
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .fill(LinearGradient(colors: [.white, Color(hex: "8A8F98")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: H * 0.055, height: H * 0.055)
+                        .shadow(color: .black.opacity(0.5), radius: 1.5, x: 1, y: 2)
+                        .position(x: W * (i % 2 == 0 ? 0.15 : 0.85), y: H * (i < 2 ? 0.21 : 0.79))
+                }
+                HStack(spacing: W * 0.035) {
+                    neon(Image(systemName: symbol).font(.system(size: H * 0.26, weight: .light)))
+                    neon(Text(date, style: .time).font(.system(size: H * 0.30, weight: .light, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5))
+                }
+                .frame(width: W * 0.70)
+            }
+            .frame(width: W, height: H)
+        }
+    }
+
+    /// A lit glass tube: a pale core with the colour glowing around it in layers.
+    private func neon<V: View>(_ v: V) -> some View {
+        v.foregroundStyle(Color.white.opacity(0.92))
+            .shadow(color: tube, radius: 1.5)
+            .shadow(color: tube, radius: 4)
+            .shadow(color: tube.opacity(0.9), radius: 10)
+            .shadow(color: tube.opacity(0.6), radius: 22)
     }
 }
 

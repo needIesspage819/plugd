@@ -29,6 +29,7 @@ struct ExtraWidgets: WidgetBundle {
         HabitJarWidget()
         SnowGlobeWidget()
         ShelfWallWidget()
+        NeonSignWidget()
     }
 }
 
@@ -671,6 +672,23 @@ struct ShelfWallWidget: Widget {
         .configurationDisplayName("Shelf wall")
         .description("Two shelves with a TV, a snow globe and a record player in your theme. Tap to change the channel.")
         .supportedFamilies([.systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+/// A neon tube clock on the theme's own wall. Tap to change the tube colour.
+struct NeonSignWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdNeonSign", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+            Button(intent: TapIntent(kind: "neon")) {
+                NeonSignFace(theme: e.theme, date: e.date, taps: TapStore.count("neon"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { Color.black }
+        }
+        .configurationDisplayName("Neon sign")
+        .description("A glowing neon clock hung on a brick or concrete wall in your theme. Tap it to change the colour.")
+        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
 }
