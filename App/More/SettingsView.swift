@@ -29,7 +29,7 @@ struct SettingsView: View {
                 Section("Widgets") {
                     WidgetGallery(theme: t)
                         .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
-                    Text("Long-press your Home Screen › Edit › Add Widget › Plugd. Pick a theme in each widget's settings.")
+                    Text("Long-press your Home Screen › Edit › Add Widget › Plugd. Pick a theme in each widget's settings. For a floating Sticker: set the theme's wallpaper, then in the Sticker's settings pick its spot under Blend with wallpaper (nudge if the edge shows).")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -156,6 +156,7 @@ struct WidgetGallery: View {
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }
                 tile("Art", 158, art: true) { ArtFace(theme: theme, date: Date()) }
                 tile("Sticker", 158) { StickerFace(theme: theme) }
+                if Cutouts.image(theme, 3) != nil { tile("Pop-out", 158) { StickerFace(theme: theme, variant: 3) } }
                 if let img = Cutouts.image(theme, 2) {
                     tile("Art tile", 338) { Image(uiImage: img).resizable().scaledToFill().padding(-16) }
                 }

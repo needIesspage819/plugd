@@ -51,6 +51,12 @@ def make_c1(t):
     c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else grab_cut(big)
     return sticker(c) if m == 'stk' else drop_shadow(c)
 
+def make_c3(t):
+    """Pop-out: the real photo in a frame, its subject breaking out over the top."""
+    src, m, *_ = spec.S[t]; big = up(photo(src), 1.7)
+    c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else (ink_cut(big) if m == 'ink' else grab_cut(big))
+    return pop_out(big, c)
+
 def rounded(im, r):
     m = Image.new('L', im.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, im.width - 1, im.height - 1), r, fill=255)
     im = im.convert('RGBA'); im.putalpha(m); return im
@@ -159,4 +165,7 @@ if __name__ == '__main__':
     for t in ids:
         make_c1(t).save(os.path.join(OUT, t + '_c1.webp'), 'WEBP', quality=84, method=5)
         pick_layout(t)(t).save(os.path.join(OUT, t + '_c2.webp'), 'WEBP', quality=84, method=5)
+        if spec.S[t][1] in ('grab', 'grabr', 'stk', 'ink'):
+            c3 = make_c3(t)
+            if c3 is not None: c3.save(os.path.join(OUT, t + '_c3.webp'), 'WEBP', quality=84, method=5)
         print(t, flush=True)

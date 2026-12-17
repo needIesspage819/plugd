@@ -17,8 +17,10 @@ enum Cutouts {
 /// Floating real-photo object for a theme (widget + in-app preview).
 struct StickerFace: View {
     let theme: PlugdTheme
+    /// 1 = floating object, 3 = pop-out frame (falls back to 1 when a theme has none).
+    var variant: Int = 1
     var body: some View {
-        if let img = Cutouts.image(theme, 1) {
+        if let img = Cutouts.image(theme, variant) ?? Cutouts.image(theme, 1) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                 .padding(6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

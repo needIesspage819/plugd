@@ -138,7 +138,7 @@ struct ArtWidget: Widget {
 struct StickerWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdSticker", intent: StickerIntent.self, provider: StickerProvider()) { e in
-            StickerFace(theme: e.theme)
+            StickerFace(theme: e.theme, variant: e.pop ? 3 : 1)
                 .containerBackground(for: .widget) { StickerBackground(entry: e) }
         }
         .configurationDisplayName("Sticker")

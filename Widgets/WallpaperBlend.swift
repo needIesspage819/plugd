@@ -35,6 +35,7 @@ struct StickerIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Sticker"
     static var description = IntentDescription("Pick the theme, and where the widget sits to make it see-through.")
     @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Pop-out frame", default: false) var pop: Bool
     @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
     @Parameter(title: "Nudge right", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeX: Int
     @Parameter(title: "Nudge down", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeY: Int
@@ -64,13 +65,13 @@ struct WallpaperSlice: View {
 }
 
 struct StickerProvider: AppIntentTimelineProvider {
-    struct Entry: TimelineEntry { let date: Date; let theme: PlugdTheme; let spot: WidgetSpot; let nudge: CGSize }
+    struct Entry: TimelineEntry { let date: Date; let theme: PlugdTheme; let spot: WidgetSpot; let nudge: CGSize; var pop = false }
     func placeholder(in context: Context) -> Entry { Entry(date: .now, theme: ThemeLibrary.fallback, spot: .off, nudge: .zero) }
     func snapshot(for c: StickerIntent, in context: Context) async -> Entry { entry(c) }
     func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> { Timeline(entries: [entry(c)], policy: .never) }
     private func entry(_ c: StickerIntent) -> Entry {
         Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current,
-              spot: c.spot, nudge: CGSize(width: c.nudgeX, height: c.nudgeY))
+              spot: c.spot, nudge: CGSize(width: c.nudgeX, height: c.nudgeY), pop: c.pop)
     }
 }
 

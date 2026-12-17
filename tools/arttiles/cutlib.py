@@ -312,3 +312,33 @@ def film_strip(photo, size=512, tilt=-8, frames=3):
     strip.putalpha(holes)
     strip = strip.rotate(tilt, Image.BICUBIC, expand=True)
     return drop_shadow(strip, blur=0.03, off=0.025, op=0.55, size=size)
+
+def pop_out(photo, cut, border=12, radius=26, size=512, top_at=0.42, tilt=0):
+    """Pop-out frame: the real photo sits in a rounded frame and its subject breaks out over the top edge."""
+    from PIL import ImageDraw
+    W, H = photo.size; al = np.array(cut.split()[3])
+    ys, xs = np.where(al > 40)
+    if not len(ys): return None
+    y0, y1 = ys.min(), ys.max(); x0, x1 = xs.min(), xs.max()
+    ft = int(y0 + (y1 - y0) * top_at)                         # frame top: subject's upper part pokes out
+    fx0, fx1 = max(0, x0 - int(0.12 * W)), min(W, x1 + int(0.12 * W)); fy1 = H
+    pad = border + 40; CW, CH = W + 2 * pad, H + 2 * pad
+    out = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
+    fr = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); d = ImageDraw.Draw(fr)
+    d.rounded_rectangle((pad + fx0 - border, pad + ft - border, pad + fx1 + border, pad + fy1 + border), radius + border, fill=(250, 250, 248, 255))
+    m = Image.new('L', (CW, CH), 0); ImageDraw.Draw(m).rounded_rectangle((pad + fx0, pad + ft, pad + fx1, pad + fy1), radius, fill=255)
+    ph = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); ph.paste(photo.convert('RGB'), (pad, pad)); fr.paste(ph, (0, 0), m)
+    # frame shadow
+    sh = fr.split()[3].filter(ImageFilter.GaussianBlur(14)).point(lambda v: int(v * 0.5))
+    shl = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); shl.putalpha(sh)
+    out.alpha_composite(shl, (0, 10)); out.alpha_composite(fr)
+    # the subject on top, only above (and a little into) the frame so the photo inside stays untouched
+    c = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); c.paste(cut, (pad, pad))
+    # the cut-out matches the framed photo pixel for pixel, so it can be drawn whole; only its shadow
+    # is kept to the part outside the frame, or it would darken the photo under the frame's top edge
+    csh = np.array(c.split()[3].filter(ImageFilter.GaussianBlur(10)), np.float32) * 0.45
+    csh *= np.clip((pad + ft - border - np.arange(CH) + 6) / 12.0, 0, 1)[:, None]
+    cs = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); cs.putalpha(Image.fromarray(csh.astype(np.uint8)))
+    out.alpha_composite(cs, (0, 8)); out.alpha_composite(c)
+    if tilt: out = out.rotate(tilt, Image.BICUBIC, expand=True)
+    return drop_shadow(out, blur=0.0, off=0.0, op=0.0, size=size)
