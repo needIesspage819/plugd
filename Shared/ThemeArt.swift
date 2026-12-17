@@ -19,6 +19,8 @@ struct ThemeArt: View {
     static let objectLock = 9
     /// Object placed high so iOS's Lock Screen depth effect can lift it over the clock.
     static let objectDepth = 10
+    /// objectDepth with a mock clock behind the object, for in-app previews only.
+    static let objectDepthPreview = 11
     let theme: PlugdTheme
     var style: WallStyle? = nil
     var variant: Int = 0
@@ -27,8 +29,8 @@ struct ThemeArt: View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
             ZStack {
-                if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
-                    ObjectLockArt(theme: theme, object: obj, size: geo.size, depth: variant == ThemeArt.objectDepth)
+                if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth || variant == ThemeArt.objectDepthPreview, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                    ObjectLockArt(theme: theme, object: obj, size: geo.size, depth: variant != ThemeArt.objectLock, clock: variant == ThemeArt.objectDepthPreview)
                 } else if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant) {
                     PhotoArt(image: img, theme: theme, variant: theme.wallPhotos.count > variant ? 0 : variant)
                 } else {
@@ -710,6 +712,7 @@ private struct ObjectLockArt: View {
     let object: UIImage
     let size: CGSize
     var depth = false
+    var clock = false
     var body: some View {
         let w = size.width, h = size.height
         let cy = depth ? 0.45 : 0.63, mh = depth ? 0.44 : 0.4, mw = depth ? 0.92 : 0.8
@@ -727,6 +730,10 @@ private struct ObjectLockArt: View {
                 .blur(radius: 30)
             Ellipse().fill(.black.opacity(0.35)).frame(width: w * 0.5, height: w * 0.06).blur(radius: 12)
                 .position(x: w / 2, y: h * cy + min(w * mw * object.size.height / max(object.size.width, 1), h * mh) / 2 + h * 0.02)
+            if clock {
+                Text("9:41").font(.system(size: w * 0.3, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.92))
+                    .position(x: w / 2, y: h * 0.21)
+            }
             Image(uiImage: object).resizable().scaledToFit()
                 .frame(maxWidth: w * mw, maxHeight: h * mh)
                 .shadow(color: .black.opacity(0.4), radius: 18, y: 12)

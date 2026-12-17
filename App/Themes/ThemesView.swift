@@ -283,8 +283,8 @@ struct ThemeDetailView: View {
                     section("Wallpapers", action: nil, run: {}) {
                         HStack(spacing: 12) {
                             wallThumb("Home") { ThemeArt(theme: t) }
-                            wallThumb("Lock") { ThemeArt(theme: t, variant: Cutouts.image(t, 1) != nil ? ThemeArt.objectLock : 1) }
-                            wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20) }
+                            wallThumb("Lock") { ThemeArt(theme: t, variant: Cutouts.image(t, 1) != nil ? ThemeArt.objectDepthPreview : 1) }
+                            wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20, object: Cutouts.image(t, 1) != nil) }
                         }
                     }
 
