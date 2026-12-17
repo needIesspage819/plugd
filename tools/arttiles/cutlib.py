@@ -313,7 +313,7 @@ def film_strip(photo, size=512, tilt=-8, frames=3):
     strip = strip.rotate(tilt, Image.BICUBIC, expand=True)
     return drop_shadow(strip, blur=0.03, off=0.025, op=0.55, size=size)
 
-def pop_out(photo, cut, border=12, radius=26, size=512, top_at=0.42, tilt=0):
+def pop_out(photo, cut, border=6, radius=18, size=512, top_at=0.42, tilt=0, frame_col=(250, 250, 248), backdrop=None):
     """Pop-out frame: the real photo sits in a rounded frame and its subject breaks out over the top edge."""
     from PIL import ImageDraw
     W, H = photo.size; al = np.array(cut.split()[3])
@@ -325,9 +325,16 @@ def pop_out(photo, cut, border=12, radius=26, size=512, top_at=0.42, tilt=0):
     pad = border + 40; CW, CH = W + 2 * pad, H + 2 * pad
     out = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
     fr = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); d = ImageDraw.Draw(fr)
-    d.rounded_rectangle((pad + fx0 - border, pad + ft - border, pad + fx1 + border, pad + fy1 + border), radius + border, fill=(250, 250, 248, 255))
+    d.rounded_rectangle((pad + fx0 - border, pad + ft - border, pad + fx1 + border, pad + fy1 + border), radius + border, fill=tuple(frame_col) + (255,))
     m = Image.new('L', (CW, CH), 0); ImageDraw.Draw(m).rounded_rectangle((pad + fx0, pad + ft, pad + fx1, pad + fy1), radius, fill=255)
-    ph = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); ph.paste(photo.convert('RGB'), (pad, pad)); fr.paste(ph, (0, 0), m)
+    ph = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
+    bgpx = np.array(photo.convert('L'), np.float32)[ft:, fx0:fx1][al[ft:, fx0:fx1] < 40]
+    if backdrop is not None and bgpx.size and bgpx.std() < 32:   # flat studio backdrop: put a real scene behind instead
+        bd = ImageOps.fit(backdrop.convert('RGB'), photo.size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))
+        ph.paste(bd, (pad, pad))
+    else:
+        ph.paste(photo.convert('RGB'), (pad, pad))
+    fr.paste(ph, (0, 0), m)
     # frame shadow
     sh = fr.split()[3].filter(ImageFilter.GaussianBlur(14)).point(lambda v: int(v * 0.5))
     shl = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); shl.putalpha(sh)
@@ -342,3 +349,16 @@ def pop_out(photo, cut, border=12, radius=26, size=512, top_at=0.42, tilt=0):
     out.alpha_composite(cs, (0, 8)); out.alpha_composite(c)
     if tilt: out = out.rotate(tilt, Image.BICUBIC, expand=True)
     return drop_shadow(out, blur=0.0, off=0.0, op=0.0, size=size)
+
+def bill_fan(bill, n=5, size=512, spread=11):
+    """A fanned stack of real bills, like cash spread in a hand."""
+    b = bill.convert('RGBA'); w = 460; b = b.resize((w, int(w * b.height / b.width)), Image.LANCZOS)
+    C = 900; out = Image.new('RGBA', (C, C), (0, 0, 0, 0))
+    for i in range(n):
+        ang = (i - (n - 1) / 2) * spread
+        layer = Image.new('RGBA', (C, C), (0, 0, 0, 0)); layer.paste(b, ((C - w) // 2, C // 2 - b.height // 2 - 160))
+        sh = layer.split()[3].filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.35))
+        shl = Image.new('RGBA', (C, C), (0, 0, 0, 0)); shl.putalpha(sh)
+        out.alpha_composite(shl.rotate(ang, Image.BICUBIC, center=(C // 2, C // 2 + 120)), (4, 6))
+        out.alpha_composite(layer.rotate(ang, Image.BICUBIC, center=(C // 2, C // 2 + 120)))
+    return drop_shadow(out, blur=0.03, off=0.02, op=0.45, size=size)

@@ -55,7 +55,7 @@ S = {
  'nightOwl':      ('nightOwl_w1','grab',None,'nightOwl_w3',['NIGHT','OWL'],'anton'),
  'nord':          ('nord_w2','pol','northbound','nord_w1',['NORTH','BOUND'],'bebas'),
  'northPole':     ('northPole_w2','pol','let it snow','northPole_w1',['let it','snow'],'serifi'),
- 'oceanDeep':     ('oceanDeep_w1','pol','deep blue','oceanDeep_w3',['DEEP','END'],'anton'),
+ 'oceanDeep':     ('oceanDeep_w1','pol','deep blue','oceanDeep',['DEEP','END'],'anton'),
  'oneDark':       ('oneDark_w2','pol','dark mode','oneDark_w3',['DARK','MODE'],'vt'),
  'paperWhite':    ('paperWhite_w1','grab',None,'paperWhite_w3',['less is','more'],'serifi'),
  'pixelQuest':    ('pixelQuest_w1','pol','player one','pixelQuest_w3',['LEVEL','UP'],'press'),

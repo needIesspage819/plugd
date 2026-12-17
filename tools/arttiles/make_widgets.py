@@ -39,6 +39,7 @@ def make_c1(t):
             c = COL.get(t, {}); return pin(im, rim=min(c.get('pal', ['1A1A1A']), key=lum))
         if t in GLOBE:
             c = COL.get(t, {}); return snow_globe(im, base='4A2716', trim_c=c.get('acc', 'D8B25A'), seed=seed(t))
+        if t == 'goldRush': return bill_fan(photo('$BILL'))
         if t in PORT: return porthole(im)
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
         if t in FILM: return film_strip(im, tilt=tilt)
@@ -55,7 +56,8 @@ def make_c3(t):
     """Pop-out: the real photo in a frame, its subject breaking out over the top."""
     src, m, *_ = spec.S[t]; big = up(photo(src), 1.7)
     c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else (ink_cut(big) if m == 'ink' else grab_cut(big))
-    return pop_out(big, c)
+    pal = COL.get(t, {}).get('pal', ['111111', 'FFFFFF']); fc = hx(max(pal, key=lum)) if lum(max(pal, key=lum)) > 0.7 else (246, 244, 238)
+    return pop_out(big, c, frame_col=fc, backdrop=photo(spec.S[t][3]))
 
 def rounded(im, r):
     m = Image.new('L', im.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, im.width - 1, im.height - 1), r, fill=255)
