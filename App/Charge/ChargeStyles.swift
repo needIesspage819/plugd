@@ -16,6 +16,7 @@ struct ChargeAnimation: View {
             case .rings: RingsCharge(theme: theme, level: level, t: t)
             case .digits: DigitsCharge(theme: theme, level: level, t: t)
             case .bars: BarsCharge(theme: theme, level: level, t: t)
+            case .object: ObjectCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -165,6 +166,67 @@ private struct BarsCharge: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
+        }
+    }
+}
+
+/// The theme's real photo object floats and fills with colour from the bottom up as the battery charges.
+private struct ObjectCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let bob = sin(t * 1.3) * s * 0.025
+            let tilt = sin(t * 0.9) * 3
+            ZStack {
+                // halo that grows with the level
+                Circle()
+                    .fill(RadialGradient(colors: [theme.accent.opacity(0.55), theme.accent.opacity(0)], center: .center, startRadius: 4, endRadius: s * 0.5))
+                    .frame(width: s * (0.7 + level * 0.35), height: s * (0.7 + level * 0.35))
+                    .scaleEffect(1 + sin(t * 2.1) * 0.03)
+                if let img = Cutouts.image(theme, 1) {
+                    ZStack {
+                        // uncharged part: dim and grey
+                        Image(uiImage: img).resizable().scaledToFit()
+                            .saturation(0).brightness(-0.25).opacity(0.55)
+                        // charged part: full colour, revealed from the bottom
+                        Image(uiImage: img).resizable().scaledToFit()
+                            .mask(alignment: .bottom) {
+                                GeometryReader { m in
+                                    VStack(spacing: 0) {
+                                        Spacer(minLength: 0)
+                                        LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .init(x: 0.5, y: 0.08))
+                                            .frame(height: m.size.height * min(1, level + 0.04))
+                                    }
+                                }
+                            }
+                            .shadow(color: theme.accent.opacity(0.5 * level), radius: 18)
+                    }
+                    .frame(width: s * 0.78, height: s * 0.78)
+                    .rotationEffect(.degrees(tilt))
+                    .offset(y: bob)
+                    // ground shadow
+                    Ellipse().fill(.black.opacity(0.28)).frame(width: s * 0.42, height: s * 0.05).blur(radius: 8)
+                        .scaleEffect(1 - bob / (s * 0.2))
+                        .offset(y: s * 0.44)
+                } else {
+                    OrbCharge(theme: theme, level: level, t: t)
+                }
+                // sparkles rising through the object
+                Canvas { ctx, size in
+                    for i in 0..<18 {
+                        let seed = Double(i) * 7.31
+                        let x = (sin(seed) * 0.5 + 0.5) * size.width * 0.7 + size.width * 0.15
+                        let p = (t * (0.08 + (cos(seed) * 0.5 + 0.5) * 0.1) + Double(i) * 0.173).truncatingRemainder(dividingBy: 1)
+                        let y = size.height * (0.9 - p * 0.85)
+                        let r = 1.5 + (sin(seed * 2) * 0.5 + 0.5) * 2.5
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                                 with: .color(.white.opacity(0.7 * sin(p * .pi))))
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .frame(width: g.size.width, height: g.size.height)
         }
     }
 }

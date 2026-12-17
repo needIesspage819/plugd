@@ -50,7 +50,7 @@ enum WallStyle: String, CaseIterable, Codable, Identifiable {
 }
 
 enum ChargeStyle: String, CaseIterable, Codable, Identifiable {
-    case liquid, orb, rings, digits, bars
+    case liquid, orb, rings, digits, bars, object
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -59,6 +59,7 @@ enum ChargeStyle: String, CaseIterable, Codable, Identifiable {
         case .rings: return "Rings"
         case .digits: return "Big Digits"
         case .bars: return "Equalizer"
+        case .object: return "Floating Object"
         }
     }
     var symbol: String {
@@ -68,6 +69,7 @@ enum ChargeStyle: String, CaseIterable, Codable, Identifiable {
         case .rings: return "circle.circle"
         case .digits: return "textformat.123"
         case .bars: return "chart.bar.fill"
+        case .object: return "sparkles"
         }
     }
 }
