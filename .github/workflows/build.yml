@@ -133,6 +133,11 @@ jobs:
           shoot icons northPole
           shoot walls borealis
           shoot photo-icons neonVolt 7
+          if git log -1 --pretty=%B | grep -q '\[allshots\]'; then
+            for t in $(ls Resources/Photos/*.jpg | xargs -n1 basename | sed 's/\.jpg$//' | grep -v _ | sort -u); do
+              shoot preview-home "$t" 3
+            done
+          fi
           ls -l shots
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 

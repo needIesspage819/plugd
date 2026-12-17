@@ -187,7 +187,7 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     }
     /// Square photos for widgets; falls back to the theme's other photos.
     func widgetPhoto(_ n: Int) -> UIImage? {
-        let p = widgetPhotos; guard !p.isEmpty else { return photo(n + 1) }
+        let p = widgetPhotos; guard !p.isEmpty else { return (photos?.count ?? 0) > 1 ? photo(n + 1) : nil }
         return PhotoBank.image(p[n % p.count])
     }
     func photo(_ n: Int) -> UIImage? {

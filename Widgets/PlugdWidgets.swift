@@ -117,7 +117,12 @@ struct ArtWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
             ArtFace(theme: e.theme, date: e.date)
-                .containerBackground(for: .widget) { ThemeArt(theme: e.theme) }
+                .containerBackground(for: .widget) {
+                    // A widget photo, never the wallpaper itself, so it doesn't vanish into the home screen.
+                    let n = Calendar.current.component(.hour, from: e.date)
+                    if let img = e.theme.widgetPhoto(n) { PhotoArt(image: img, theme: e.theme, variant: 0) }
+                    else { ThemeArt(theme: e.theme, variant: 2) }
+                }
         }
         .configurationDisplayName("Theme art")
         .description("Your theme's art with the time.")
