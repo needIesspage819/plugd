@@ -200,11 +200,19 @@ struct ChargeLockFace: View {
         .background {
             ZStack {
                 // The theme's own photo, softened, so the Lock Screen card feels like part of the theme.
+                // The theme's photo as frosted glass: heavily blurred and evenly tinted, so it reads as one clean panel.
                 if let img = theme.widgetPhoto(0) {
-                    Image(uiImage: img).resizable().scaledToFill().blur(radius: 10).opacity(0.75)
+                    Image(uiImage: img).resizable().scaledToFill().blur(radius: 36, opaque: true).saturation(1.1).opacity(0.4)
                 }
-                LinearGradient(colors: [Color(hex: theme.palette.first ?? "000000").opacity(0.7), .black.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                if state.isCharging { LiveAmbient(theme: theme, strength: 0.7) }
+                Color(hex: theme.palette.first ?? "000000").opacity(0.55)
+                Color.black.opacity(0.18)
+                // Particles stay behind everything and fade out where the text and ring sit.
+                if state.isCharging {
+                    LiveAmbient(theme: theme, strength: 0.6)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.12), location: 0.22),
+                                                     .init(color: .black.opacity(0.12), location: 0.72), .init(color: .black, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                }
             }
             .clipped()
         }
