@@ -41,6 +41,21 @@ struct LiveSpin<Content: View>: View {
     var body: some View { content.liveRotation(.seconds(period)) }
 }
 
+/// A gentle hover: the view circles a few points round where it sits and stays upright, so a sticker
+/// looks like it floats over the Home Screen. Two clock-hand turns at the same period cancel out the spin:
+/// the inner one runs backwards (mirror, turn, mirror back), the outer one carries the offset round.
+struct LiveFloat<Content: View>: View {
+    var radius: CGFloat = 4
+    var period: TimeInterval = 8
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .scaleEffect(x: -1, y: 1).liveRotation(.seconds(period)).scaleEffect(x: -1, y: 1)
+            .offset(x: radius)
+            .liveRotation(.seconds(period))
+    }
+}
+
 /// Sprites drifting across a window in one direction, live.
 struct LiveDrift: View {
     enum Direction { case right, left, down, up }

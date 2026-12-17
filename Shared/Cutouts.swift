@@ -61,9 +61,11 @@ struct StickerFace: View {
     var variant: Int = 1
     var body: some View {
         if let img = Cutouts.image(theme, variant) ?? Cutouts.image(theme, 1) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
-                .padding(6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LiveFloat(radius: 3.5, period: 9) {
+                Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ThemeArt(theme: theme, variant: 1)
         }
