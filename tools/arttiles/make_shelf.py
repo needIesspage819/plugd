@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cutlib import _plastic, hx
 import spec
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..'); OUT = os.path.join(ROOT, 'Resources', 'Cutouts')
+HERO_ON_SHELF = {'rainforest', 'lavenderHaze', 'desertNight', 'crush', 'sketchbook'}
 WOODS = [(150, 98, 58), (96, 62, 40), (196, 160, 118), (60, 44, 34)]
 
 def trim(im):
@@ -49,6 +50,8 @@ def shelf(t, size=(1024, 480)):
             objs = objs[:1] + [o2.convert('RGBA')]
     except Exception as e:
         print('second shelf object failed', t, e)
+    if t in HERO_ON_SHELF and os.path.exists(os.path.join(OUT, f'{t}_c1.webp')):   # the real studio object stands on the left
+        objs = [Image.open(os.path.join(OUT, f'{t}_c1.webp')).convert('RGBA')] + objs[-1:]
     objs = [trim(solid(o)) for o in objs]
     seed = sum(map(ord, t)); col = WOODS[seed % len(WOODS)]
     top_y = H - 92; pw = W - 120; x0 = 60
