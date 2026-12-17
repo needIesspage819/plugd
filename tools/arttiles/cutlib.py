@@ -181,6 +181,35 @@ def pin(photo, rim='1A1A1A', size=512):
 
 def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
+def _globe_base(W, H, wood, brass, ph, rng):
+    """Turned wooden base with brass collar and foot: round shading, wood grain, metal glints, the globe reflected in it."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); cx = W / 2
+    def half(y):   # profile: brass collar, flaring wood body, brass foot
+        return np.where(y < 382, 128, np.where(y < 482, 128 + (y - 382) / 100 * 52 + 6 * np.sin((y - 382) / 100 * np.pi), 186))
+    hw = half(yy); inside = (yy >= 358) & (yy <= 506) & (np.abs(xx - cx) <= hw)
+    nx = np.clip((xx - cx) / hw, -1, 1); nz = np.sqrt(1 - nx ** 2)
+    light = np.clip(-0.55 * nx + 0.8 * nz, 0, 1)                                   # light from the upper left
+    spec = np.exp(-((nx + 0.42) / 0.09) ** 2)                                       # glint stripe
+    noise = cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 6) * 9
+    grain = 0.5 + 0.5 * np.sin(yy * 0.55 + noise + np.sin(xx * 0.03) * 3)
+    w = np.array(wood, np.float32) / 255
+    woodc = w * (0.78 + 0.22 * grain[..., None]) * (0.35 + 0.8 * light[..., None]) + 0.25 * spec[..., None]
+    b = np.array(brass, np.float32) / 255
+    brassc = b * (0.3 + 0.9 * light[..., None]) + 0.9 * spec[..., None] + 0.25 * np.exp(-((nx - 0.55) / 0.12) ** 2)[..., None]
+    isbrass = (yy < 382) | (yy >= 482)
+    col = np.where(isbrass[..., None], brassc, woodc)
+    groove = ((np.abs(yy - 382) < 2) | (np.abs(yy - 482) < 2) | (np.abs(yy - 430) < 1.5))
+    col = np.where(groove[..., None], col * 0.45, col)
+    # the globe's lower colors mirrored, faint, in the polished collar and the varnish
+    ref = cv2.resize(np.flipud(ph[-120:, :, :]), (int(2 * 186), 148))
+    refl = np.zeros((H, W, 3), np.float32); x0 = int(cx - 186); refl[358:506, x0:x0 + 372] = ref
+    k = np.where(isbrass, 0.22, 0.05)[..., None] * nz[..., None]
+    col = col * (1 - k) + refl * k
+    shade = np.clip((yy - 358) / 26, 0, 1)[..., None]                               # the globe shades the top of the collar
+    col = col * (0.55 + 0.45 * shade)
+    alpha = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 0.8)
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), alpha]) * 255).astype(np.uint8), 'RGBA')
+
 def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
     """Real photo sealed inside a glass snow globe on a wooden base: lens bulge, falling snow, glass glints."""
     from PIL import ImageDraw, ImageFilter
@@ -199,17 +228,17 @@ def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
     gl = np.exp(-(((xx + 0.2) ** 2) / 0.02 + ((yy + 0.24) ** 2) / 0.008))[..., None]     # big window glint
     gl2 = np.exp(-(((xx - 0.26) ** 2) / 0.004 + ((yy - 0.18) ** 2) / 0.02))[..., None] * 0.4
     a = a + (0.7 * gl + gl2) * (1 - a)
-    rimm = np.clip((r - 0.95) / 0.05, 0, 1)[..., None]; a = a * (1 - 0.5 * rimm) + 0.5 * rimm
+    fres = np.clip((r - 0.82) / 0.18, 0, 1)[..., None] ** 2                 # glass gets brighter toward its edge
+    a = a + 0.38 * fres * (1 - a)
+    crest = np.exp(-(((r - 0.93) / 0.025) ** 2))[..., None] * np.clip(-(xx + yy) * 2.2, 0, 1)[..., None]  # hard rim light, top-left
+    a = a + 0.85 * crest * (1 - a)
+    low = np.exp(-(((xx - 0.12) ** 2) / 0.03 + ((yy - 0.36) ** 2) / 0.003))[..., None] * 0.35      # bounce light near the bottom
+    a = a + low * (1 - a)
+    rimm = np.clip((r - 0.965) / 0.035, 0, 1)[..., None]; a = a * (1 - 0.6 * rimm) + 0.75 * rimm
     al = np.clip((1 - r) * D / 3, 0, 1)
     globe = Image.fromarray((np.dstack([a, al]) * 255).clip(0, 255).astype(np.uint8), 'RGBA')
-    out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(out)
-    bt, bb = 372, 500; b = hx(base); dk = tuple(int(c * 0.6) for c in b); tc = hx(trim_c)
-    d.polygon([(118, bt), (342, bt), (392, bb), (68, bb)], fill=b + (255,))
-    for i in range(6):   # simple shading bands on the base
-        f = 1 - i * 0.06; d.line([(118 - i * 8, bt + 20 + i * 18), (342 + i * 8, bt + 20 + i * 18)], fill=tuple(int(c * f) for c in b) + (255,), width=2)
-    d.rounded_rectangle((60, bb - 8, 400, bb + 12), 8, fill=dk + (255,))
-    d.rounded_rectangle((112, bt - 6, 348, bt + 14), 6, fill=tc + (255,))
-    d.rounded_rectangle((150, bt + 46, 310, bt + 84), 6, fill=tuple(int(c * 0.85) for c in tc) + (255,))
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    out.alpha_composite(_globe_base(W, H, hx(base), hx('C9A253'), ph, rng))   # real brass, whatever the theme
     out.alpha_composite(globe, (30, 0))
     return drop_shadow(out, blur=0.03, off=0.02, op=0.5, size=size)
 

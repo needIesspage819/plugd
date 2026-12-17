@@ -36,13 +36,19 @@ struct IconMakerFace: View {
                 glyph.frame(width: side * 0.46, height: side * 0.46)
                     .shadow(color: .black.opacity(0.55), radius: side * 0.03, y: side * 0.012)
             case .cutout:
-                fill(photo).blur(radius: side * 0.05).saturation(0.6)
-                theme.accent.opacity(0.35)
-                RadialGradient(colors: [.white.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: side * 0.55)
+                // Real backdrop: the theme's own wallpaper, soft and dimmed, lit from behind the object.
+                fill(theme.wallPhoto(0) ?? photo).blur(radius: side * 0.035)
+                LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [theme.accent.opacity(0.45), .clear], center: UnitPoint(x: 0.5, y: 0.42),
+                               startRadius: 0, endRadius: side * 0.5)
                 if let cutout {
+                    Ellipse().fill(.black.opacity(0.55))
+                        .frame(width: side * 0.6, height: side * 0.09).blur(radius: side * 0.03)
+                        .offset(y: side * 0.36)
                     Image(uiImage: cutout).resizable().scaledToFit()
-                        .frame(width: side * 0.86, height: side * 0.86)
-                        .shadow(color: .black.opacity(0.5), radius: side * 0.025, y: side * 0.02)
+                        .frame(width: side * 0.82, height: side * 0.82)
+                        .shadow(color: .black.opacity(0.55), radius: side * 0.03, y: side * 0.025)
+                        .offset(y: -side * 0.02)
                 } else {
                     fill(photo).frame(width: side * 0.7, height: side * 0.7).clipShape(Circle())
                 }
