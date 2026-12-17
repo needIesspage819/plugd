@@ -1,3 +1,4 @@
+import os
 """Real-photo cutouts without ML: glow subjects on black, and subjects on plain backgrounds."""
 import numpy as np, cv2, math
 from PIL import Image, ImageFilter, ImageDraw, ImageOps, ImageEnhance
@@ -34,6 +35,21 @@ def refine_alpha(a, m, feather=1.2, band=5):
         print('matting fallback', e)
         return cv2.GaussianBlur(m.astype(np.float32), (0, 0), feather)
 
+_AI = []
+def ai_alpha(im):
+    """Alpha from rembg's isnet model if it is installed and its weights are on disk, else None."""
+    if not os.environ.get('PLUGD_AI_CUT'): return None   # opt-in: on these 300px photos it was not a clear win
+    try:
+        if not _AI:
+            from rembg import new_session
+            if not os.path.exists(os.path.expanduser('~/.u2net/isnet-general-use.onnx')): _AI.append(None)
+            else: _AI.append(new_session('isnet-general-use'))
+        if _AI[0] is None: return None
+        from rembg import remove
+        return np.array(remove(im.convert('RGB'), session=_AI[0], only_mask=True), np.float32) / 255
+    except Exception as e:
+        print('ai cut off:', e); _AI[:] = [None]; return None
+
 def grab_cut(im, rect=None, iters=6, feather=1.2, keep_largest=True):
     """Subject on a fairly plain background."""
     a = np.array(im.convert('RGB')); H, W = a.shape[:2]
@@ -63,6 +79,9 @@ def grab_cut(im, rect=None, iters=6, feather=1.2, keep_largest=True):
     # smooth jagged steps: blur the hard mask, re-threshold, then matte a thin edge band
     sm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2.2) > 0.5
     al = refine_alpha(a, sm.astype(np.uint8), feather)
+    ra = ai_alpha(im)   # a real segmentation model when it is installed: cleaner hair, fur, petals and glass
+    if ra is not None and 0.04 < (ra > 0.5).mean() < 0.85 and ((ra > 0.5) & sm).sum() > 0.5 * sm.sum():
+        al = ra; sm = ra > 0.5
     # subject cut by a photo edge: fade it out on that side instead of a hard straight line
     rows = np.where(sm.any(1))[0]; cols = np.where(sm.any(0))[0]
     if len(rows):

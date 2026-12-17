@@ -189,6 +189,25 @@ enum LiveParticles {
         }
     }]
 
+    /// An 8-bit coin, drawn as hard 6-point pixels so it stays crisp when scaled.
+    static let coins: [UIImage] = [{
+        let rows = ["..oooo..", ".oywyyo.", "oywyyydo", "oywyyydo", "oyyyyddo", "oyyyyddo", ".oyyddo.", "..oooo.."]
+        let px: CGFloat = 6
+        let col: [Character: UIColor] = ["o": UIColor(red: 0.45, green: 0.28, blue: 0.02, alpha: 1),
+                                         "y": UIColor(red: 1, green: 0.78, blue: 0.2, alpha: 1),
+                                         "w": UIColor(red: 1, green: 0.96, blue: 0.72, alpha: 1),
+                                         "d": UIColor(red: 0.86, green: 0.58, blue: 0.1, alpha: 1)]
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: px * 8, height: px * 8), format: f).image { c in
+            for (y, r) in rows.enumerated() {
+                for (x, ch) in r.enumerated() {
+                    guard let u = col[ch] else { continue }
+                    u.setFill(); c.fill(CGRect(x: CGFloat(x) * px, y: CGFloat(y) * px, width: px, height: px))
+                }
+            }
+        }
+    }()]
+
     /// The bright band that rolls down an old TV picture.
     static let scanBar: [UIImage] = [UIGraphicsImageRenderer(size: CGSize(width: 96, height: 14)).image { c in
         let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.16).cgColor,

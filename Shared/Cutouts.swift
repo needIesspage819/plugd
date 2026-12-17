@@ -1017,6 +1017,10 @@ struct HandheldFace: View {
                             } else { theme.accent }
                         }
                         .frame(width: w, height: h).clipped()
+                        // live: a row of 8-bit coins scrolls past like a side-scroller level
+                        LiveDrift(sprites: LiveParticles.coins, direction: .left, crossing: 4.5, size: 0.16...0.16,
+                                  lanes: [0.74], perLane: 3, seed: 7, faceAlong: false)
+                            .frame(width: w, height: h)
                         hud(w, h)
                     }
                     .offset(x: S * x0, y: S * y0)
