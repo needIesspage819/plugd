@@ -108,7 +108,7 @@ struct HomeView: View {
                     createFace(t, "Photo icons", "One of your photos behind every app's real logo.", object: nil, art: t)
                 }
                 .buttonStyle(PressStyle())
-                createCard(t, "Theme from photos", "Your pics become the wallpaper, widgets and icons.", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                createCard(t, "Theme from anything", "Type a word or pick pics: wallpaper, icons, widgets, floating object.", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
             }
         }
         .scrollClipDisabled()

@@ -78,7 +78,7 @@ struct PhotoThemeMaker: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("Theme from photos")
+            .navigationTitle("Make a theme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -115,8 +115,8 @@ struct PhotoThemeMaker: View {
                 }
             }
             .frame(height: 190)
-            Text("Make a theme from your pics").font(.title2.weight(.bold))
-            Text("Pick 1 to 6 photos: a character, a game, your pet, anything. The first becomes the wallpaper, the rest fill widgets, and every icon gets a slice.")
+            Text("Make a theme from anything").font(.title2.weight(.bold))
+            Text("Type what you love and Plugd finds real photos, or pick your own. You get the wallpaper, widgets, icons and a floating object.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             wordBox
             Text("or").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -374,8 +374,8 @@ struct PhotoThemeBanner: View {
                 }
                 .frame(width: 70, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Theme from your photos").font(.system(.headline, design: theme.fontDesign)).foregroundStyle(theme.ink)
-                    Text("Your pics become the wallpaper, widgets and icons.").font(.caption).foregroundStyle(theme.inkSoft).lineLimit(2)
+                    Text("Theme from anything").font(.system(.headline, design: theme.fontDesign)).foregroundStyle(theme.ink)
+                    Text("Type a word or pick pics. Real photos become the whole theme.").font(.caption).foregroundStyle(theme.inkSoft).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(theme.inkSoft)
