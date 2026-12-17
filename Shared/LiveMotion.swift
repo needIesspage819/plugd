@@ -25,12 +25,8 @@ extension View {
     /// Turns the view a full circle once per `period`, animated live by the system (also inside widgets).
     @ViewBuilder
     func liveRotation(_ period: LivePeriod, anchor: UnitPoint = .center) -> some View {
-        switch period {
-        case .seconds(let t): _clockHandRotationEffect(.custom(t), in: .current, anchor: anchor)
-        case .secondHand: _clockHandRotationEffect(.secondHand, in: .current, anchor: anchor)
-        case .minuteHand: _clockHandRotationEffect(.minuteHand, in: .current, anchor: anchor)
-        case .hourHand: _clockHandRotationEffect(.hourHand, in: .current, anchor: anchor)
-        }
+        // The clock-hand effect that turned views live was removed from the iOS 26.5 SDK, so this is still for now.
+        self
     }
 }
 
@@ -113,25 +109,35 @@ struct LiveDrift: View {
         let short = min(W, H)
         return ZStack {
             ForEach(0..<copies, id: \.self) { k in
-                let a = base + 2 * .pi * Double(k) / Double(copies) + Double((li * 7 + seed) % 5) * 0.05
-                let r = Double(((k * 37 + li * 11 + seed * 5) % 100)) / 100
-                let s = short * (size.lowerBound + (size.upperBound - size.lowerBound) * r)
-                let img = sprites.isEmpty ? nil : sprites[(k + li + seed) % sprites.count]
-                let wobble = (Double((k * 13 + li) % 9) - 4) / 4 * Double(across) * 0.05  // lanes are not ruler-straight
-                if let img {
-                    Image(uiImage: img).resizable().scaledToFit()
-                        .frame(width: s, height: s)
-                        .scaleEffect(x: faceAlong && direction == .left ? -1 : 1, y: 1)
-                        // keep the sprite level where it crosses the window
-                        .rotationEffect(.radians(a - base))
-                        .position(x: R + (R + wobble) * sin(a), y: R - (R + wobble) * cos(a))
-                }
+                sprite(k, li: li, copies: copies, base: base, R: R, short: short, across: across)
             }
         }
         .frame(width: D, height: D)
         .liveRotation(.seconds(period))
         .position(x: centre.x, y: centre.y)
         .opacity(opacity)
+    }
+
+    @ViewBuilder
+    private func sprite(_ k: Int, li: Int, copies: Int, base: Double, R: CGFloat, short: CGFloat, across: CGFloat) -> some View {
+        let step: Double = 2 * Double.pi * Double(k) / Double(copies)
+        let jitter: Double = Double((li * 7 + seed) % 5) * 0.05
+        let a: Double = base + step + jitter
+        let r: Double = Double((k * 37 + li * 11 + seed * 5) % 100) / 100
+        let span: CGFloat = size.upperBound - size.lowerBound
+        let s: CGFloat = short * (size.lowerBound + span * CGFloat(r))
+        let wob: Double = (Double((k * 13 + li) % 9) - 4) / 4 * Double(across) * 0.05
+        let rr: Double = Double(R) + wob
+        let x: Double = Double(R) + rr * sin(a)
+        let y: Double = Double(R) - rr * cos(a)
+        let flip: CGFloat = (faceAlong && direction == .left) ? -1 : 1
+        if !sprites.isEmpty {
+            Image(uiImage: sprites[(k + li + seed) % sprites.count]).resizable().scaledToFit()
+                .frame(width: s, height: s)
+                .scaleEffect(x: flip, y: 1)
+                .rotationEffect(.radians(a - base))
+                .position(x: x, y: y)
+        }
     }
 }
 

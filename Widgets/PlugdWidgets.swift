@@ -243,7 +243,7 @@ struct TileFace: View {
         if mode == .fullColor {
             Color.clear
         } else if let img = Cutouts.image(theme, 2) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFill()
+            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFill()
         }
     }
 }

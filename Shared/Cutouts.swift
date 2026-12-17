@@ -62,7 +62,7 @@ struct StickerFace: View {
     var body: some View {
         if let img = Cutouts.image(theme, variant) ?? Cutouts.image(theme, 1) {
             LiveFloat(radius: 3.5, period: 9) {
-                Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
             }
             .padding(8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -133,9 +133,9 @@ struct PowerJarFace: View {
                 let s = min(g.size.width, g.size.height)
                 let y = s * (bottom - (bottom - top) * lv)
                 ZStack(alignment: .topLeading) {
-                    Image(uiImage: empty).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: empty).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
-                    Image(uiImage: full).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: full).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
                         .mask(alignment: .top) { Rectangle().frame(width: s, height: s - y).offset(y: y) }
                     // Live: glowing motes rise through the fill (faster while charging), kept inside the glass.
@@ -210,7 +210,7 @@ struct InstantCameraFace: View {
                     .offset(y: s * 0.53)
                     .id(hour)
                     .transition(.push(from: .top))
-                    Image(uiImage: cam).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: cam).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
                         // Live: light slides round the lens glass, like a real lens catching the room.
                         .overlay {
@@ -275,7 +275,7 @@ struct RetroTVFace: View {
                         .shadow(color: .green.opacity(0.8), radius: s * 0.01)
                         .rotationEffect(.degrees(-3))
                         .offset(x: s * 0.2, y: s * 0.32)
-                    Image(uiImage: cab).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: cab).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
                 }
                 .frame(width: s, height: s).clipped()
@@ -347,7 +347,7 @@ struct SnowGlobeFace: View {
                     .animation(.easeOut(duration: 1.8), value: swirl)
                     .animation(.easeInOut(duration: 1.2), value: shakes)
                     Image(uiImage: glass).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
-                    Image(uiImage: base).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: base).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
                 }
                 .frame(width: s, height: s).clipped()
@@ -426,7 +426,7 @@ struct NeonSignFace: View {
             let W = g.size.width, H = g.size.height
             ZStack {
                 if let wall = Cutouts.image(theme, 25) {
-                    Image(uiImage: wall).resizable().scaledToFill().widgetAccentedRenderingMode(.fullColor)
+                    Image(uiImage: wall).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                         .frame(width: W, height: H).clipped()
                 } else {
                     Color(hex: "2A2326")
@@ -1181,7 +1181,7 @@ struct WeatherWindowFace: View {
                     .frame(width: s, height: s, alignment: .topLeading)
                     .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
                     Image(uiImage: glass).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
-                    Image(uiImage: frame).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).frame(width: s, height: s)
+                    Image(uiImage: frame).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
                     HStack(spacing: s * 0.018) {
                         Image(systemName: sky == .clear && !isDay ? "moon.stars.fill" : sky.symbol).symbolRenderingMode(.multicolor)
                         Text(temp.map { "\($0)°" } ?? "--°").font(.system(size: s * 0.085, weight: .heavy, design: .rounded)).monospacedDigit()
@@ -1285,7 +1285,7 @@ struct ChecklistFace<Row: View>: View {
             GeometryReader { g in
                 let s = min(g.size.width, g.size.height)
                 ZStack(alignment: .topLeading) {
-                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).frame(width: s, height: s)
+                    Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).frame(width: s, height: s)
                     ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { i, item in
                         let ticked = done.contains(item)
                         row(item, AnyView(
@@ -1333,7 +1333,7 @@ struct StickyNoteFace: View {
             GeometryReader { g in
                 let s = min(g.size.width, g.size.height)
                 ZStack {
-                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                    Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
                         .frame(width: s, height: s)
                     Text(shown)
                         .font(.custom("Noteworthy-Bold", size: s * 0.105))
@@ -1359,7 +1359,7 @@ struct ShelfFace: View {
     let theme: PlugdTheme
     var body: some View {
         if let img = Cutouts.image(theme, 4) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -1418,7 +1418,7 @@ struct DatePadFace: View {
             let s = min(g.size.width, g.size.height)
             ZStack {
                 if let img = Cutouts.image(theme, 5) {
-                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                    Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                 } else {
                     DrawnPad(theme: theme, side: s)
                 }
@@ -1508,7 +1508,7 @@ struct AlarmClockFace: View {
                 let s = min(g.size.width, g.size.height)
                 let r = s * 0.255
                 ZStack {
-                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                    Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                     ZStack {
                         // Live hands: the system turns them, so the clock is always right and the second hand sweeps.
                         hand(len: r * 0.52, w: r * 0.09).liveRotation(.hourHand)
@@ -1546,7 +1546,7 @@ struct CorkBoardFace: View {
     let theme: PlugdTheme
     var body: some View {
         if let img = Cutouts.image(theme, 7) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             PhotoStackFace(theme: theme, date: .now)
@@ -1564,7 +1564,7 @@ struct GarlandFace: View {
     }
     var body: some View {
         if let img = Cutouts.image(theme, 8) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                 .overlay {
                     // Live twinkle: a little star of light turns on each bulb, each at its own pace.
                     GeometryReader { g in
@@ -1602,14 +1602,14 @@ struct RecordPlayerFace: View {
         if let base = Cutouts.image(theme, 39), let rec = Cutouts.image(theme, 40), let top = Cutouts.image(theme, 41) {
             // Live: the record turns at 33 rpm under a still sheen and tonearm.
             ZStack {
-                Image(uiImage: base).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
-                Image(uiImage: rec).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                Image(uiImage: base).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                Image(uiImage: rec).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                     .liveRotation(.seconds(1.8), anchor: UnitPoint(x: 0.627, y: 0.5))
-                Image(uiImage: top).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                Image(uiImage: top).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let img = Cutouts.image(theme, 9) {
-            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             PhotoStackFace(theme: theme, date: .now)
