@@ -293,7 +293,7 @@ struct ThemeDetailView: View {
                                         if Cutouts.image(t, 14) != nil { RetroTVFace(theme: t).frame(width: 130, height: 130) }
                                         Group {
                                             if Cutouts.image(t, 17) != nil { WeatherWindowFace(theme: t, temp: 34, sky: .snow).frame(width: 130, height: 130) }
-                                            if Cutouts.image(t, 20) != nil { ChecklistFace(theme: t).frame(width: 130, height: 130) }
+                                            if Cutouts.image(t, 20) != nil { ChecklistFace<AnyView>(theme: t).frame(width: 130, height: 130) }
                                             if Cutouts.image(t, 21) != nil { SnowGlobeFace(theme: t).frame(width: 130, height: 130) }
                                         }
                                     }

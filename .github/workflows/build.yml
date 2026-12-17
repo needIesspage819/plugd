@@ -50,7 +50,7 @@ jobs:
             build > build.log 2>&1
           code=$?
           tail -5 build.log
-          ERRS=$(grep -E "error:" build.log | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -60)
+          ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
           if [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
             [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
             MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
