@@ -64,11 +64,13 @@ struct SettingsView: View {
                 }
 
                 Section("Credits") {
+                    NavigationLink("Photo credits (\(StockArt.credits.count))") { PhotoCreditsView() }
                     DisclosureGroup("Art and licenses") {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("All wallpapers, live screens, icon looks and widgets are drawn in code by Plugd. Themes are original looks, not tied to any game, studio or brand.")
+                            Text("Theme photos are from Wikimedia Commons under free licenses (CC0, CC BY, CC BY-SA). Each photographer is listed in Photo credits.")
+                            Text("Some hero wallpapers are AI-made for Plugd. 3D icon art is Microsoft Fluent Emoji (MIT).")
                             Text("Open-source palettes (MIT): Dracula, Nord, Catppuccin, gruvbox, Tokyo Night, Rosé Pine, Solarized, Everforest, Kanagawa, SynthWave '84, Atom One Dark, Night Owl.")
-                            Text("App glyphs are Apple SF Symbols. App names belong to their owners.")
+                            Text("App names belong to their owners.")
                         }
                         .font(.footnote)
                     }
@@ -172,5 +174,26 @@ struct WidgetGallery: View {
             .frame(width: width * 0.7, height: 158 * 0.7)
             Text(name).font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+
+/// Every bundled photo with its photographer and license. Tapping opens the source page.
+struct PhotoCreditsView: View {
+    private var rows: [(String, StockArt.Credit)] { StockArt.credits.sorted { $0.key < $1.key } }
+    var body: some View {
+        List(rows, id: \.0) { name, c in
+            let title = (c.title ?? name).replacingOccurrences(of: "File:", with: "")
+            VStack(alignment: .leading, spacing: 2) {
+                if let s = c.source_page, let u = URL(string: s) {
+                    Link(title, destination: u).font(.subheadline.weight(.medium)).lineLimit(2)
+                } else {
+                    Text(title).font(.subheadline.weight(.medium)).lineLimit(2)
+                }
+                Text([c.author.map { "by \($0)" }, c.license].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .navigationTitle("Photo credits")
     }
 }

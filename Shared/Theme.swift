@@ -178,6 +178,18 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
 
     var hasPhotos: Bool { !(photos ?? []).isEmpty }
     /// The nth photo, wrapping. Nil in the widget extension (it can't see the app's files).
+    /// Tall photos (wallpapers). Bundled widget squares end in "_w1", "_w2"...
+    var wallPhotos: [String] { let all = photos ?? []; let tall = all.filter { !$0.contains("_w") }; return tall.isEmpty ? all : tall }
+    var widgetPhotos: [String] { (photos ?? []).filter { $0.contains("_w") } }
+    func wallPhoto(_ n: Int) -> UIImage? {
+        let p = wallPhotos; guard !p.isEmpty else { return nil }
+        return PhotoBank.image(p[((n % p.count) + p.count) % p.count])
+    }
+    /// Square photos for widgets; falls back to the theme's other photos.
+    func widgetPhoto(_ n: Int) -> UIImage? {
+        let p = widgetPhotos; guard !p.isEmpty else { return photo(n + 1) }
+        return PhotoBank.image(p[n % p.count])
+    }
     func photo(_ n: Int) -> UIImage? {
         guard let p = photos, !p.isEmpty else { return nil }
         return PhotoBank.image(p[((n % p.count) + p.count) % p.count])

@@ -122,16 +122,16 @@ jobs:
           for s in home themes theme-detail icons walls charging; do
             shoot "$s" tokyoNeon
           done
-          for t in northPole tokyoNeon brainrot; do
+          for t in northPole tokyoNeon brainrot citySnow skiLodge borealis sakuraNight milkyWay candyCane volcano koiPond cherryBlossom; do
             shoot preview-home "$t"
+          done
+          for t in northPole citySnow milkyWay; do
             shoot preview-lock "$t"
           done
           shoot home northPole
-          shoot home brainrot
           shoot theme-sections northPole 6
-          shoot theme-sections brainrot 6
           shoot icons northPole
-          shoot icons brainrot
+          shoot walls borealis
           shoot photo-icons neonVolt 7
           ls -l shots
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"

@@ -63,7 +63,7 @@ struct WallpapersView: View {
         var out: [WallSpec] = []
         for t in themes {
             if t.hasPhotos && style == nil {
-                let n = showAllThemes ? 1 : max(1, t.photos?.count ?? 1)
+                let n = showAllThemes ? 1 : max(1, t.wallPhotos.count)
                 for v in 0..<n { out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: v)) }
                 continue
             }
@@ -254,6 +254,6 @@ struct WallpaperDetail: View {
             }
         }
         .preferredColorScheme(.dark)
-        .task { rendered = WallpaperMaker.image(spec) }
+        .task { StockArt.prefetchFull(ThemeLibrary.theme(id: spec.themeID, custom: AppState.shared.customThemes)); rendered = WallpaperMaker.image(spec) }
     }
 }

@@ -23,8 +23,8 @@ struct ThemeArt: View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
             ZStack {
-                if style == nil || style == theme.wallStyle, let img = theme.photo(variant) {
-                    PhotoArt(image: img, theme: theme, variant: (theme.photos?.count ?? 0) > variant ? 0 : variant)
+                if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant) {
+                    PhotoArt(image: img, theme: theme, variant: theme.wallPhotos.count > variant ? 0 : variant)
                 } else {
                 switch s {
                 case .mesh: MeshArt(theme: theme, variant: variant)

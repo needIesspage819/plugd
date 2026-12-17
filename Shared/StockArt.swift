@@ -23,8 +23,48 @@ enum StockArt {
     }()
 
     static func photo(_ name: String) -> UIImage? {
+        if let full = fullURL(name), FileManager.default.fileExists(atPath: full.path), let img = UIImage(contentsOfFile: full.path) { return img }
         guard let u = bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos") else { return nil }
         return UIImage(contentsOfFile: u.path)
+    }
+
+    // MARK: Photo credits and full-size downloads
+
+    struct Credit: Decodable { let title: String?; let author: String?; let license: String?; let license_url: String?; let source_page: String?; let full: String? }
+
+    /// Photo name -> where it came from. Many photos are CC BY, so the app lists these in Settings.
+    static let credits: [String: Credit] = {
+        guard let u = bundle.url(forResource: "credits", withExtension: "json", subdirectory: "Photos"),
+              let d = try? Data(contentsOf: u) else { return [:] }
+        return (try? JSONDecoder().decode([String: Credit].self, from: d)) ?? [:]
+    }()
+
+    /// The app ships small wallpapers to stay light. The full-size photo downloads once, when a theme is used.
+    private static func fullURL(_ name: String) -> URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("FullPhotos/\(name).jpg")
+    }
+
+    static func prefetchFull(_ theme: PlugdTheme) {
+        for p in theme.wallPhotos where p.hasPrefix("b:") {
+            let name = String(p.dropFirst(2))
+            guard let dst = fullURL(name), !FileManager.default.fileExists(atPath: dst.path),
+                  let src = credits[name]?.full, let url = URL(string: src) else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 30)
+            req.setValue("Plugd/0.5 (personal iPhone app)", forHTTPHeaderField: "User-Agent")
+            URLSession.shared.dataTask(with: req) { data, resp, _ in
+                guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let img = UIImage(data: data) else { return }
+                // Fill a tall phone screen at 3x, keep it under ~1 MB.
+                let target = CGSize(width: 1290, height: 2796)
+                let r = max(target.width / img.size.width, target.height / img.size.height, 0.01)
+                let scale = min(1, r)
+                let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
+                let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1
+                let out = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+                guard let jpg = out.jpegData(compressionQuality: 0.82) else { return }
+                try? FileManager.default.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? jpg.write(to: dst, options: .atomic)
+            }.resume()
+        }
     }
 
     /// Gives a built-in theme its real wallpaper and 3D icons.

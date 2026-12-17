@@ -66,6 +66,7 @@ final class AppState: ObservableObject {
     var allThemes: [PlugdTheme] { customThemes + ThemeLibrary.gallery }
 
     func apply(_ theme: PlugdTheme, withChargeStyle: Bool = true) {
+        StockArt.prefetchFull(theme)
         let previous = themeID
         withAnimation(.spring(duration: 0.45)) {
             if previous != theme.id { recent = Array(([previous] + recent.filter { $0 != previous && $0 != theme.id }).prefix(8)) }

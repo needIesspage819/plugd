@@ -25,10 +25,10 @@ struct ThemeWidgetView: View {
             ZStack {
                 switch kind {
                 case .art:
-                    if let img = theme.photo(1) { PhotoArt(image: img, theme: theme, variant: (theme.photos?.count ?? 0) > 1 ? 0 : 1) } else { ThemeArt(theme: theme, variant: 2) }
+                    if let img = theme.widgetPhoto(0) { PhotoArt(image: img, theme: theme, variant: theme.widgetPhotos.count > 0 || (theme.photos?.count ?? 0) > 1 ? 0 : 1) } else { ThemeArt(theme: theme, variant: 2) }
                 case .wide:
                     ZStack(alignment: .leading) {
-                        if let img = theme.photo(2) { PhotoArt(image: img, theme: theme, variant: (theme.photos?.count ?? 0) > 2 ? 0 : 2) } else { ThemeArt(theme: theme, variant: 3) }
+                        if let img = theme.widgetPhoto(1) { PhotoArt(image: img, theme: theme, variant: theme.widgetPhotos.count > 1 || (theme.photos?.count ?? 0) > 2 ? 0 : 2) } else { ThemeArt(theme: theme, variant: 3) }
                         LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
                         VStack(alignment: .leading, spacing: h * 0.02) {
                             Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
