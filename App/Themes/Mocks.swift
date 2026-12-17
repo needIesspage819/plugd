@@ -115,6 +115,9 @@ struct HomeLayout {
 
 /// A themed widget drawn at any size.
 struct HomeWidgetView: View {
+    /// Accent that stays readable on the dark scrims of photo widgets.
+    private var onDark: Color { theme.accent.luminance > 0.35 ? theme.accent : .white.opacity(0.9) }
+
     let theme: PlugdTheme
     let widget: HomeWidget
     var level: Double = 0.64
@@ -133,7 +136,7 @@ struct HomeWidgetView: View {
                         LinearGradient(colors: [.clear, .black.opacity(0.45), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
-                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(onDark)
                             Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
                                 .font(.system(size: m * 0.3, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
                                 .minimumScaleFactor(0.5).lineLimit(1)
@@ -182,7 +185,7 @@ struct HomeWidgetView: View {
                                 .lineLimit(3).minimumScaleFactor(0.55)
                                 .shadow(color: .black.opacity(0.6), radius: 3)
                             Text(q.by.uppercased())
-                                .font(.system(size: m * 0.065, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                                .font(.system(size: m * 0.065, weight: .heavy, design: theme.fontDesign)).foregroundStyle(onDark)
                                 .shadow(color: .black.opacity(0.6), radius: 2)
                         }
                         .frame(width: w * 0.6, alignment: .leading)
