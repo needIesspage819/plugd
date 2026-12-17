@@ -27,6 +27,19 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Probe live clock effect on each Xcode
+        continue-on-error: true
+        run: |
+          for X in $(ls -d /Applications/Xcode*.app | sort -V); do
+            SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
+            V=$(DEVELOPER_DIR=$X/Contents/Developer xcodebuild -version 2>/dev/null | head -1)
+            if DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
+              echo "PROBE $X $V : clock OK"
+            else
+              echo "PROBE $X $V : clock FAIL $(grep -m1 error: probe.txt)"
+            fi
+          done
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
