@@ -20,6 +20,7 @@ struct ChargeAnimation: View {
             case .develop: DevelopCharge(theme: theme, level: level, t: t)
             case .portal: PortalCharge(theme: theme, level: level, t: t)
             case .neon: NeonCharge(theme: theme, level: level, t: t)
+            case .jar: JarCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -385,5 +386,66 @@ private struct NeonCharge: View {
             }
             .frame(width: g.size.width, height: g.size.height)
         }
+    }
+}
+
+/// The theme's glass jar filling with its photo: a slow wave on the surface, sparks rising inside, a gentle bob.
+private struct JarCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    // Inside of the jar body in the 512px art (same numbers as PowerJarFace).
+    private let top = 0.235, bottom = 0.897, left = 0.23, right = 0.77
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height) * 0.92
+            let lv = max(0, min(1, level))
+            let bob = sin(t * 1.2) * s * 0.012
+            if let empty = Cutouts.image(theme, 10), let full = Cutouts.image(theme, 11) {
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.35 + 0.25 * lv), .clear], center: .center, startRadius: 2, endRadius: s * 0.55))
+                        .frame(width: s * 1.1, height: s * 1.1)
+                    ZStack {
+                        Image(uiImage: empty).resizable().interpolation(.high).frame(width: s, height: s)
+                        Image(uiImage: full).resizable().interpolation(.high).frame(width: s, height: s)
+                            .mask { JarWave(level: lv, t: t, top: top, bottom: bottom) }
+                        // sparks rising through the full part
+                        Canvas { ctx, size in
+                            let surf = size.height * (bottom - (bottom - top) * lv)
+                            for i in 0..<26 {
+                                let sd = Double(i) * 12.9898
+                                let x = size.width * (left + 0.04 + (sin(sd) * 0.5 + 0.5) * (right - left - 0.08))
+                                let ph = (t * (0.07 + (cos(sd) * 0.5 + 0.5) * 0.1) + Double(i) * 0.173).truncatingRemainder(dividingBy: 1)
+                                let y = size.height * bottom - ph * (size.height * bottom - surf)
+                                let r = size.width * (0.004 + (sin(sd * 3) * 0.5 + 0.5) * 0.007)
+                                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                                         with: .color(.white.opacity(0.7 * (1 - ph))))
+                            }
+                        }
+                        .frame(width: s, height: s)
+                        .blendMode(.plusLighter)
+                    }
+                    .offset(y: bob)
+                    .shadow(color: theme.accent.opacity(0.35 * lv), radius: 24)
+                }
+                .frame(width: g.size.width, height: g.size.height)
+            } else {
+                LiquidCharge(theme: theme, level: level, t: t)
+            }
+        }
+    }
+}
+
+/// Mask for the full jar: everything under a slow, gently moving wave at the level.
+private struct JarWave: Shape {
+    let level: Double; let t: Double; let top: Double; let bottom: Double
+    func path(in r: CGRect) -> Path {
+        let y0 = r.height * (bottom - (bottom - top) * level)
+        let amp = level > 0.98 ? 0 : r.height * 0.008
+        var p = Path(); p.move(to: CGPoint(x: 0, y: y0))
+        for i in 0...40 {
+            let x = r.width * Double(i) / 40
+            p.addLine(to: CGPoint(x: x, y: y0 + sin(x / r.width * 9 + t * 2.2) * amp + sin(x / r.width * 4 - t * 1.3) * amp * 0.6))
+        }
+        p.addLine(to: CGPoint(x: r.width, y: r.height)); p.addLine(to: CGPoint(x: 0, y: r.height)); p.closeSubpath()
+        return p
     }
 }
