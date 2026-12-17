@@ -26,6 +26,9 @@ for t in ('cyberRed', 'tokyoNeon', 'neonVolt', 'synthwave84', 'vaporwave', 'arca
 for t in ('carbon', 'monoNoir', 'midnightGlass', 'nord', 'oneDark', 'villainHour'): FINISH[t] = 'chrome'
 for t in ('arctic', 'frostbite', 'northPole', 'citySnow', 'skiLodge', 'alpine', 'silentNight'): FINISH[t] = 'frost'
 for t in ('twinkle', 'evergreen', 'candyCane'): FINISH[t] = 'lights'
+for t in ('handheldGreen', 'pixelQuest', 'blockBuilder'): FINISH[t] = 'pixel'
+for t in ('popArt', 'heroSplash', 'stickerBomb'): FINISH[t] = 'comic'
+for t in ('chalkboard', 'sketchbook'): FINISH[t] = 'chalk'
 
 
 def hexrgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -47,6 +50,27 @@ def finish_layer(gm, kind, acc):
     c = np.broadcast_to(c, (W, W, 3)).astype(np.uint8)
     lay = Image.fromarray(c).convert('RGBA'); lay.putalpha(gm)
     out = Image.new('RGBA', (W, W), (0, 0, 0, 0))
+    if kind == 'pixel':
+        n = 22; px = gm.resize((n, n), Image.BOX).point(lambda v: 255 if v > 110 else 0).resize((W, W), Image.NEAREST)
+        sh = Image.new('RGBA', (W, W), (0, 0, 0, 0)); sh.putalpha(px.point(lambda v: int(v * 0.8))); out.alpha_composite(sh, (6, 6))
+        col = tuple(int(v * .45 + 255 * .55) for v in acc)
+        p = Image.new('RGBA', (W, W), col + (0,)); p.putalpha(px); out.alpha_composite(p)
+        grid = np.zeros((W, W), np.uint8); st = W // n
+        grid[::st, :] = 60; grid[:, ::st] = 60
+        gl = Image.new('RGBA', (W, W), (0, 0, 0, 0)); gl.putalpha(Image.fromarray(np.minimum(grid, np.array(px)))); out.alpha_composite(gl)
+        return out
+    if kind == 'comic':
+        st = gm.filter(ImageFilter.MaxFilter(13)); blk = Image.new('RGBA', (W, W), (12, 12, 12, 0)); blk.putalpha(st); out.alpha_composite(blk, (5, 6)); out.alpha_composite(blk)
+        fill = (255, 214, 0) if sum(acc) < 200 or acc[2] > acc[0] else acc
+        f = Image.new('RGBA', (W, W), fill + (0,)); f.putalpha(gm); out.alpha_composite(f)
+        yy2, xx2 = np.mgrid[0:W, 0:W]; dots = ((xx2 % 12 - 6) ** 2 + (yy2 % 12 - 6) ** 2 < 7).astype(np.uint8) * 70
+        dl = Image.new('RGBA', (W, W), (255, 255, 255, 0)); dl.putalpha(Image.fromarray(np.minimum(dots, np.array(gm)))); out.alpha_composite(dl)
+        return out
+    if kind == 'chalk':
+        rng = np.random.default_rng(3); noise = (rng.random((W, W)) > 0.28).astype(np.float32)
+        m = np.array(gm.filter(ImageFilter.GaussianBlur(0.8)), np.float32) * noise * 0.92
+        c = Image.new('RGBA', (W, W), (246, 246, 238, 0)); c.putalpha(Image.fromarray(m.astype(np.uint8))); out.alpha_composite(c)
+        return out
     if kind == 'neon':
         for r, k in ((16, 1.0), (6, 1.0)):
             gl = Image.new('RGBA', (W, W), acc + (0,)); gl.putalpha(gm.filter(ImageFilter.GaussianBlur(r)).point(lambda v: min(255, int(v * 1.6 * k))))

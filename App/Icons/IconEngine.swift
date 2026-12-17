@@ -47,12 +47,18 @@ struct PhotoGlyphIcon: View {
         for t in ["cyberRed", "tokyoNeon", "neonVolt", "synthwave84", "vaporwave", "arcade", "lavaLamp", "tokyoNight", "brainrot", "auraFarm", "lightTrails"] { m[t] = "neon" }
         for t in ["carbon", "monoNoir", "midnightGlass", "nord", "oneDark", "villainHour"] { m[t] = "chrome" }
         for t in ["arctic", "frostbite", "northPole", "citySnow", "skiLodge", "alpine", "silentNight"] { m[t] = "frost" }
+        for t in ["handheldGreen", "pixelQuest", "blockBuilder"] { m[t] = "pixel" }
+        for t in ["popArt", "heroSplash", "stickerBomb"] { m[t] = "comic" }
+        for t in ["chalkboard", "sketchbook"] { m[t] = "chalk" }
         return m
     }()
     private var finish: String { Self.finishes[theme.id] ?? "white" }
     private var finishStyle: AnyShapeStyle {
         switch finish {
         case "gold": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.63), Color(red: 0.69, green: 0.46, blue: 0.12), Color(red: 1, green: 0.88, blue: 0.5)], startPoint: .top, endPoint: .bottom))
+        case "pixel": return AnyShapeStyle(Color(red: 0.86, green: 0.95, blue: 0.7))
+        case "comic": return AnyShapeStyle(Color(red: 1, green: 0.84, blue: 0))
+        case "chalk": return AnyShapeStyle(Color(white: 0.95).opacity(0.9))
         case "chrome": return AnyShapeStyle(LinearGradient(colors: [.white, Color(white: 0.42), Color(white: 0.92)], startPoint: .top, endPoint: .bottom))
         case "frost": return AnyShapeStyle(LinearGradient(colors: [.white, Color(red: 0.7, green: 0.85, blue: 1)], startPoint: .top, endPoint: .bottom))
         case "neon": return AnyShapeStyle(Color.white.mix(with: theme.accent, by: 0.3))
