@@ -24,12 +24,12 @@ def wood_block(w, h, rng, col=(122, 80, 48), r=26):
     return Image.fromarray(b.clip(0, 255).astype(np.uint8))
 
 
-def record(D, label_img, rng):
+def record(D, label_img, rng, sheen_on=True):
     yy, xx = np.mgrid[0:D, 0:D].astype(np.float32); c = D / 2
     r = np.hypot(xx - c, yy - c) / c; ang = np.arctan2(yy - c, xx - c)
     grooves = 0.5 + 0.5 * np.sin(r * 340)
     sheen = 0.5 + 0.5 * np.cos(2 * ang - 0.9)           # the light catches two opposite wedges
-    v = 16 + 10 * grooves + 46 * sheen ** 6 * (r > 0.36)
+    v = 16 + 10 * grooves + (46 * sheen ** 6 * (r > 0.36) if sheen_on else 0)
     a = cv2.GaussianBlur((r <= 1).astype(np.float32), (0, 0), 0.8)
     rgb = np.dstack([v, v, v + 2])
     out = Image.fromarray(np.dstack([rgb.clip(0, 255), a * 255]).astype(np.uint8), 'RGBA')
@@ -39,6 +39,15 @@ def record(D, label_img, rng):
     d = ImageDraw.Draw(out); h = D * 0.018
     d.ellipse((c - h, c - h, c + h, c + h), fill=(210, 210, 214, 255))      # spindle
     return out
+
+
+def sheen_layer(D):
+    """The light on the vinyl stays put while the record turns, so it lives on its own still layer."""
+    yy, xx = np.mgrid[0:D, 0:D].astype(np.float32); c = D / 2
+    r = np.hypot(xx - c, yy - c) / c; ang = np.arctan2(yy - c, xx - c)
+    s = (0.5 + 0.5 * np.cos(2 * ang - 0.9)) ** 6 * (r > 0.37) * (r < 0.995)
+    a = (s * 52).clip(0, 255)
+    return Image.fromarray(np.dstack([np.full_like(a, 255)] * 3 + [a]).astype(np.uint8), 'RGBA')
 
 
 def tonearm(col, rng):
@@ -54,7 +63,7 @@ def tonearm(col, rng):
     return out
 
 
-def turntable(t):
+def turntable(t, layers=False):
     rng = np.random.default_rng(seed(t) + 9); src, m, cap, tile, *_ = spec.S[t]
     acc = hx(COL.get(t, {}).get('acc', 'D8B25A'))
     pics = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f.endswith('.jpg')]
@@ -83,8 +92,16 @@ def turntable(t):
     D = 372
     plat = torus(D + 16, 0.0, (150, 150, 158), gloss=0.9)
     out.alpha_composite(plat, (ox + 24, oy + (bh - D - 16) // 2))
-    rec = soft_shadow(record(D, label, rng), op=110, blur=5, off=(3, 5))
-    out.alpha_composite(rec, (ox + 24 + 8 - 20, oy + (bh - D) // 2 - 20))
+    rx, ry = ox + 24 + 8 - 20, oy + (bh - D) // 2 - 20
+    if layers:
+        recimg = record(D, label, rng, sheen_on=False)
+        sh = soft_shadow(recimg, op=110, blur=5, off=(3, 5)); sa = np.array(sh); sa[20:20 + D, 20:20 + D, 3] = np.where(np.array(recimg)[..., 3] > 8, 0, sa[20:20 + D, 20:20 + D, 3])
+        out.alpha_composite(Image.fromarray(sa), (rx, ry))       # the record's shadow stays on the base
+        spin = Image.new('RGBA', (W, H), (0, 0, 0, 0)); spin.alpha_composite(recimg, (rx + 20, ry + 20))
+        base = out; out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); out.alpha_composite(sheen_layer(D), (rx + 20, ry + 20))
+    else:
+        rec = soft_shadow(record(D, label, rng), op=110, blur=5, off=(3, 5))
+        out.alpha_composite(rec, (rx, ry))
     arm = soft_shadow(tonearm(body_color(t), rng), op=110, blur=5, off=(6, 9))
     out.alpha_composite(arm, (ox + bw - 318, oy + 4 - 20))
     # power light in the theme colour
@@ -93,6 +110,9 @@ def turntable(t):
     out.alpha_composite(gl.filter(ImageFilter.GaussianBlur(8)))
     ImageDraw.Draw(out).ellipse((lx - 6, ly - 6, lx + 6, ly + 6), fill=tuple(min(255, c + 70) for c in acc) + (255,))
     # sleeve last, overlapping the deck's left edge
+    if layers:
+        base.alpha_composite(sleeve, (8, (H - sleeve.height) // 2 + 6))
+        return base, spin, out, ((rx + 20 + D / 2) / W, (ry + 20 + D / 2) / H)
     out.alpha_composite(sleeve, (8, (H - sleeve.height) // 2 + 6))
     return out
 
@@ -100,5 +120,8 @@ def turntable(t):
 if __name__ == '__main__':
     for t in sys.argv[1:] or list(spec.S):
         im = turntable(t)
-        if im is not None: im.save(os.path.join(OUT, t + '_c9.webp'), 'WEBP', quality=84, method=5)
+        if im is None: continue
+        im.save(os.path.join(OUT, t + '_c9.webp'), 'WEBP', quality=84, method=5)
+        base, spin, top, ctr = turntable(t, layers=True)      # live widget: base, turning record, still sheen + arm
+        for n, L in ((39, base), (40, spin), (41, top)): L.save(os.path.join(OUT, f'{t}_c{n}.webp'), 'WEBP', quality=84, method=5)
         print(t, flush=True)

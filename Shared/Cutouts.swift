@@ -1445,7 +1445,16 @@ struct GarlandFace: View {
 struct RecordPlayerFace: View {
     let theme: PlugdTheme
     var body: some View {
-        if let img = Cutouts.image(theme, 9) {
+        if let base = Cutouts.image(theme, 39), let rec = Cutouts.image(theme, 40), let top = Cutouts.image(theme, 41) {
+            // Live: the record turns at 33 rpm under a still sheen and tonearm.
+            ZStack {
+                Image(uiImage: base).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                Image(uiImage: rec).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                    .liveRotation(.seconds(1.8), anchor: UnitPoint(x: 0.627, y: 0.5))
+                Image(uiImage: top).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let img = Cutouts.image(theme, 9) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

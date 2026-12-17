@@ -67,10 +67,8 @@ def make_c1(t):
         if t == 'popArt': return comic_panel(im, 'POW!', font('bungee', 44), tilt=tilt)
         if t in ('candyCane', 'gingerbread'): return ornament2(im, cap=(212, 175, 55) if t == 'gingerbread' else (200, 200, 210), tilt=tilt)
         if t == 'lavaLamp': return lava_lamp(im)
-        if t == 'lightTrails': return rear_mirror(im, tilt=tilt // 2)
         if t in PORT: return porthole(im)
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
-        if t == 'sakuraNight': return paper_lantern(im, seed=seed(t))
         if t == 'campfire': return mason_jar(im, seed=seed(t))
         if t in FILM: return film_strip2(im, tilt=tilt)
         if t in CARD:
