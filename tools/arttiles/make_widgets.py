@@ -107,8 +107,9 @@ def alt_look(t, salt='c3', pick_photo=0, skip=()):
             'frame' if t in FRAME else 'tarot' if t in TAROT else 'laptop' if t in LAPTOP else 'tv' if t in CRT else 'other')
     pal = COL.get(t, {}).get('pal', ['1A1A1A']); acc = COL.get(t, {}).get('acc', 'D8B25A')
     dark = np.array(im.convert('L'), np.float32).mean() < 90
-    pool = ['frame', 'window', 'stamp', 'polaroid'] + ([] if dark else ['jar'])   # paper lanterns read as odd props: dropped (QA round 2)
-    pool = [k for k in pool if k != kind and k not in skip]
+    # QA round 3: fewer frames (they read samey), no drawn windows or paper lanterns; instant photos, stamps and jars lead
+    pool = ['polaroid', 'stamp', 'jar' if not dark else 'polaroid', 'polaroid', 'stamp', 'frame']
+    pool = [k for k in pool if k != kind and k not in skip] or ['polaroid']
     pick = pool[seed(t + salt) % len(pool)]
     alt_look.last = pick
     if pick == 'frame' and seed(t + salt) % 2: return gilt_frame(im, metal=[(120, 76, 42), (92, 70, 48), (150, 92, 46)][seed(t) % 3], wood=True, seed=seed(t), tilt=tilt // 2)

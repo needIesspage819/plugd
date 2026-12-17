@@ -151,6 +151,15 @@ enum LiveParticles {
     static let sparkles: [UIImage] = [glow(UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1)), glow(.white)]
     static let neon: [UIImage] = [glow(UIColor(red: 1, green: 0.3, blue: 0.85, alpha: 1)), glow(UIColor(red: 0.3, green: 0.9, blue: 1, alpha: 1))]
 
+    /// The bright band that rolls down an old TV picture.
+    static let scanBar: [UIImage] = [UIGraphicsImageRenderer(size: CGSize(width: 96, height: 14)).image { c in
+        let cols = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.16).cgColor,
+                    UIColor.white.withAlphaComponent(0).cgColor] as CFArray
+        if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 0.5, 1]) {
+            c.cgContext.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: 14), options: [])
+        }
+    }]
+
     /// Lava-lamp wax: a soft white disc, melted into its neighbours by a blur + contrast threshold.
     static let lava: [UIImage] = [{
         let s: CGFloat = 48

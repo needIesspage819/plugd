@@ -29,30 +29,14 @@ def plank(W, H, col, seed):
 
 def shelf(t, size=(1024, 480)):
     W, H = size; out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    objs = [Image.open(os.path.join(OUT, f'{t}_c{n}.webp')).convert('RGBA') for n in (3,) if os.path.exists(os.path.join(OUT, f'{t}_c{n}.webp'))]
-    try:
-        from make_widgets import shelf_extra
-        ex = shelf_extra(t)
-    except Exception as e:
-        print('extra failed', t, e); ex = None
-    if ex is None and os.path.exists(os.path.join(OUT, f'{t}_c1.webp')): ex = Image.open(os.path.join(OUT, f'{t}_c1.webp')).convert('RGBA')
-    if ex is not None: objs.insert(0, ex.convert('RGBA'))
-    try:   # a pop-out card reads as a black box on a shelf: stand a second real object there instead
-        import spec
-        from make_widgets import alt_look
-        if spec.S[t][1] in ('grab', 'grabr', 'stk', 'ink') and ex is not None:
-            k1 = alt_look.last
-            o2 = alt_look(t, salt='c4b', pick_photo=0, skip=(k1, 'window', 'polaroid'))
-            if o2 is None:   # no other busy photo: the subject photo in a frame still differs from the cut-out on top
-                from make_widgets import photo as _ph, seed as _sd
-                from cutlib import gilt_frame
-                o2 = gilt_frame(_ph(spec.S[t][3] if t in HERO_ON_SHELF else spec.S[t][0]), seed=_sd(t), tilt=-3)   # hero on the shelf: frame a different photo
-            objs = objs[:1] + [o2.convert('RGBA')]
-    except Exception as e:
-        print('second shelf object failed', t, e)
-    if t in HERO_ON_SHELF and os.path.exists(os.path.join(OUT, f'{t}_c1.webp')):   # the real studio object stands on the left
-        objs = [Image.open(os.path.join(OUT, f'{t}_c1.webp')).convert('RGBA')] + objs[-1:]
-    objs = [trim(solid(o)) for o in objs]
+    # one photo item in the middle (no repeats possible), real 3D theme props either side
+    n = 1 if t in HERO_ON_SHELF else 3
+    mid = Image.open(os.path.join(OUT, f'{t}_c{n}.webp')).convert('RGBA')
+    from make_props import PROPS
+    keys = sorted(PROPS); sd = sum(map(ord, t)); k1 = keys[sd % 3]; k2 = keys[(sd // 3 + 1 + sd % 3) % 3]
+    if k2 == k1: k2 = keys[(keys.index(k1) + 1) % 3]
+    objs = [PROPS[k1][0](t), mid, PROPS[k2][0](t)]; rel = [PROPS[k1][1] * 0.78, 1.0, PROPS[k2][1] * 0.78]
+    objs = [trim(solid(o)) if i == 1 else o for i, o in enumerate(objs)]
     seed = sum(map(ord, t)); col = WOODS[seed % len(WOODS)]
     top_y = H - 92; pw = W - 120; x0 = 60
     # top face (seen slightly from above) and front edge
@@ -66,15 +50,18 @@ def shelf(t, size=(1024, 480)):
         out.alpha_composite(_plastic(bm, (40, 40, 44), bevel=4, gloss=0.6), (bx, top_y + 48))
     out.alpha_composite(topf, (x0, top_y))
     # objects stand on the top face
-    slots = [0.33, 0.72] if len(objs) == 2 else [0.5]
+    slots = [0.15, 0.5, 0.85]
     hmax = top_y + 14 - 12
-    for o, cx in zip(objs, slots):
-        s = min(hmax / o.height, (pw * 0.42) / o.width); o = o.resize((int(o.width * s), int(o.height * s)), Image.LANCZOS)
-        if o is objs[-1] and len(objs) == 2: o = o.resize((int(o.width * 0.86), int(o.height * 0.86)), Image.LANCZOS)
-        ox = int(x0 + pw * cx - o.width / 2); oy = top_y + 16 - o.height
-        cs = Image.new('L', (W, H), 0); ImageDraw.Draw(cs).ellipse((ox + o.width * 0.12, top_y + 8, ox + o.width * 0.88, top_y + 24), fill=170)
+    for o, cx, r in zip(objs, slots, rel):
+        al = np.array(o)[..., 3]; ys, xs = np.where(al > 120)   # body box (props keep their soft glow uncut)
+        bx0, by0, bx1, by1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1; bw, bh = bx1 - bx0, by1 - by0
+        s = min(hmax * r / bh, (pw * (0.44 if r == 1.0 else 0.26)) / bw)
+        o = o.resize((max(1, int(o.width * s)), max(1, int(o.height * s))), Image.LANCZOS)
+        bx0, by0, bw, bh = int(bx0 * s), int(by0 * s), int(bw * s), int(bh * s)
+        ox = int(x0 + pw * cx - bw / 2); oy = top_y + 16 - bh
+        cs = Image.new('L', (W, H), 0); ImageDraw.Draw(cs).ellipse((ox + bw * 0.12, top_y + 8, ox + bw * 0.88, top_y + 24), fill=170)
         csi = Image.new('RGBA', (W, H), (0, 0, 0, 0)); csi.putalpha(cs.filter(ImageFilter.GaussianBlur(6))); out.alpha_composite(csi)
-        out.alpha_composite(o, (ox, oy))
+        layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); layer.paste(o, (ox - bx0, oy - by0), o); out.alpha_composite(layer)
     out.alpha_composite(plank(pw, 30, col, seed), (x0, top_y + 22))
     return out
 

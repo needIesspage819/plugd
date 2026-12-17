@@ -226,6 +226,15 @@ struct RetroTVFace: View {
                         } else { ThemeArt(theme: theme, variant: 1) }
                     }
                     .frame(width: s * 0.54, height: s * 0.54)
+                    .overlay {
+                        // A real tube: fine scanlines, and a soft bright band rolling down the picture, live.
+                        Canvas { ctx, size in
+                            var y: CGFloat = 0
+                            while y < size.height { ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: max(0.5, s * 0.003))), with: .color(.black.opacity(0.22))); y += s * 0.009 }
+                        }
+                        LiveDrift(sprites: LiveParticles.scanBar, direction: .down, crossing: 3.5, size: 1.4...1.4,
+                                  lanes: [0.5], perLane: 1, seed: 0, faceAlong: false)
+                    }
                     .clipped()
                     .id(hour)
                     .transition(.opacity)
