@@ -333,12 +333,12 @@ struct WeatherIntent: WidgetConfigurationIntent {
 }
 
 struct WeatherProvider: AppIntentTimelineProvider {
-    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let temp: Int?; let sky: Sky; let isDay: Bool }
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let temp: Int?; let sky: Sky; let isDay: Bool; var days: [DayCast] = [] }
     func placeholder(in context: Context) -> Entry {
-        Entry(date: .now, sticker: StickerProvider().placeholder(in: context), temp: 72, sky: .clear, isDay: true)
+        Entry(date: .now, sticker: StickerProvider().placeholder(in: context), temp: 72, sky: .clear, isDay: true, days: DayCast.sample)
     }
     func snapshot(for c: WeatherIntent, in context: Context) async -> Entry {
-        if context.isPreview { return entry(c, temp: 72, sky: .clear, isDay: true) }
+        if context.isPreview { var e = entry(c, temp: 72, sky: .clear, isDay: true); e.days = DayCast.sample; return e }
         return await fetch(c)
     }
     func timeline(for c: WeatherIntent, in context: Context) async -> Timeline<Entry> {
@@ -361,12 +361,25 @@ struct WeatherProvider: AppIntentTimelineProvider {
             .init(name: "longitude", value: String(format: "%.3f", place.1)),
             .init(name: "current", value: "temperature_2m,weather_code,is_day"),
             .init(name: "temperature_unit", value: c.celsius ? "celsius" : "fahrenheit"),
+            .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min"),
+            .init(name: "forecast_days", value: "4"),
+            .init(name: "timezone", value: "auto"),
         ]
         struct Now: Decodable { let temperature_2m: Double; let weather_code: Int; let is_day: Int }
-        struct Reply: Decodable { let current: Now }
+        struct Daily: Decodable { let time: [String]; let weather_code: [Int]; let temperature_2m_max: [Double]; let temperature_2m_min: [Double] }
+        struct Reply: Decodable { let current: Now; let daily: Daily? }
         guard let url = q.url, let got = try? await URLSession.shared.data(from: url),
               let r = try? JSONDecoder().decode(Reply.self, from: got.0) else { return entry(c, temp: nil, sky: .cloudy, isDay: true) }
-        return entry(c, temp: Int(r.current.temperature_2m.rounded()), sky: Sky(code: r.current.weather_code), isDay: r.current.is_day == 1)
+        var e = entry(c, temp: Int(r.current.temperature_2m.rounded()), sky: Sky(code: r.current.weather_code), isDay: r.current.is_day == 1)
+        if let d = r.daily {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+            let n = min(d.time.count, d.weather_code.count, d.temperature_2m_max.count, d.temperature_2m_min.count)
+            e.days = (0..<n).compactMap { i in
+                f.date(from: d.time[i]).map { DayCast(day: $0, sky: Sky(code: d.weather_code[i]),
+                                                      hi: Int(d.temperature_2m_max[i].rounded()), lo: Int(d.temperature_2m_min[i].rounded())) }
+            }
+        }
+        return e
     }
 
     private func locate(_ city: String) async -> (Double, Double)? {
@@ -383,16 +396,28 @@ struct WeatherProvider: AppIntentTimelineProvider {
     }
 }
 
+private struct WeatherWindowView: View {
+    let entry: WeatherProvider.Entry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .systemMedium {
+            WeatherWindowWideFace(theme: entry.sticker.theme, temp: entry.temp, sky: entry.sky, isDay: entry.isDay, days: entry.days, date: entry.date)
+        } else {
+            WeatherWindowFace(theme: entry.sticker.theme, temp: entry.temp, sky: entry.sky, isDay: entry.isDay, date: entry.date)
+        }
+    }
+}
+
 /// A window in your theme with the real weather outside it and the temperature on the sill.
 struct WeatherWindowWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdWeatherWindow", intent: WeatherIntent.self, provider: WeatherProvider()) { e in
-            WeatherWindowFace(theme: e.sticker.theme, temp: e.temp, sky: e.sky, isDay: e.isDay, date: e.date)
+            WeatherWindowView(entry: e)
                 .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
         }
         .configurationDisplayName("Weather window")
-        .description("Look out a window in your theme: rain, snow or sun as it is outside, and the temperature. Long-press to set your city.")
-        .supportedFamilies([.systemSmall])
+        .description("Look out a window in your theme: rain, snow or sun as it is outside, and the temperature. The wide one adds the next days. Long-press to set your city.")
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 }

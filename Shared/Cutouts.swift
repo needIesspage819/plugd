@@ -256,6 +256,64 @@ enum Sky: String, Codable {
     }
 }
 
+/// One day of forecast for the medium weather window.
+struct DayCast: Codable, Hashable {
+    let day: Date
+    let sky: Sky
+    let hi: Int
+    let lo: Int
+}
+
+/// Medium weather window: the window on the left, and the next days written on a sticky note (`_c13`) beside it.
+struct WeatherWindowWideFace: View {
+    let theme: PlugdTheme
+    var temp: Int? = 72
+    var sky: Sky = .clear
+    var isDay = true
+    var days: [DayCast] = DayCast.sample
+    var date: Date = .now
+    var body: some View {
+        GeometryReader { g in
+            let h = g.size.height
+            HStack(spacing: 0) {
+                WeatherWindowFace(theme: theme, temp: temp, sky: sky, isDay: isDay, date: date).frame(width: h, height: h)
+                ZStack {
+                    if let note = Cutouts.image(theme, 13) {
+                        Image(uiImage: note).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                    }
+                    VStack(alignment: .leading, spacing: h * 0.025) {
+                        ForEach(days.prefix(4), id: \.self) { d in
+                            HStack(spacing: h * 0.03) {
+                                Text(d.day.formatted(.dateTime.weekday(.abbreviated)).lowercased())
+                                    .frame(width: h * 0.2, alignment: .leading)
+                                Image(systemName: d.sky.symbol).symbolRenderingMode(.multicolor).frame(width: h * 0.1)
+                                Text("\(d.hi)°").monospacedDigit()
+                                Text("\(d.lo)°").monospacedDigit().opacity(0.55)
+                            }
+                        }
+                        if days.isEmpty { Text("set your city").opacity(0.6) }
+                    }
+                    .font(.custom("Noteworthy-Bold", size: h * 0.085))
+                    .foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.24))
+                    .rotationEffect(.degrees(-3))
+                    .offset(y: h * 0.03)
+                }
+                .frame(width: max(0, g.size.width - h), height: h)
+            }
+        }
+    }
+}
+
+extension DayCast {
+    static var sample: [DayCast] {
+        let cal = Calendar.current
+        let raw: [(Sky, Int, Int)] = [(.snow, 31, 22), (.cloudy, 34, 25), (.clear, 38, 27), (.rain, 41, 33)]
+        return raw.enumerated().map { i, v in
+            DayCast(day: cal.date(byAdding: .day, value: i, to: .now) ?? .now, sky: v.0, hi: v.1, lo: v.2)
+        }
+    }
+}
+
 /// Weather window (small widget): baked `_c17` painted window with clear panes, a theme photo seen through it
 /// (masked by `_c19`), the real weather drawn on the glass (rain, snow, fog, sun or night), the pane glass
 /// `_c18` on top, and the temperature on a little tag on the sill.
