@@ -39,12 +39,21 @@ def soft_shadow(card, op=110, blur=8, off=(6, 9)):
     m = Image.new('L', sh.size, 0); m.paste(a, (20 + off[0], 20 + off[1])); m = m.point(lambda v: v * op // 255)
     sh.putalpha(m.filter(ImageFilter.GaussianBlur(blur))); sh.alpha_composite(card, (20, 20)); return sh
 
+def pic(p):
+    """A photo, or (name, corner) for a close-up of one corner of it."""
+    if isinstance(p, str): return photo(p)
+    im = photo(p[0]); W, H = im.size; w, h = int(W * 0.55), int(H * 0.55)
+    x, y = {'tl': (0, 0), 'br': (W - w, H - h), 'tr': (W - w, 0)}[p[1]]
+    return im.crop((x, y, x + w, y + h))
+
 def board(t):
     rng = np.random.default_rng(seed(t)); src, m, cap, tile, *_ = spec.S[t]
     acc = hx(COL.get(t, {}).get('acc', 'D04040'))
     pics = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t) and f.endswith('.jpg') and '_k' not in f and f[:-4] != t]
-    pics = [p for p in pics if p != src] + ([src] if src in pics else [])
-    if os.path.exists(os.path.join(P, t + '.jpg')): pics.insert(min(3, len(pics)), t)   # the wallpaper itself as the 4th print
+    # No print may repeat what else is on the board: the subject photo is already there as the cut-out object,
+    # and the wallpaper is the Home Screen itself. With fewer photos the board simply holds fewer prints.
+    has_obj = os.path.exists(os.path.join(OUT, t + '_c1.webp'))
+    pics = [p for p in pics if p != src or not has_obj]
     out = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     fw = 34; x0, y0, x1, y1 = 24, 24, S - 24, S - 24
     # wooden frame
@@ -68,19 +77,33 @@ def board(t):
     pins = [(214, 40, 40), (40, 110, 214), (240, 196, 40), (40, 170, 90), acc]
     # 1: big print top-left, pinned
     if pics:
-        c = soft_shadow(print_photo(photo(pics[0]), 400, 300, tilt=-4))
+        sparse = len(pics) < 3
+        c = soft_shadow(print_photo(pic(pics[0]), *((480, 360) if sparse else (400, 300)), tilt=-4))
         out.alpha_composite(c, (ox + 20, oy + 24)); out.alpha_composite(pushpin(pins[rng.integers(5)]), (ox + 20 + c.width // 2 - 26, oy + 38))
     # 2: instant photo right, taped
     if len(pics) > 1:
-        pol = polaroid(photo(pics[1]), cap, font('caveat', 50), tilt=6, size=430)
-        out.alpha_composite(pol, (ox + cw - 450, oy + 6))
+        pol = polaroid(pic(pics[1]), cap, font('caveat', 50), tilt=6, size=430)
+        out.alpha_composite(pol, (ox + cw - 450, oy + (90 if len(pics) < 3 else 6)))
     # 3: small square bottom-right with pin
     if len(pics) > 2:
-        c = soft_shadow(print_photo(photo(pics[2]), 280, 280, tilt=5))
+        c = soft_shadow(print_photo(pic(pics[2]), 280, 280, tilt=5))
         out.alpha_composite(c, (ox + cw - c.width - 10, oy + ch - c.height - 4)); out.alpha_composite(pushpin(pins[rng.integers(5)]), (ox + cw - c.width // 2 - 40, oy + ch - c.height + 10))
+    elif COL.get(t, {}).get('pal'):
+        # not enough photos: a paint-chip card in the theme's own colours takes the corner instead
+        pal = [hx(c) for c in COL[t]['pal']] + [acc]; seen = []
+        for c in pal:
+            if all(sum(abs(a - b) for a, b in zip(c, d)) > 40 for d in seen): seen.append(c)
+        n = len(seen); cw_, chh = 220, 64 * n + 36
+        chip = Image.new('RGBA', (cw_, chh), (250, 248, 242, 255)); cd = ImageDraw.Draw(chip)
+        for i, c in enumerate(seen):
+            cd.rounded_rectangle((16, 16 + i * 64, cw_ - 16, 16 + i * 64 + 56), 6, fill=c + (255,))
+            cd.line((16, 16 + i * 64 + 56, cw_ - 16, 16 + i * 64 + 56), fill=(0, 0, 0, 40), width=2)
+        c = soft_shadow(chip.rotate(-6, Image.BICUBIC, expand=True))
+        cx_, cy_ = ox + 40, oy + 440
+        out.alpha_composite(c, (cx_, cy_)); out.alpha_composite(pushpin(pins[rng.integers(5)]), (cx_ + c.width // 2 - 26, cy_ + 14))
     # 4: wide strip bottom-left
     if len(pics) > 3:
-        c = soft_shadow(print_photo(photo(pics[3]), 400, 250, tilt=3))
+        c = soft_shadow(print_photo(pic(pics[3]), 400, 250, tilt=3))
         out.alpha_composite(c, (ox + 24, oy + 370))
         tp = Image.new('RGBA', (130, 34), acc + (170,)).rotate(-28, expand=True); out.alpha_composite(tp, (ox + 14, oy + 360))
         tp = Image.new('RGBA', (130, 34), acc + (170,)).rotate(28, expand=True); out.alpha_composite(tp, (ox + c.width - 90, oy + 360))
@@ -88,8 +111,10 @@ def board(t):
     from make_shelf import trim, solid
     cp = os.path.join(OUT, t + '_c1.webp')
     if os.path.exists(cp):
-        o = trim(solid(Image.open(cp).convert('RGBA'))); k = min(230 / o.height, 280 / o.width); o = o.resize((int(o.width * k), int(o.height * k)), Image.LANCZOS)
-        out.alpha_composite(soft_shadow(o, op=120, blur=10), (ox + 10, oy + ch - o.height - 30))
+        o = trim(solid(Image.open(cp).convert('RGBA')))
+        big = len(pics) < 3; k = min((300 if big else 230) / o.height, (330 if big else 280) / o.width); o = o.resize((int(o.width * k), int(o.height * k)), Image.LANCZOS)
+        px = ox + 330 - o.width // 2 + 60 if big else ox + 10
+        out.alpha_composite(soft_shadow(o, op=120, blur=10), (px, oy + ch - o.height - 30))
     # note card with the theme name, handwritten
     note = Image.new('RGBA', (300, 150), (255, 246, 170, 255)); nd = ImageDraw.Draw(note)
     na = np.array(note, np.float32); na[..., :3] *= np.linspace(1.0, 0.9, 150)[:, None, None]; note = Image.fromarray(na.astype(np.uint8)); nd = ImageDraw.Draw(note)
@@ -98,8 +123,9 @@ def board(t):
     nd.text((150, 70), title, font=f, fill=(46, 40, 90), anchor='mm')
     nd.line((40, 112, 260, 112), fill=(46, 40, 90), width=3)
     note = soft_shadow(note.rotate(-5, Image.BICUBIC, expand=True))
-    out.alpha_composite(note, (ox + 330, oy + ch - 190))
-    out.alpha_composite(pushpin(pins[rng.integers(5)], 15), (ox + 330 + note.width // 2 - 20, oy + ch - 180))
+    nx = ox + cw - note.width - 30 if len(pics) < 3 else ox + 330
+    out.alpha_composite(note, (nx, oy + ch - 190))
+    out.alpha_composite(pushpin(pins[rng.integers(5)], 15), (nx + note.width // 2 - 20, oy + ch - 180))
     return out
 
 if __name__ == '__main__':
