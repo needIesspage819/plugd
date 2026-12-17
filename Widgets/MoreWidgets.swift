@@ -26,6 +26,7 @@ struct ExtraWidgets: WidgetBundle {
         RetroTVWidget()
         WeatherWindowWidget()
         ChecklistWidget()
+        HabitJarWidget()
     }
 }
 
@@ -489,6 +490,80 @@ struct ChecklistWidget: Widget {
         }
         .configurationDisplayName("Checklist")
         .description("A notepad in your theme. Tap a to-do to tick it. Long-press to write your list.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Habit jar
+
+/// Today's count for a habit, kept in the widget's own storage and starting over each morning.
+enum HabitStore {
+    private static func key(_ name: String) -> String { "plugd.habit." + name.lowercased() }
+    static func count(_ name: String) -> Int {
+        guard let d = UserDefaults.standard.dictionary(forKey: key(name)),
+              let day = d["day"] as? Date, Calendar.current.isDateInToday(day) else { return 0 }
+        return d["n"] as? Int ?? 0
+    }
+    static func set(_ name: String, _ n: Int) {
+        UserDefaults.standard.set(["day": Date(), "n": n], forKey: key(name))
+    }
+}
+
+struct AddHabitIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add one"
+    static var isDiscoverable = false
+    @Parameter(title: "Habit") var name: String
+    @Parameter(title: "Goal") var goal: Int
+    init() {}
+    init(name: String, goal: Int) { self.name = name; self.goal = goal }
+    func perform() async throws -> some IntentResult {
+        let n = HabitStore.count(name)
+        HabitStore.set(name, n >= goal ? 0 : n + 1)
+        return .result()
+    }
+}
+
+struct HabitIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Habit jar"
+    static var description = IntentDescription("Name the habit and set a daily goal.")
+    @Parameter(title: "Habit", default: "water") var name: String
+    @Parameter(title: "Daily goal", default: 8, controlStyle: .stepper, inclusiveRange: (1, 20)) var goal: Int
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
+}
+
+struct HabitProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let name: String; let goal: Int; let count: Int }
+    func placeholder(in context: Context) -> Entry {
+        Entry(date: .now, sticker: StickerProvider().placeholder(in: context), name: "water", goal: 8, count: 3)
+    }
+    func snapshot(for c: HabitIntent, in context: Context) async -> Entry { entry(c, preview: context.isPreview) }
+    func timeline(for c: HabitIntent, in context: Context) async -> Timeline<Entry> {
+        let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400))
+        return Timeline(entries: [entry(c, preview: false)], policy: .after(midnight))
+    }
+    private func entry(_ c: HabitIntent, preview: Bool) -> Entry {
+        let st = StickerProvider.Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current, spot: c.spot, nudge: .zero)
+        let name = c.name.trimmingCharacters(in: .whitespaces).isEmpty ? "water" : c.name
+        return Entry(date: .now, sticker: st, name: name, goal: max(1, c.goal), count: preview ? 3 : HabitStore.count(name))
+    }
+}
+
+/// The theme's glass jar, filling a little each time you tap it. Water glasses, pages read, anything daily.
+struct HabitJarWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdHabitJar", intent: HabitIntent.self, provider: HabitProvider()) { e in
+            let water = e.name.lowercased().contains("water")
+            Button(intent: AddHabitIntent(name: e.name, goal: e.goal)) {
+                PowerJarFace(theme: e.sticker.theme, level: Double(e.count) / Double(e.goal),
+                             label: "\(e.count)/\(e.goal)", symbol: e.count >= e.goal ? "checkmark" : (water ? "drop.fill" : "plus"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
+        }
+        .configurationDisplayName("Habit jar")
+        .description("Tap the jar each time you drink water (or any daily habit). It fills up and starts over every morning.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

@@ -110,6 +110,9 @@ struct PowerJarFace: View {
     let theme: PlugdTheme
     let level: Double?
     var charging = false
+    /// Habit jar: shown in place of the percent (like "3/8"), with its own symbol.
+    var label: String? = nil
+    var symbol: String? = nil
     // Inside of the jar body in the 512px art: rows 0.235 (just under the lid) to 0.897 (glass floor).
     private let top = 0.235, bottom = 0.897
     var body: some View {
@@ -133,8 +136,9 @@ struct PowerJarFace: View {
                             .offset(x: s * 0.23, y: y - s * 0.006)
                     }
                     HStack(spacing: 2) {
-                        if charging { Image(systemName: "bolt.fill").font(.system(size: s * 0.075, weight: .heavy)) }
-                        Text(level == nil ? "--" : "\(Int((lv * 100).rounded()))%")
+                        if let sym = symbol { Image(systemName: sym).font(.system(size: s * 0.075, weight: .heavy)) }
+                        else if charging { Image(systemName: "bolt.fill").font(.system(size: s * 0.075, weight: .heavy)) }
+                        Text(label ?? (level == nil ? "--" : "\(Int((lv * 100).rounded()))%"))
                             .font(.system(size: s * 0.12, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
                     }
                     .foregroundStyle(.white)
