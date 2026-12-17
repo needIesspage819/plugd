@@ -130,7 +130,7 @@ struct HomeWidgetView: View {
                 case .photoClock(let n):
                     ZStack(alignment: .bottomLeading) {
                         pic(n)
-                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                        LinearGradient(colors: [.clear, .black.opacity(0.45), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
                                 .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
@@ -264,9 +264,11 @@ struct HomeScreenMock: View {
                     .font(.system(size: max(5, icon * 0.17), weight: .semibold))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.9), radius: 0.8, y: 0.5)
-                    .shadow(color: .black.opacity(0.7), radius: 3)
-                    .lineLimit(1)
-                    .frame(width: icon * 1.3)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.horizontal, icon * 0.07)
+                    .padding(.vertical, icon * 0.015)
+                    .background(Capsule().fill(.black.opacity(0.42)))
+                    .frame(maxWidth: icon * 1.3)
             }
         }
     }
