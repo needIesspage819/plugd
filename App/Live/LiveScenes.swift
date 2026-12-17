@@ -8,6 +8,9 @@ struct LiveFrame: View {
     let t: Double
     /// Float the theme's real object under the clock, bobbing gently (Live Lock Screen with object).
     var object = false
+    /// Depth: the wallpaper's own subject is lifted out and drawn in front of the effect, so snow or
+    /// petals fall behind it, and it breathes a little closer than the background.
+    var depth = false
 
     var body: some View {
         ZStack {
@@ -20,8 +23,8 @@ struct LiveFrame: View {
                         .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
                         .frame(width: g.size.width, height: g.size.height)
                         .clipped()
-                        .blur(radius: object ? 18 : 0)
-                        .overlay(Color.black.opacity(object ? 0.22 : 0))
+                        .blur(radius: object ? 18 : (depth && DepthLift.cached(theme) != nil ? 5 : 0))
+                        .overlay(Color.black.opacity(object ? 0.22 : (depth && DepthLift.cached(theme) != nil ? 0.12 : 0)))
                 }
             }
             if scene == .liquid {
@@ -29,6 +32,19 @@ struct LiveFrame: View {
             } else {
                 Canvas(rendersAsynchronously: false) { ctx, size in
                     LiveDraw.draw(scene, theme: theme, t: t, ctx: &ctx, size: size)
+                }
+            }
+            if depth, !object, let lift = DepthLift.cached(theme) {
+                GeometryReader { g in
+                    Image(uiImage: lift.image).resizable().scaledToFill()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .scaleEffect(1.08 + 0.05 * sin(t * 0.09))
+                        .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
+                        .scaleEffect(1.035 + 0.02 * sin(t * 0.7), anchor: lift.anchor)
+                        .offset(y: -g.size.height * 0.006 * (1 + sin(t * 0.7)))
+                        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                        .frame(width: g.size.width, height: g.size.height)
+                        .clipped()
                 }
             }
             if object, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
@@ -56,12 +72,40 @@ struct LiveSceneView: View {
     var fps: Double = 30
     var paused = false
     var object = false
+    var depth = false
     @Environment(\.scenePhase) private var phase
+    @State private var lifted = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / fps, paused: paused || phase != .active)) { tl in
-            LiveFrame(scene: scene, theme: theme, t: tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600), object: object)
+            LiveFrame(scene: scene, theme: theme, t: tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600),
+                      object: object, depth: depth && lifted)
         }
+        .task(id: theme.id) {
+            lifted = false
+            if depth { lifted = await DepthLift.prepare(theme) }
+        }
+    }
+}
+
+/// The wallpaper's subject, lifted once per theme and kept for the live screens.
+@MainActor
+enum DepthLift {
+    struct Lift { let image: UIImage; let anchor: UnitPoint }
+    private static var done: [String: Lift?] = [:]
+
+    static func cached(_ theme: PlugdTheme) -> Lift? { done[theme.id] ?? nil }
+
+    /// Lifts the subject of the theme's wallpaper. False when there is no clear subject (a landscape, a
+    /// pattern) or it fills most of the screen, since then there is nothing to pop out.
+    @discardableResult
+    static func prepare(_ theme: PlugdTheme) async -> Bool {
+        if let d = done[theme.id] { return d != nil }
+        guard let img = theme.photo(0), let r = await SubjectLift.liftFull(img), r.cover > 0.03, r.cover < 0.6 else {
+            done[theme.id] = .some(nil); return false
+        }
+        done[theme.id] = Lift(image: r.image, anchor: r.anchor)
+        return true
     }
 }
 

@@ -28,6 +28,41 @@ enum SubjectLift {
         }.value
     }
 
+    /// The subject at full frame (same size as the photo, clear elsewhere), where it sits (unit point) and how
+    /// much of the frame it covers. Used by the depth live screen, so particles can pass behind the subject.
+    static func liftFull(_ image: UIImage) async -> (image: UIImage, anchor: UnitPoint, cover: Double)? {
+        let upright = PhotoBank.downscale(image, maxSide: 1600)
+        guard let cg = upright.cgImage else { return nil }
+        return await Task.detached(priority: .userInitiated) { () -> (image: UIImage, anchor: UnitPoint, cover: Double)? in
+            let req = VNGenerateForegroundInstanceMaskRequest()
+            let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+            do {
+                try handler.perform([req])
+                guard let r = req.results?.first, !r.allInstances.isEmpty else { return nil }
+                let buf = try r.generateMaskedImage(ofInstances: r.allInstances, from: handler, croppedToInstancesExtent: false)
+                let ci = CIImage(cvPixelBuffer: buf)
+                guard let out = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+                // Where the subject is: scan a 48 x 48 copy of its alpha.
+                let n = 48
+                var px = [UInt8](repeating: 0, count: n * n)
+                let drawn = px.withUnsafeMutableBytes { raw -> Bool in
+                    guard let ctx = CGContext(data: raw.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+                    ctx.draw(out, in: CGRect(x: 0, y: 0, width: n, height: n))
+                    return true
+                }
+                guard drawn else { return nil }
+                var sx = 0.0, sy = 0.0, cnt = 0.0
+                for y in 0..<n { for x in 0..<n where px[y * n + x] > 127 { sx += Double(x); sy += Double(y); cnt += 1 } }
+                guard cnt > 0 else { return nil }
+                let anchor = UnitPoint(x: (sx / cnt + 0.5) / Double(n), y: (sy / cnt + 0.5) / Double(n))
+                return (UIImage(cgImage: out), anchor, cnt / Double(n * n))
+            } catch {
+                return nil
+            }
+        }.value
+    }
+
     /// Adds a solid edge around the cut-out, like a die-cut sticker.
     static func outlined(_ image: UIImage, width: CGFloat, color: UIColor) -> UIImage {
         guard width > 0 else { return image }

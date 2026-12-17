@@ -16,9 +16,10 @@ enum LiveExporter {
 
     /// Renders frames, writes a .mov (and a still for Live Photos) and saves to Photos.
     static func export(_ scene: LiveScene, theme: PlugdTheme, kind: Kind, seconds: Double = 3, object: Bool = false,
-                       progress: @escaping (Double) -> Void) async throws {
+                       depth: Bool = false, progress: @escaping (Double) -> Void) async throws {
+        let lifted = depth ? await DepthLift.prepare(theme) : false
         try await exportFrames(kind: kind, seconds: seconds, progress: progress) { t in
-            AnyView(LiveFrame(scene: scene, theme: theme, t: 1000 + t, object: object))
+            AnyView(LiveFrame(scene: scene, theme: theme, t: 1000 + t, object: object, depth: lifted))
         }
     }
 

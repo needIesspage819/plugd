@@ -66,6 +66,8 @@ struct LiveDetail: View {
     @State private var progress = 0.0
     @State private var showHow = false
     @State private var floatObject = true
+    @State private var popSubject = true
+    @State private var canPop = false
 
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var theme: PlugdTheme { ThemeLibrary.theme(id: themeID.isEmpty ? state.themeID : themeID, custom: state.customThemes) }
@@ -73,7 +75,7 @@ struct LiveDetail: View {
     var body: some View {
         let t = theme
         ZStack {
-            LiveSceneView(scene: scene, theme: t, object: floatObject && hasObject).ignoresSafeArea()
+            LiveSceneView(scene: scene, theme: t, object: floatObject && hasObject, depth: popSubject && !(floatObject && hasObject)).ignoresSafeArea()
             if lockMode { LockScreenMock(theme: t) } else { HomeScreenMock(theme: t, showWallpaper: false) }
             VStack {
                 HStack {
@@ -106,6 +108,10 @@ struct LiveDetail: View {
                         Toggle(isOn: $floatObject) { Label("Float \(t.name)'s object", systemImage: "cube.transparent") }
                             .tint(t.accent).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                     }
+                    if canPop && !working && !(floatObject && hasObject) {
+                        Toggle(isOn: $popSubject) { Label("Pop the subject out (effect goes behind it)", systemImage: "square.3.layers.3d.top.filled") }
+                            .tint(t.accent).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    }
                     if working {
                         VStack(spacing: 6) {
                             ProgressView(value: progress).tint(t.accent)
@@ -133,13 +139,15 @@ struct LiveDetail: View {
         }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showHow) { LiveHowTo(theme: t).presentationDetents([.medium]) }
+        .task(id: t.id) { canPop = false; canPop = await DepthLift.prepare(t) }
     }
 
     private func run(_ kind: LiveExporter.Kind) {
         working = true; progress = 0
         Task {
             do {
-                try await LiveExporter.export(scene, theme: theme, kind: kind, object: floatObject && hasObject) { p in progress = p }
+                try await LiveExporter.export(scene, theme: theme, kind: kind, object: floatObject && hasObject,
+                                             depth: popSubject && canPop && !(floatObject && hasObject)) { p in progress = p }
                 Haptics.success()
                 state.flash(kind == .livePhoto ? "Live Photo saved to Photos" : "Video saved to Photos")
             } catch {
