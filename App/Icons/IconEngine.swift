@@ -40,6 +40,26 @@ struct PhotoGlyphIcon: View {
     var size: CGFloat
     var rounded = true
 
+    /// Same logo finishes as the prebuilt photo packs (tools/iconpacks/make_photo_packs.py FINISH).
+    static let finishes: [String: String] = {
+        var m: [String: String] = [:]
+        for t in ["goldRush", "countdown", "gingerbread", "harvest", "goldenHour", "catppuccinLatte", "espresso"] { m[t] = "gold" }
+        for t in ["cyberRed", "tokyoNeon", "neonVolt", "synthwave84", "vaporwave", "arcade", "lavaLamp", "tokyoNight", "brainrot", "auraFarm", "lightTrails"] { m[t] = "neon" }
+        for t in ["carbon", "monoNoir", "midnightGlass", "nord", "oneDark", "villainHour"] { m[t] = "chrome" }
+        for t in ["arctic", "frostbite", "northPole", "citySnow", "skiLodge", "alpine", "silentNight"] { m[t] = "frost" }
+        return m
+    }()
+    private var finish: String { Self.finishes[theme.id] ?? "white" }
+    private var finishStyle: AnyShapeStyle {
+        switch finish {
+        case "gold": return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.63), Color(red: 0.69, green: 0.46, blue: 0.12), Color(red: 1, green: 0.88, blue: 0.5)], startPoint: .top, endPoint: .bottom))
+        case "chrome": return AnyShapeStyle(LinearGradient(colors: [.white, Color(white: 0.42), Color(white: 0.92)], startPoint: .top, endPoint: .bottom))
+        case "frost": return AnyShapeStyle(LinearGradient(colors: [.white, Color(red: 0.7, green: 0.85, blue: 1)], startPoint: .top, endPoint: .bottom))
+        case "neon": return AnyShapeStyle(Color.white.mix(with: theme.accent, by: 0.3))
+        default: return AnyShapeStyle(Color.white)
+        }
+    }
+
     var body: some View {
         let k = app.id.unicodeScalars.reduce(17) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
         ZStack {
@@ -58,8 +78,9 @@ struct PhotoGlyphIcon: View {
                     Image(systemName: app.symbol).font(.system(size: size * 0.42, weight: .semibold))
                 }
             }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: size * 0.05, y: size * 0.02)
+            .foregroundStyle(finishStyle)
+            .shadow(color: finish == "neon" ? theme.accent : .black.opacity(0.6), radius: size * (finish == "neon" ? 0.08 : 0.05), y: finish == "neon" ? 0 : size * 0.02)
+            .shadow(color: finish == "neon" ? theme.accent.opacity(0.8) : .clear, radius: size * 0.03)
         }
         .frame(width: size, height: size)
         .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: max(1, size * 0.02)))
