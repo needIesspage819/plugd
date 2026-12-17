@@ -65,7 +65,13 @@ struct WallpapersView: View {
             if t.hasPhotos && style == nil {
                 let n = showAllThemes ? 1 : max(1, t.wallPhotos.count)
                 for v in 0..<n { out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: v)) }
+                if !showAllThemes, Cutouts.image(t, 1) != nil {
+                    out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectLock))
+                }
                 continue
+            }
+            if style == nil, !showAllThemes, Cutouts.image(t, 1) != nil {
+                out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectLock))
             }
             let styles = style.map { [$0] } ?? WallStyle.allCases
             for s in styles {
