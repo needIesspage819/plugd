@@ -260,6 +260,62 @@ def backdrop(t, kind, acc):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
+def subject_photos(t):
+    """The theme's own subject photos (the widget shots), never the home or lock screen wallpaper."""
+    ps = sorted(glob.glob(os.path.join(PHOTOS, t + '_w*.jpg')))
+    ims = [Image.open(p).convert('RGB') for p in ps]
+    ims = [im for im in ims if np.array(im.convert('L'), np.float32).std() > 22] or ims
+    if t == 'goldRush':   # Money talks: real bill close-ups
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'arttiles')); import fetch
+        bill = ImageEnhance.Color(Image.open(fetch.path('File:US one dollar bill, obverse, series 2009.jpg')).convert('RGB')).enhance(1.25)
+        ims = [bill, ImageEnhance.Brightness(bill).enhance(0.8)]   # bill only: the dunes read as mush at icon size
+    return ims
+
+
+def subject_windows(im, n, seed):
+    """n square windows that sit on the busy, interesting part of the photo (the roses, not the blur)."""
+    import cv2
+    g = np.array(im.convert('L').resize((256, int(256 * im.height / im.width))), np.float32)
+    e = np.abs(cv2.Laplacian(cv2.GaussianBlur(g, (0, 0), 1.2), cv2.CV_32F))
+    e = cv2.GaussianBlur(e, (0, 0), 6) * (0.25 + cv2.GaussianBlur(g, (0, 0), 10) / 255)   # busy AND lit, not dark bokeh
+    ii = e.cumsum(0).cumsum(1); H, Wd = e.shape; sc = im.width / 256
+    rng = np.random.default_rng(seed); cands = []
+    for _ in range(900):
+        side = int(min(H, Wd) * rng.uniform(0.34, 0.62))
+        x = int(rng.uniform(0, Wd - side)); y = int(rng.uniform(0, H - side))
+        tot = ii[y + side - 1, x + side - 1] - (ii[y - 1, x + side - 1] if y else 0) - (ii[y + side - 1, x - 1] if x else 0) + (ii[y - 1, x - 1] if x and y else 0)
+        lum = g[y:y + side, x:x + side].mean()
+        cands.append((tot / side ** 2 * (0.15 if lum < 55 else 1), x, y, side))   # skip near-black corners
+    cands.sort(reverse=True); out = []
+    for sc_, x, y, side in cands:
+        cx, cy = x + side / 2, y + side / 2
+        if all((cx - a) ** 2 + (cy - b) ** 2 > (side * 0.24) ** 2 for a, b, _ in out):
+            out.append((cx, cy, side))
+        if len(out) >= n: break
+    m = len(out)
+    crops = [im.crop((int((cx - s / 2) * sc), int((cy - s / 2) * sc), int((cx + s / 2) * sc), int((cy + s / 2) * sc))) for cx, cy, s in out]
+    while len(crops) < n: crops.append(ImageOps.mirror(crops[len(crops) % max(1, m)]))   # a repeat is mirrored, never identical
+    return crops
+
+
+def photo_back(crop, back, acc, kind='white'):
+    """A subject photo, graded into the theme: soft depth blur, tinted toward the pack's backdrop, darker behind the logo."""
+    c = ImageEnhance.Color(crop.resize((W, W), Image.LANCZOS)).enhance(1.12).filter(ImageFilter.GaussianBlur(1.6))
+    a = np.array(c, np.float32); b = np.array(back, np.float32)
+    a = a * 0.78 + b * 0.22
+    yy, xx = np.mgrid[0:W, 0:W].astype(np.float32) / W
+    r = np.sqrt((xx - .5) ** 2 + (yy - .5) ** 2)
+    mid = a[int(W * .3):int(W * .7), int(W * .3):int(W * .7)].mean() / 255
+    k = 0.40 + 0.35 * np.clip((mid - 0.30) / 0.4, 0, 1)                    # brighter middle, deeper pool
+    f = (k * np.clip(1 - r / 0.45, 0, 1) ** 0.8)[..., None]
+    if kind == 'carved':   # dark carved logos need a pale pool, not a dark one
+        a = a * (1 - f * 0.9) + np.array([236, 226, 205], np.float32) * f * 0.9
+    else:
+        a *= 1 - f                                                         # calm pool behind the logo so it always reads
+    a *= (1 - 0.30 * np.clip((r - .40) / .32, 0, 1))[..., None]            # vignette
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def tile(back, app, kind='white', acc=(255, 255, 255)):
     bg = back.convert('RGBA')
     g = int(W * 0.50); m = glyph_src(app).resize((g, g), Image.LANCZOS)
@@ -283,10 +339,14 @@ def build(t):
     kind = FINISH.get(t, 'white'); acc = hexrgb(COL.get(t, {}).get('acc', 'FFFFFF'))
     back = backdrop(t, kind, acc)
     apps = sorted(set(APPS) | {f[:-4] for f in os.listdir(out) if f.endswith('.jpg')})
-    for app in apps:
-        tile(back, app, kind, acc).save(os.path.join(out, app + '.jpg'), quality=82, optimize=True)
+    ims = subject_photos(t); wins = []
+    for i, im in enumerate(ims):
+        wins += subject_windows(im, -(-len(apps) // max(1, len(ims))), zlib.crc32((t + str(i)).encode()))
+    order = np.random.default_rng(zlib.crc32(t.encode())).permutation(len(wins)) if wins else []
+    for j, app in enumerate(apps):
+        bg = photo_back(wins[order[j % len(wins)]], back, acc, kind) if wins else back
+        tile(bg, app, kind, acc).save(os.path.join(out, app + '.jpg'), quality=82, optimize=True)
     return len(apps)
-
 
 if __name__ == '__main__':
     for t in sys.argv[1:] or list(PACKS):
