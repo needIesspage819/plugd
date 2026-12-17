@@ -23,6 +23,7 @@ struct ChargeAnimation: View {
             case .jar: JarCharge(theme: theme, level: level, t: t)
             case .tv: TVCharge(theme: theme, level: level, t: t)
             case .globe: GlobeCharge(theme: theme, level: level, t: t)
+            case .lava: LavaCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -560,6 +561,60 @@ private struct GlobeCharge: View {
                 }
                 .frame(width: s, height: s)
                 .shadow(color: theme.accent.opacity(0.3), radius: 30)
+                .frame(width: g.size.width, height: g.size.height)
+            } else {
+                LiquidCharge(theme: theme, level: level, t: t)
+            }
+        }
+    }
+}
+
+/// Lava lamp charging: the more charge, the more wax. Blobs keep rising off the pool and sinking back, live,
+/// and the lamp glows brighter as it fills.
+private struct LavaCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let lv = max(0, min(1, level))
+            if let lamp = Cutouts.image(theme, 26), let glass = Cutouts.image(theme, 27), let mask = Cutouts.image(theme, 28) {
+                ZStack {
+                    Image(uiImage: mask).resizable().renderingMode(.template).foregroundStyle(theme.accent)
+                        .blur(radius: s * 0.09).opacity(0.25 + 0.5 * lv)
+                    ZStack {
+                        LinearGradient(colors: [theme.c0.opacity(0.8), theme.c0], startPoint: .top, endPoint: .bottom)
+                        Canvas { ctx, _ in
+                            ctx.addFilter(.alphaThreshold(min: 0.5, color: theme.accent))
+                            ctx.addFilter(.blur(radius: s * 0.02))
+                            ctx.drawLayer { l in
+                                // Pool on the coil, deeper with charge.
+                                let pool = s * (0.05 + 0.10 * lv)
+                                l.fill(Path(ellipseIn: CGRect(x: s * 0.36, y: s * 0.69 - pool, width: s * 0.28, height: pool * 1.4)), with: .color(.black))
+                                let n = 3 + Int(lv * 7)
+                                for i in 0..<n {
+                                    let k = Double(i)
+                                    let speed = 0.035 + 0.012 * k.truncatingRemainder(dividingBy: 3)
+                                    let ph = (t * speed + k * 0.29).truncatingRemainder(dividingBy: 1)
+                                    let y = 0.64 - 0.42 * (0.5 - 0.5 * cos(ph * 2 * .pi))
+                                    let half = 0.045 + 0.10 * (y - 0.22) / 0.44
+                                    let x = 0.5 + half * sin(k * 2.1 + t * 0.21)
+                                    let r = s * (0.022 + 0.008 * k.truncatingRemainder(dividingBy: 4)) * (0.8 + 0.4 * lv)
+                                    l.fill(Path(ellipseIn: CGRect(x: s * x - r, y: s * y - r * 1.3, width: r * 2, height: r * 2.6)), with: .color(.black))
+                                }
+                            }
+                        }
+                        LinearGradient(colors: [.white.opacity(0.18), .clear, .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
+                    }
+                    .mask(Image(uiImage: mask).resizable())
+                    Image(uiImage: glass).resizable()
+                    Image(uiImage: lamp).resizable().interpolation(.high)
+                    Text("\(Int((lv * 100).rounded()))%")
+                        .font(.system(size: s * 0.05, weight: .heavy, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.9))
+                        .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
+                        .offset(y: s * 0.355)
+                }
+                .frame(width: s, height: s)
                 .frame(width: g.size.width, height: g.size.height)
             } else {
                 LiquidCharge(theme: theme, level: level, t: t)
