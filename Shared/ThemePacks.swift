@@ -151,4 +151,37 @@ extension ThemeLibrary {
           icon: .glass, wall: .stars, charge: .liquid, font: .mono, dark: true, tags: ["Open source", "Dark", "Cool"], live: .aurora,
           credit: "Palette: Night Owl by Sarah Drasner, MIT License"),
     ]
+
+    /// Photo-first themes: real places and textures. Their wallpapers come from free photos.
+    static let places: [PlugdTheme] = [
+        T("skiLodge", "Ski Lodge", "Fireplace glow, snowy peaks", ["0E1116", "2B2F36", "C47A3D", "F2E8DA"], accent: "E8A35A", glyph: "FFF6EA",
+          icon: .real3D, wall: .snow, charge: .liquid, font: .rounded, dark: true, tags: ["Christmas", "Winter", "Dark", "Warm"], live: .snowfall),
+        T("citySnow", "City Snow", "Snow on lit streets", ["0B1020", "1B2440", "8FB3FF", "F5F7FF"], accent: "8FB3FF", glyph: "FFFFFF",
+          icon: .real3D, wall: .snow, charge: .rings, font: .standard, dark: true, tags: ["Christmas", "Winter", "City", "Dark", "Cool"], live: .snowfall),
+        T("hotCocoa", "Hot Cocoa", "Marshmallows and steam", ["1E120C", "4A2C1E", "B8865B", "F6EBDD"], accent: "E9C29B", glyph: "FFF8F0",
+          icon: .real3D, wall: .bokeh, charge: .liquid, font: .rounded, dark: true, tags: ["Christmas", "Winter", "Cozy", "Warm"], live: .holidayLights),
+        T("sakuraNight", "Sakura Night", "Lanterns under blossoms", ["120A14", "3A1830", "FF8FB8", "FFE3EE"], accent: "FF8FB8", glyph: "FFFFFF",
+          icon: .real3D, wall: .bokeh, charge: .orb, font: .serif, dark: true, tags: ["Nature", "Dark", "Warm"], live: .petals),
+        T("desertNight", "Desert Night", "Dunes under the Milky Way", ["05070F", "1A1D33", "C9A27A", "E8E4F5"], accent: "E0B788", glyph: "FFFFFF",
+          icon: .real3D, wall: .stars, charge: .rings, font: .standard, dark: true, tags: ["Space", "Nature", "Dark"], live: .starfield),
+        T("volcano", "Volcano", "Lava rivers, black rock", ["080606", "2A0E08", "FF4D1A", "FFB347"], accent: "FF5A1F", glyph: "FFFFFF",
+          icon: .real3D, wall: .dusk, charge: .liquid, font: .standard, dark: true, tags: ["Nature", "Dark", "Warm"], live: .embers),
+        T("thunder", "Thunder", "Lightning over the plains", ["070A14", "1C2238", "7C8CFF", "E6E9FF"], accent: "A8B4FF", glyph: "FFFFFF",
+          icon: .real3D, wall: .dusk, charge: .bars, font: .standard, dark: true, tags: ["Nature", "Dark", "Cool"], live: .rain),
+        T("jellyfish", "Jellyfish", "Glow in the deep", ["02060E", "081A33", "39D5FF", "FF7AE0"], accent: "39D5FF", glyph: "FFFFFF",
+          icon: .real3D, wall: .bokeh, charge: .orb, font: .rounded, dark: true, tags: ["Nature", "Dark", "Neon"], live: .fireflies),
+        T("lightTrails", "Light Trails", "Night traffic at speed", ["06060A", "1A1426", "FF3D6E", "FFC24A"], accent: "FF3D6E", glyph: "FFFFFF",
+          icon: .real3D, wall: .bokeh, charge: .bars, font: .mono, dark: true, tags: ["City", "Dark", "Neon"], live: .rain),
+        T("koiPond", "Koi Pond", "Orange fish, still water", ["0A1A1A", "123A36", "FF8A3D", "F2F0E6"], accent: "FF8A3D", glyph: "FFFFFF",
+          icon: .real3D, wall: .waves, charge: .liquid, font: .serif, dark: true, tags: ["Nature", "Calm", "Warm"], live: .leaves),
+        T("alpine", "Alpine", "Peaks above the clouds", ["0F1A2A", "3B5675", "C9DCEB", "FFFFFF"], accent: "6FA8DC", glyph: "FFFFFF",
+          icon: .real3D, wall: .minimal, charge: .rings, font: .standard, dark: false, tags: ["Nature", "Winter", "Light", "Cool"], live: .snowfall),
+        T("rainforest", "Rainforest", "Wet leaves and mist", ["06140C", "12331F", "3FA66B", "D9F2E1"], accent: "4CC38A", glyph: "FFFFFF",
+          icon: .real3D, wall: .waves, charge: .liquid, font: .rounded, dark: true, tags: ["Nature", "Calm", "Dark"], live: .rain),
+        T("milkyWay", "Milky Way", "The galaxy core, overhead", ["03040A", "151530", "8C7CFF", "F2D4A8"], accent: "B3A6FF", glyph: "FFFFFF",
+          icon: .real3D, wall: .stars, charge: .orb, font: .standard, dark: true, tags: ["Space", "Dark", "Cool"], live: .starfield),
+        T("carbon", "Carbon", "Black fiber and chrome", ["050505", "17181A", "7A7F87", "E5E7EB"], accent: "E5E7EB", glyph: "FFFFFF",
+          icon: .real3D, wall: .minimal, charge: .digits, font: .mono, dark: true, tags: ["Minimal", "Dark"], live: .rain),
+    ]
+
 }

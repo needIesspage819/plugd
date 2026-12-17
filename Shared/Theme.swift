@@ -210,7 +210,7 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
 
 enum ThemeLibrary {
     /// Every built-in theme, with its real art when the app ships some.
-    static let all: [PlugdTheme] = (core + seasonal + art + openSource).map(StockArt.dress)
+    static let all: [PlugdTheme] = (core + seasonal + places + art + openSource).map(StockArt.dress)
     /// Themes shown in the app: only ones with real wallpapers (no drawn art).
     static let gallery: [PlugdTheme] = {
         let g = all.filter(\.hasPhotos)
@@ -298,7 +298,7 @@ enum ThemeLibrary {
         custom.first { $0.id == id } ?? all.first { $0.id == id } ?? fallback
     }
 
-    static let filters = ["All", "Christmas", "Seasonal", "Gaming", "Comic", "Memes", "Art", "Open source", "Dark", "Light", "Neon", "Soft", "Warm", "Cool", "Minimal"]
+    static let filters = ["All", "Christmas", "Winter", "Nature", "Space", "City", "Seasonal", "Gaming", "Comic", "Memes", "Art", "Open source", "Dark", "Light", "Neon", "Soft", "Warm", "Cool", "Minimal"]
 }
 
 // MARK: - Color helpers

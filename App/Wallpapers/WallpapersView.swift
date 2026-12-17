@@ -162,7 +162,7 @@ struct WallpapersView: View {
             }
             .frame(width: 26, height: 52)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            Text(title).font(.system(size: 13, weight: .medium, design: theme.fontDesign)).foregroundStyle(theme.ink)
+            Text(title).font(.system(size: 13, weight: .medium, design: theme.fontDesign)).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }
