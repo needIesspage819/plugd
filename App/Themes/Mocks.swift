@@ -86,6 +86,8 @@ struct ThemeWidgetView: View {
 /// A widget on a themed home screen. Photo widgets always use the theme's widget photos, never the wallpaper.
 enum HomeWidget {
     case photo(Int), photoClock(Int), photoDate(Int), battery(Int), large(Int), quote(Int)
+    /// Floating real-photo object (1) or its second look (3), drawn without a frame. `tile` is the art tile with type.
+    case object(Int), tile
 }
 
 /// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
@@ -106,6 +108,10 @@ struct HomeLayout {
         HomeLayout(slots: [.init(widget: .photoClock(0), col: 2, row: 0, w: 2, h: 2), .init(widget: .photo(1), col: 2, row: 2, w: 2, h: 2), .init(widget: .battery(2), col: 0, row: 4, w: 2, h: 2)]),
         // 5 framed: wide photo top, wide photo bottom
         HomeLayout(slots: [.init(widget: .photo(0), col: 0, row: 0, w: 4, h: 2), .init(widget: .photoDate(1), col: 0, row: 4, w: 4, h: 2)]),
+        // 6 floating: real object top right, wide art tile, icons below
+        HomeLayout(slots: [.init(widget: .object(1), col: 2, row: 0, w: 2, h: 2), .init(widget: .tile, col: 0, row: 2, w: 4, h: 2)]),
+        // 7 floating low: art tile on top, second look bottom left, battery bottom right
+        HomeLayout(slots: [.init(widget: .tile, col: 0, row: 0, w: 4, h: 2), .init(widget: .object(3), col: 0, row: 4, w: 2, h: 2), .init(widget: .battery(1), col: 2, row: 4, w: 2, h: 2)]),
     ]
 
     private static let picks: [String: Int] = [
@@ -114,9 +120,14 @@ struct HomeLayout {
     ]
 
     static func pick(for t: PlugdTheme) -> HomeLayout {
+        // Themes with real-photo objects show them off: object + art tile, the WallPics way.
+        if Cutouts.image(t, 1) != nil, Cutouts.image(t, 2) != nil {
+            let h = t.id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+            return all[h % 3 == 0 ? 7 : 6]
+        }
         if let i = picks[t.id] { return all[i] }
         let h = t.id.unicodeScalars.reduce(5) { ($0 &* 33 &+ Int($1.value)) & 0xffff }
-        return all[h % all.count]
+        return all[h % 6]
     }
 }
 
@@ -131,12 +142,30 @@ struct HomeWidgetView: View {
 
     var body: some View {
         GeometryReader { g in
+            if case .object(let n) = widget {
+                StickerFace(theme: theme, variant: n)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .shadow(color: .black.opacity(0.3), radius: 8, y: 5)
+            } else {
+                framed(g)
+            }
+        }
+    }
+
+    private func framed(_ g: GeometryProxy) -> some View {
+        Group {
             let w = g.size.width, h = g.size.height, m = min(w, h)
             let r = m * 0.2
             ZStack {
                 switch widget {
                 case .photo(let n):
                     pic(n)
+                case .object(let n):
+                    pic(n)
+                case .tile:
+                    if let img = Cutouts.image(theme, 2) {
+                        Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
+                    } else { pic(0) }
                 case .photoClock(let n):
                     ZStack(alignment: .bottomLeading) {
                         pic(n)
