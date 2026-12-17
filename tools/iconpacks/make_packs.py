@@ -398,53 +398,98 @@ def st_ink(app, p):
     base.alpha_composite(Image.fromarray(np.dstack([np.tile(np.array(hexc(p['ink'])[:3], np.uint8), (W, W, 1)), sh])))
     return finish(base)
 
-STYLES = dict(frost=st_frost, sticker=st_sticker, stars=st_stars, ember=st_ember, ascii=st_ascii, wood=st_wood, glass=st_glass, ink=st_ink, lights=st_lights, neon=st_neon, chrome=st_chrome, comic=st_comic, pixel=st_pixel, chalk=st_chalk, stitch=st_stitch)
+import render3d
+
+def _mix(a, b, t):
+    a, b = render3d.hx(a), render3d.hx(b); c = a * (1 - t) + b * t
+    return '%02X%02X%02X' % tuple(int(v * 255) for v in c)
+
+def m3d_params(kind, p, app):
+    """Material presets: each kind is a physical material, lit in 3D."""
+    if kind == 'chrome':
+        hi, lo = p['metal_hi'], p['metal_lo']
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=hi, glyph2=lo, metal=0.88, sky=hi, ground=lo,
+                    horizon=_mix(lo, hi, 0.35), spec=1.0, power=90, bump=16, sheen=0.06)
+    if kind == 'pearl':
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p.get('pearl', 'FFFFFF'), glyph2=p['tint'],
+                    metal=0.3, sky='FFFFFF', ground=p['tint'], spec=0.9, sheen=0.16)
+    if kind == 'frost':
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p['ice_hi'], glyph2=p['ice_lo'], metal=0.45,
+                    sky='FFFFFF', ground=p['ice_lo'], snow=True, sheen=0.08)
+    if kind == 'lights':
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p.get('glyph', _mix(p['plate'], 'FFFFFF', 0.12)),
+                    glyph2=p['plate2'], metal=0.0, spec=0.5, bump=10, bulbs=p['bulbs'], wire=p.get('wire', 'B8933A'),
+                    wire_w=6, bulb_step=p.get('bulb_step', 0.105), bulb_r=0.015)
+    if kind == 'enamel':
+        f = p['fills'][sum(map(ord, app)) % len(p['fills'])]
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=_mix(f, 'FFFFFF', 0.15), glyph2=_mix(f, '000000', 0.25),
+                    metal=0.15, sky='FFFFFF', ground=_mix(f, '000000', 0.5), spec=1.0, power=80,
+                    outline=p.get('outline', 'FFFFFF'), sheen=0.12)
+    if kind == 'web':
+        return dict(tile=p['plate'], tile2=p['plate2'], web=p['web'], glyph=p.get('glyph', 'FFFFFF'),
+                    glyph2=p.get('glyph2', 'D9D9D9'), outline=p.get('outline', '111111'), spec=0.6, bump=10)
+    if kind == 'impasto':
+        return dict(tile=p['plate'], tile2=p['plate2'], texture='impasto', tile_bump=14, glyph=p['hi'], glyph2=p['lo'],
+                    metal=0.75, sky='FFFFFF', ground='2A2A2A', horizon='6A6A6A', spec=1.0, shadow=0.85,
+                    outline='1E1E1E', outline_w=0.03, glyph_paint=False)
+    raise KeyError(kind)
+
+def _mask3d(app, scale=0.6):
+    R = render3d.R; im = glyph_src(app); g = int(R * scale)
+    im = im.resize((g, g), Image.LANCZOS)
+    m = Image.new('L', (R, R), 0); m.paste(im, ((R - g) // 2, (R - g) // 2))
+    a = cv2.GaussianBlur(np.array(m), (0, 0), 1.5); return ((a > 110) * 255).astype(np.uint8)
+
+def st_m3d(app, p):
+    return render3d.render(_mask3d(app, p.get('scale', 0.6)), m3d_params(p['kind'], p, app), seed=sum(map(ord, app)) % 97)
+
+STYLES = dict(m3d=st_m3d, frost=st_frost, sticker=st_sticker, stars=st_stars, ember=st_ember, ascii=st_ascii, wood=st_wood, glass=st_glass, ink=st_ink, lights=st_lights, neon=st_neon, chrome=st_chrome, comic=st_comic, pixel=st_pixel, chalk=st_chalk, stitch=st_stitch)
 
 PACKS = {
-    'northPole':    ('lights', dict(plate='7A1218', plate2='4A070C', wire='1E3B1F', bulbs=['FF3B30', '34C759', 'FFD27A', 'FFF2C4', 'FF9F0A'])),
-    'twinkle':      ('lights', dict(plate='0E1A2E', plate2='060B16', wire='2A2A2A', bulbs=['FF3B6E', '5AC8FA', 'FFD60A', '30D158', 'BF5AF2'])),
-    'silentNight':  ('lights', dict(plate='0B1E3A', plate2='050C1C', wire='1B2A3A', bulbs=['FFF4D6', 'FFE7A0', 'FFFFFF'], step=38)),
+    'northPole':    ('m3d', dict(kind='lights', plate='8E1018', plate2='4A0509', glyph='5E070C', bulbs=['FF3B30', 'FFD27A', '34C759', 'FFF2C4'])),
+    'twinkle':      ('m3d', dict(kind='lights', plate='13233F', plate2='070D1C', wire='2A2A2A', bulbs=['FF3B6E', '5AC8FA', 'FFD60A', '30D158', 'BF5AF2'])),
+    'silentNight':  ('m3d', dict(kind='lights', plate='0F2547', plate2='050C1C', wire='1B2A3A', bulbs=['FFF4D6', 'FFE7A0', 'FFFFFF'], bulb_step=0.07)),
     'tokyoNeon':    ('neon', dict(plate='16101F', plate2='0A0710', tube='FF4FD8')),
     'neonVolt':     ('neon', dict(plate='070B16', plate2='03050B', tube='7CFF4F')),
     'crush':        ('neon', dict(plate='1A0510', plate2='0B0207', tube='FF2E88')),
     'cyberRed':     ('neon', dict(plate='140406', plate2='070102', tube='FF2A2A')),
     'synthwave84':  ('neon', dict(plate='1B0B2E', plate2='0C0418', tube='36F9F6')),
-    'goldRush':     ('chrome', dict(plate='2B2118', plate2='16100B', metal_hi='FFF1B8', metal_lo='8A5A12')),
-    'carbon':       ('chrome', dict(plate='1C1D20', plate2='0B0C0E', metal_hi='FFFFFF', metal_lo='4A4F57')),
-    'matcha':       ('chrome', dict(plate='5E6E4F', plate2='46553A', metal_hi='FFFFFF', metal_lo='7D8790')),
+    'goldRush':     ('m3d', dict(kind='chrome', plate='2B2118', plate2='0E0905', metal_hi='FFF1B8', metal_lo='8A5A12')),
+    'carbon':       ('m3d', dict(kind='chrome', plate='1C1D20', plate2='050506', metal_hi='FFFFFF', metal_lo='4A4F57')),
+    'matcha':       ('m3d', dict(kind='chrome', plate='5E6E4F', plate2='3A4730', metal_hi='FFFFFF', metal_lo='7D8790')),
     'heroSplash':   ('comic', dict(plate='FFD400', dots='FF8A00', fill='E63946', shade='9D1B26')),
-    'popArt':       ('comic', dict(plate='00B4D8', dots='0077B6', fill='FFD60A', shade='E85D04')),
+    'popArt':       ('m3d', dict(kind='web', plate='D8222A', plate2='8E0B12', web='E8E8E8')),
     'pixelQuest':   ('pixel', dict(plate='2B1B3D', plate2='1A1026', block='FFB86B', hi='FFE3B3', lo='B26A2A')),
     'handheldGreen':('pixel', dict(plate='9BBC0F', plate2='8BAC0F', block='306230', hi='8BAC0F', lo='0F380F')),
     'blockBuilder': ('pixel', dict(plate='6A4A2E', plate2='4E3521', block='5DB33A', hi='8FDB5F', lo='3A7A22', grid=12)),
     'chalkboard':   ('chalk', dict(plate='2F3B33', plate2='243029', chalk='F4F1E6')),
     'sketchbook':   ('chalk', dict(plate='F3EEE2', plate2='E6DFCD', chalk='3A3A3A')),
     'gingerbread':  ('stitch', dict(plate='B7773F', plate2='8E5A2C', felt='F5EBDD', thread='C0392B')),
-    'skiLodge':     ('stitch', dict(plate='7A2E2E', plate2='5A1F1F', felt='EFE6D6', thread='2E4A3A')),
+    'skiLodge':     ('m3d', dict(kind='frost', plate='8A2E2E', plate2='5A1F1F', ice_hi='FFFFFF', ice_lo='C9B8A8')),
     'loveLetter':   ('stitch', dict(plate='F6C9D3', plate2='EBA9B9', felt='FFFFFF', thread='D6336C')),
-    'candyCane':    ('lights', dict(plate='F2F2F2', plate2='D9D9D9', wire='1E3B1F', bulbs=['E5202E', 'E5202E', '2E8B3A', 'FFD27A'])),
-    'evergreen':    ('lights', dict(plate='173A24', plate2='0B2214', wire='0A1A0E', bulbs=['FFD27A', 'FFF2C4', 'FF3B30'])),
-    'countdown':    ('lights', dict(plate='111111', plate2='000000', wire='222222', bulbs=['FFD700', 'FFFFFF', 'C0C0C0'], step=60)),
+    'candyCane':    ('m3d', dict(kind='lights', plate='F4F1EE', plate2='D7D0CB', glyph='E2242F', wire='1E3B1F', bulbs=['E5202E', '2E8B3A', 'FFD27A'])),
+    'evergreen':    ('m3d', dict(kind='lights', plate='1B4A2C', plate2='0B2214', wire='0A1A0E', bulbs=['FFD27A', 'FFF2C4', 'FF3B30'])),
+    'countdown':    ('m3d', dict(kind='lights', plate='1A1A1A', plate2='000000', wire='222222', bulbs=['FFD700', 'FFFFFF', 'C0C0C0'], bulb_step=0.07)),
     'vaporwave':    ('neon', dict(plate='2A1240', plate2='120621', tube='FF71CE')),
     'arcade':       ('neon', dict(plate='0A0A1A', plate2='04040C', tube='FFE234')),
     'lightTrails':  ('neon', dict(plate='0C0C14', plate2='050508', tube='FF8A3D')),
     'sunsetDrive':  ('neon', dict(plate='2A0E2E', plate2='120515', tube='FF9E4F')),
-    'villainHour':  ('neon', dict(plate='120618', plate2='06020A', tube='9B30FF')),
-    'monoNoir':     ('chrome', dict(plate='111111', plate2='000000', metal_hi='FFFFFF', metal_lo='3A3A3A')),
-    'espresso':     ('chrome', dict(plate='3B2A20', plate2='24170F', metal_hi='F7E1C0', metal_lo='8B5A2B')),
-    'goldenHour':   ('chrome', dict(plate='F3D2A2', plate2='E5B077', metal_hi='FFFFFF', metal_lo='9C6A2E')),
-    'toyBox':       ('sticker', dict(plate='FFE9A8', plate2='FFD66B', fills=['E63946', '2A9D8F', '457B9D', 'F4A261', '8E44AD'])),
-    'stickerBomb':  ('sticker', dict(plate='2B2D42', plate2='1B1C2B', fills=['FF006E', 'FB5607', 'FFBE0B', '3A86FF', '8338EC'])),
-    'candyPop':     ('sticker', dict(plate='FFC4E1', plate2='FFA6D0', fills=['FF5FA2', '7AD3F5', 'B388FF', 'FFD166'])),
-    'brainrot':     ('sticker', dict(plate='7CFC00', plate2='32CD32', fills=['FF00FF', '00FFFF', 'FF4500', 'FFFF00'])),
-    'auraFarm':     ('sticker', dict(plate='1B1033', plate2='0E0820', fills=['B388FF', '7AF5FF', 'FF7AE0'])),
-    'poolDay':      ('sticker', dict(plate='7FD8F5', plate2='4CC3EE', fills=['FF6B6B', 'FFD93D', 'FFFFFF', '6BCB77'])),
-    'tropical':     ('sticker', dict(plate='0FA3A3', plate2='0A7D7D', fills=['FF6F59', 'FFD23F', 'F7F7F7', 'EE4266'])),
-    'arctic':       ('frost', dict(plate='A9D4F0', plate2='6FAFDD', ice_hi='9FD3FF', ice_lo='155C96')),
-    'frostbite':    ('frost', dict(plate='0E2233', plate2='07121C', ice_hi='E8F8FF', ice_lo='4AA3D8')),
-    'alpine':       ('frost', dict(plate='5B7A99', plate2='34506B', ice_hi='FFFFFF', ice_lo='9CC9E8')),
-    'citySnow':     ('frost', dict(plate='3A4656', plate2='1F2733', ice_hi='FFFFFF', ice_lo='A7C5DE')),
-    'nord':         ('frost', dict(plate='2E3440', plate2='242933', ice_hi='ECEFF4', ice_lo='88C0D0')),
+    'villainHour':  ('m3d', dict(kind='pearl', plate='2B4E8C', plate2='0E2552', tint='9FB0D0')),
+    'monoNoir':     ('m3d', dict(kind='impasto', plate='D2D2D2', plate2='8A8A8A', hi='F4F4F4', lo='A9A9A9')),
+    'espresso':     ('m3d', dict(kind='chrome', plate='3B2A20', plate2='1A100A', metal_hi='F7E1C0', metal_lo='8B5A2B')),
+    'goldenHour':   ('m3d', dict(kind='chrome', plate='E9BE84', plate2='B8803F', metal_hi='FFFFFF', metal_lo='9C6A2E')),
+    'toyBox':       ('m3d', dict(kind='enamel', plate='FFE9A8', plate2='FFC94D', fills=['E63946', '2A9D8F', '457B9D', 'F4A261', '8E44AD'])),
+    'stickerBomb':  ('m3d', dict(kind='enamel', plate='2B2D42', plate2='12131F', fills=['FF006E', 'FB5607', 'FFBE0B', '3A86FF', '8338EC'])),
+    'candyPop':     ('m3d', dict(kind='enamel', plate='FFC4E1', plate2='FF8FC2', fills=['FF5FA2', '7AD3F5', 'B388FF', 'FFD166'])),
+    'brainrot':     ('m3d', dict(kind='enamel', plate='7CFC00', plate2='2E9E12', fills=['FF00FF', '00FFFF', 'FF4500', 'FFFF00'], outline='111111')),
+    'auraFarm':     ('m3d', dict(kind='enamel', plate='1B1033', plate2='0A0516', fills=['B388FF', '7AF5FF', 'FF7AE0'])),
+    'poolDay':      ('m3d', dict(kind='enamel', plate='7FD8F5', plate2='2FAEE0', fills=['FF6B6B', 'FFD93D', 'FFFFFF', '6BCB77'])),
+    'tropical':     ('m3d', dict(kind='enamel', plate='0FA3A3', plate2='066060', fills=['FF6F59', 'FFD23F', 'F7F7F7', 'EE4266'])),
+    'arctic':       ('m3d', dict(kind='frost', plate='A9D4F0', plate2='6FAFDD', ice_hi='FFFFFF', ice_lo='7FB3DA')),
+    'frostbite':    ('m3d', dict(kind='frost', plate='18344D', plate2='07121C', ice_hi='E8F8FF', ice_lo='4AA3D8')),
+    'alpine':       ('m3d', dict(kind='frost', plate='5B7A99', plate2='34506B', ice_hi='FFFFFF', ice_lo='9CC9E8')),
+    'citySnow':     ('m3d', dict(kind='frost', plate='C9C2D6', plate2='9C92B0', ice_hi='F6F3FA', ice_lo='B7B0C8')),
+    'nord':         ('m3d', dict(kind='frost', plate='3B4252', plate2='242933', ice_hi='ECEFF4', ice_lo='88C0D0')),
     'milkyWay':     ('stars', dict(plate='0B0B24', plate2='04040F', line='9FB4FF', star='CFE0FF')),
     'deepSpace':    ('stars', dict(plate='05070F', plate2='000000', line='7AA2FF', star='FFFFFF')),
     'borealis':     ('stars', dict(plate='06261F', plate2='030F10', line='5CFFB4', star='C9FFE9')),
@@ -473,13 +518,13 @@ PACKS = {
     'forest':       ('wood', dict(wood_lo='4A3A26', wood_hi='7A6142', burn='1A130A')),
     'harvest':      ('wood', dict(wood_lo='9A6A33', wood_hi='D4A15C', burn='4A2508')),
     'hotCocoa':     ('stitch', dict(plate='5A3A2A', plate2='3D2519', felt='F3E5D0', thread='B23A48')),
-    'midnightGlass':('glass', dict(plate='0B1020', plate2='05070F', blobs=['3A5BFF', 'A23AFF', '00C2FF'])),
-    'jellyfish':    ('glass', dict(plate='061A2E', plate2='020B16', blobs=['FF5FD2', '5FD2FF', '9B5FFF'])),
-    'oceanDeep':    ('glass', dict(plate='03203A', plate2='010E1C', blobs=['00B3C7', '0067D6', '00F0B5'])),
-    'bloom':        ('glass', dict(plate='F7D6E0', plate2='EDB8C9', blobs=['FF7FA8', 'FFC46B', 'B57BFF'])),
-    'lavenderHaze': ('glass', dict(plate='CDB9F0', plate2='B39BE5', blobs=['FFFFFF', 'E5A3FF', '8FB8FF'])),
-    'rainyDay':     ('glass', dict(plate='3C4A58', plate2='26313B', blobs=['7FA6C9', 'A9C1D9', '506E8C'])),
-    'thunder':      ('neon', dict(plate='0E0F1A', plate2='05050A', tube='B8C7FF')),
+    'midnightGlass':('m3d', dict(kind='chrome', plate='17171A', plate2='020203', metal_hi='FFFFFF', metal_lo='55555C')),
+    'jellyfish':    ('m3d', dict(kind='pearl', plate='3A1C6E', plate2='0A0B2E', tint='FF9FE5')),
+    'oceanDeep':    ('m3d', dict(kind='pearl', plate='0B4A6E', plate2='03203A', tint='8FD6E8')),
+    'bloom':        ('m3d', dict(kind='pearl', plate='F2AFC4', plate2='D97C9C', tint='FFD9E6')),
+    'lavenderHaze': ('m3d', dict(kind='pearl', plate='B79BE8', plate2='8A6BCB', tint='E7D9FF')),
+    'rainyDay':     ('m3d', dict(kind='pearl', plate='52616F', plate2='26313B', tint='A9C1D9')),
+    'thunder':      ('m3d', dict(kind='pearl', plate='8A3FD1', plate2='4A1680', tint='CDB3FF')),
     'rainforest':   ('stitch', dict(plate='1F4A2E', plate2='12301D', felt='CDE8B8', thread='F2C14E')),
     'desertNight':  ('stars', dict(plate='2A1A3A', plate2='120A1C', line='F4C27A', star='FFE7B8')),
     'paperWhite':   ('ink', dict(plate='FAFAF7', plate2='EDEDE6', ink='1A1A1A', seal='D23B2F')),
