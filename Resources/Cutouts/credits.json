@@ -1,0 +1,412 @@
+{
+ "alpine": {
+  "c1_photo": "alpine_w2",
+  "c2_photo": "alpine_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "arcade": {
+  "c1_photo": "arcade_w2",
+  "c2_photo": "arcade_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "arctic": {
+  "c1_photo": "arctic_w3",
+  "c2_photo": "arctic_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "auraFarm": {
+  "c1_photo": "auraFarm_w1",
+  "c2_photo": "auraFarm_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "blockBuilder": {
+  "c1_photo": "blockBuilder_w3",
+  "c2_photo": "blockBuilder_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "bloom": {
+  "c1_photo": "bloom_w1",
+  "c2_photo": "bloom_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "borealis": {
+  "c1_photo": "borealis_w2",
+  "c2_photo": "borealis_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "brainrot": {
+  "c1_photo": "brainrot_w2",
+  "c2_photo": "brainrot_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "campfire": {
+  "c1_photo": "campfire_w2",
+  "c2_photo": "campfire_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "candyCane": {
+  "c1_photo": "candyCane_w2",
+  "c2_photo": "candyCane_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "candyPop": {
+  "c1_photo": "candyPop_w2",
+  "c2_photo": "candyPop_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "carbon": {
+  "c1_photo": "carbon_w2",
+  "c2_photo": "carbon_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "catppuccin": {
+  "c1_photo": "catppuccin_w1",
+  "c2_photo": "catppuccin_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "catppuccinLatte": {
+  "c1_photo": "catppuccinLatte_w2",
+  "c2_photo": "catppuccinLatte_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "chalkboard": {
+  "c1_photo": "chalkboard_w1",
+  "c2_photo": "chalkboard_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "cherryBlossom": {
+  "c1_photo": "cherryBlossom_w2",
+  "c2_photo": "cherryBlossom_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "citySnow": {
+  "c1_photo": "citySnow_w3",
+  "c2_photo": "citySnow_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "countdown": {
+  "c1_photo": "countdown_w3",
+  "c2_photo": "countdown_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "crush": {
+  "c1_photo": "crush_w2",
+  "c2_photo": "crush_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "cyberRed": {
+  "c1_photo": "cyberRed_w1",
+  "c2_photo": "cyberRed_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "deepSpace": {
+  "c1_photo": "desertNight_w3",
+  "c2_photo": "deepSpace_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "desertNight": {
+  "c1_photo": "desertNight_w2",
+  "c2_photo": "desertNight_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "dracula": {
+  "c1_photo": "dracula_w1",
+  "c2_photo": "dracula_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "ember": {
+  "c1_photo": "ember_w1",
+  "c2_photo": "ember_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "espresso": {
+  "c1_photo": "espresso_w1",
+  "c2_photo": "espresso_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "everforest": {
+  "c1_photo": "everforest_w3",
+  "c2_photo": "everforest_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "evergreen": {
+  "c1_photo": "evergreen_w3",
+  "c2_photo": "evergreen_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "forest": {
+  "c1_photo": "forest_w2",
+  "c2_photo": "forest_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "frostbite": {
+  "c1_photo": "frostbite_w2",
+  "c2_photo": "frostbite_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "gingerbread": {
+  "c1_photo": "gingerbread_w2",
+  "c2_photo": "gingerbread_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "goldRush": {
+  "c1_photo": "goldRush_w2",
+  "c2_photo": "File:US one dollar bill, obverse, series 2009.jpg (Wikimedia Commons, public domain)",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "goldenHour": {
+  "c1_photo": "goldenHour_w1",
+  "c2_photo": "goldenHour_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "gruvbox": {
+  "c1_photo": "gruvbox_w2",
+  "c2_photo": "gruvbox_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "handheldGreen": {
+  "c1_photo": "handheldGreen_w2",
+  "c2_photo": "handheldGreen_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "harvest": {
+  "c1_photo": "harvest_w3",
+  "c2_photo": "harvest_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "haunt": {
+  "c1_photo": "haunt_w3",
+  "c2_photo": "haunt_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "heroSplash": {
+  "c1_photo": "heroSplash_w1",
+  "c2_photo": "heroSplash_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "hotCocoa": {
+  "c1_photo": "hotCocoa_w1",
+  "c2_photo": "hotCocoa_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "jellyfish": {
+  "c1_photo": "jellyfish_w2",
+  "c2_photo": "jellyfish_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "kanagawa": {
+  "c1_photo": "kanagawa_w1",
+  "c2_photo": "kanagawa_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "koiPond": {
+  "c1_photo": "koiPond_w1",
+  "c2_photo": "koiPond_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "lavaLamp": {
+  "c1_photo": "lavaLamp_w1",
+  "c2_photo": "lavaLamp_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "lavenderHaze": {
+  "c1_photo": "lavenderHaze_w2",
+  "c2_photo": "lavenderHaze_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "lightTrails": {
+  "c1_photo": "lightTrails_w1",
+  "c2_photo": "lightTrails_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "loveLetter": {
+  "c1_photo": "loveLetter_w1",
+  "c2_photo": "loveLetter_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "maple": {
+  "c1_photo": "maple_w1",
+  "c2_photo": "maple_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "matcha": {
+  "c1_photo": "matcha_w3",
+  "c2_photo": "matcha_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "midnightGlass": {
+  "c1_photo": "midnightGlass_w3",
+  "c2_photo": "midnightGlass_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "milkyWay": {
+  "c1_photo": "deepSpace_w1",
+  "c2_photo": "milkyWay_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "monoNoir": {
+  "c1_photo": "monoNoir_w3",
+  "c2_photo": "monoNoir_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "neonVolt": {
+  "c1_photo": "neonVolt_w2",
+  "c2_photo": "neonVolt_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "nightOwl": {
+  "c1_photo": "nightOwl_w1",
+  "c2_photo": "nightOwl_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "nord": {
+  "c1_photo": "nord_w2",
+  "c2_photo": "nord_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "northPole": {
+  "c1_photo": "northPole_w2",
+  "c2_photo": "northPole_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "oceanDeep": {
+  "c1_photo": "oceanDeep_w1",
+  "c2_photo": "oceanDeep_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "oneDark": {
+  "c1_photo": "oneDark_w2",
+  "c2_photo": "oneDark_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "paperWhite": {
+  "c1_photo": "paperWhite_w1",
+  "c2_photo": "paperWhite_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "pixelQuest": {
+  "c1_photo": "pixelQuest_w1",
+  "c2_photo": "pixelQuest_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "poolDay": {
+  "c1_photo": "poolDay_w1",
+  "c2_photo": "poolDay_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "popArt": {
+  "c1_photo": "popArt_w2",
+  "c2_photo": "popArt_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "pumpkinNight": {
+  "c1_photo": "pumpkinNight_w1",
+  "c2_photo": "pumpkinNight_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "rainforest": {
+  "c1_photo": "rainforest_w2",
+  "c2_photo": "rainforest_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "rainyDay": {
+  "c1_photo": "rainyDay_w3",
+  "c2_photo": "rainyDay_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "rosePine": {
+  "c1_photo": "rosePine_w1",
+  "c2_photo": "rosePine_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "rosePineDawn": {
+  "c1_photo": "rosePineDawn_w2",
+  "c2_photo": "rosePineDawn_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "sakuraNight": {
+  "c1_photo": "sakuraNight_w2",
+  "c2_photo": "sakuraNight_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "silentNight": {
+  "c1_photo": "silentNight_w3",
+  "c2_photo": "silentNight_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "sketchbook": {
+  "c1_photo": "sketchbook_w1",
+  "c2_photo": "sketchbook_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "skiLodge": {
+  "c1_photo": "skiLodge_w1",
+  "c2_photo": "skiLodge_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "solarized": {
+  "c1_photo": "solarized_w3",
+  "c2_photo": "solarized_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "stickerBomb": {
+  "c1_photo": "stickerBomb_w3",
+  "c2_photo": "stickerBomb_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "sunsetDrive": {
+  "c1_photo": "sunsetDrive_w2",
+  "c2_photo": "sunsetDrive_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "synthwave84": {
+  "c1_photo": "synthwave84_w1",
+  "c2_photo": "synthwave84_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "thunder": {
+  "c1_photo": "thunder_w1",
+  "c2_photo": "thunder_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "tokyoNeon": {
+  "c1_photo": "tokyoNeon_w2",
+  "c2_photo": "tokyoNeon_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "tokyoNight": {
+  "c1_photo": "tokyoNight_w1",
+  "c2_photo": "tokyoNight_w3",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "toyBox": {
+  "c1_photo": "toyBox_w3",
+  "c2_photo": "toyBox_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "tropical": {
+  "c1_photo": "tropical_w1",
+  "c2_photo": "tropical_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "twinkle": {
+  "c1_photo": "twinkle_w3",
+  "c2_photo": "twinkle_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "vaporwave": {
+  "c1_photo": "vaporwave_w3",
+  "c2_photo": "vaporwave_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "villainHour": {
+  "c1_photo": "villainHour_w2",
+  "c2_photo": "villainHour_w1",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ },
+ "volcano": {
+  "c1_photo": "volcano_w1",
+  "c2_photo": "volcano_w2",
+  "note": "Photos credited in Resources/Photos/credits.json; type set in Google Fonts (OFL) baked into the image."
+ }
+}

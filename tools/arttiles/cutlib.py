@@ -1,0 +1,95 @@
+"""Real-photo cutouts without ML: glow subjects on black, and subjects on plain backgrounds."""
+import numpy as np, cv2
+from PIL import Image, ImageFilter, ImageDraw, ImageOps
+
+def up(im, scale):
+    if scale == 1: return im
+    w, h = im.size; im = im.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+    return im.filter(ImageFilter.UnsharpMask(2, 60, 2))
+
+def lum_cut(im, lo=0.10, hi=0.45, gamma=1.0):
+    """Bright subject on dark (fire, neon, lightning, fireworks, galaxies). Alpha from brightness, colour un-darkened."""
+    a = np.array(im.convert('RGB'), np.float32) / 255
+    v = a.max(axis=2)
+    al = np.clip((v - lo) / (hi - lo), 0, 1) ** gamma
+    al = cv2.GaussianBlur(al, (0, 0), 0.8)
+    rgb = np.clip(a / np.maximum(al[..., None], 0.04), 0, 1)
+    return Image.fromarray(np.dstack([rgb, al]).__mul__(255).clip(0, 255).astype(np.uint8), 'RGBA')
+
+def border_color(a):
+    b = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
+    return np.median(b, axis=0)
+
+def grab_cut(im, rect=None, iters=6, feather=1.2, keep_largest=True):
+    """Subject on a fairly plain background."""
+    a = np.array(im.convert('RGB')); H, W = a.shape[:2]
+    bg = border_color(a.astype(np.float32))
+    dist = np.linalg.norm(a.astype(np.float32) - bg, axis=2)
+    mask = np.full((H, W), cv2.GC_PR_BGD, np.uint8)
+    mask[dist > 60] = cv2.GC_PR_FGD
+    if rect:
+        x0, y0, x1, y1 = [int(v * s) for v, s in zip(rect, (W, H, W, H))]
+        outside = np.ones((H, W), bool); outside[y0:y1, x0:x1] = False; mask[outside] = cv2.GC_BGD
+    else:
+        mask[:3] = mask[-3:] = cv2.GC_BGD; mask[:, :3] = mask[:, -3:] = cv2.GC_BGD
+    bgm = np.zeros((1, 65), np.float64); fgm = np.zeros((1, 65), np.float64)
+    cv2.grabCut(a, mask, None, bgm, fgm, iters, cv2.GC_INIT_WITH_MASK)
+    m = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 1, 0).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    if keep_largest:
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+        if n > 1:
+            keep = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 0.12 * st[1:, cv2.CC_STAT_AREA].max()]
+            m = np.isin(lab, keep).astype(np.uint8)
+    # fill holes
+    ff = m.copy(); h2 = np.zeros((H + 2, W + 2), np.uint8); cv2.floodFill(ff, h2, (0, 0), 1)
+    m = m | (1 - ff)
+    al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), feather)
+    # decontaminate edge colour from background
+    af = a.astype(np.float32) / 255; bgf = bg / 255; alc = np.clip(al, 0.05, 1)[..., None]
+    fg = np.where(alc < 0.98, np.clip((af - bgf * (1 - alc)) / alc, 0, 1), af)
+    return Image.fromarray(np.dstack([fg, al]).__mul__(255).clip(0, 255).astype(np.uint8), 'RGBA')
+
+def trim(im, pad=0.04):
+    b = im.split()[3].point(lambda v: 255 if v > 20 else 0).getbbox()
+    if not b: return im
+    im = im.crop(b); w, h = im.size; p = int(max(w, h) * pad)
+    out = Image.new('RGBA', (w + 2 * p, h + 2 * p), (0, 0, 0, 0)); out.paste(im, (p, p)); return out
+
+def drop_shadow(im, blur=0.03, off=0.025, op=0.5, size=512):
+    im = trim(im); w, h = im.size; s = size / max(w, h) * 0.86
+    im = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.LANCZOS)
+    w, h = im.size; out = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    x, y = (size - w) // 2, (size - h) // 2
+    sh = Image.new('RGBA', (size, size), (0, 0, 0, 0)); a = Image.new('L', (size, size), 0)
+    a.paste(im.split()[3], (x, y + int(size * off)))
+    a = a.filter(ImageFilter.GaussianBlur(size * blur)).point(lambda v: int(v * op)); sh.putalpha(a)
+    out = Image.alpha_composite(out, sh); layer = Image.new('RGBA', (size, size), (0, 0, 0, 0)); layer.paste(im, (x, y))
+    return Image.alpha_composite(out, layer)
+
+def polaroid(photo, caption=None, font=None, tilt=-6, ink='333333', size=512, tape=True, paper=(250, 248, 242)):
+    """Real photo printed as an instant photo, slightly tilted, with handwritten caption and tape."""
+    P = 400; ph = ImageOps.fit(photo.convert('RGB'), (P, P), Image.LANCZOS)
+    m = 22; bot = 90 if caption else 40
+    card = Image.new('RGBA', (P + 2 * m, P + m + bot), paper + (255,))
+    # faint paper grain
+    g = np.array(card, np.float32); g[..., :3] += np.random.default_rng(3).normal(0, 3, g.shape[:2])[..., None]
+    card = Image.fromarray(g.clip(0, 255).astype(np.uint8), 'RGBA')
+    card.paste(ph, (m, m))
+    d = ImageDraw.Draw(card)
+    if caption and font:
+        b = font.getbbox(caption); d.text(((card.width - (b[2] - b[0])) / 2 - b[0], P + m + (bot - (b[3] - b[1])) / 2 - b[1] - 4), caption, font=font, fill=tuple(int(ink[i:i+2], 16) for i in (0, 2, 4)))
+    if tape:
+        t = Image.new('RGBA', (150, 40), (240, 232, 205, 170)); t = t.rotate(-tilt * 0.6 + 4, expand=True)
+        card2 = Image.new('RGBA', (card.width, card.height + 20), (0, 0, 0, 0)); card2.paste(card, (0, 20))
+        card2.alpha_composite(t, ((card.width - t.width) // 2, 0)); card = card2
+    card = card.rotate(tilt, resample=Image.BICUBIC, expand=True)
+    return drop_shadow(card, blur=0.025, off=0.02, op=0.55, size=size)
+
+def sticker(cut, border=14, size=512):
+    """Die-cut sticker: white border around a cutout."""
+    cut = trim(cut, 0.08); a = np.array(cut.split()[3])
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (border * 2 + 1, border * 2 + 1))
+    d = cv2.dilate((a > 100).astype(np.uint8) * 255, k); d = cv2.GaussianBlur(d, (0, 0), 1.2)
+    base = Image.new('RGBA', cut.size, (255, 255, 255, 0)); base.putalpha(Image.fromarray(d))
+    return drop_shadow(Image.alpha_composite(base, cut), size=size)
