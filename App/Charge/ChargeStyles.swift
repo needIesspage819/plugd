@@ -22,6 +22,7 @@ struct ChargeAnimation: View {
             case .neon: NeonCharge(theme: theme, level: level, t: t)
             case .jar: JarCharge(theme: theme, level: level, t: t)
             case .tv: TVCharge(theme: theme, level: level, t: t)
+            case .globe: GlobeCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -483,6 +484,79 @@ private struct TVCharge: View {
                         .rotationEffect(.degrees(-3))
                         .offset(x: s * 0.2, y: s * 0.32)
                     Image(uiImage: cab).resizable().interpolation(.high).frame(width: s, height: s)
+                }
+                .frame(width: s, height: s)
+                .shadow(color: theme.accent.opacity(0.3), radius: 30)
+                .frame(width: g.size.width, height: g.size.height)
+            } else {
+                LiquidCharge(theme: theme, level: level, t: t)
+            }
+        }
+    }
+}
+
+/// Snow globe: snow keeps falling inside the theme's globe while it charges, piling up on the floor as the
+/// battery fills; the percent is engraved on the brass plate of the base.
+private struct GlobeCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            let lv = max(0, min(1, level))
+            let cx = 0.4995, cy = 0.4145, rad = 0.3115
+            if let base = Cutouts.image(theme, 21), let glass = Cutouts.image(theme, 22), let mask = Cutouts.image(theme, 23) {
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        Group {
+                            if let ph = theme.widgetPhoto(Int(t / 30)) { Image(uiImage: ph).resizable().scaledToFill() }
+                            else { ThemeArt(theme: theme, variant: 2) }
+                        }
+                        .frame(width: s * rad * 2, height: s * rad * 2).clipped()
+                        .brightness(-0.18 * (1 - lv))
+                        .offset(x: s * (cx - rad), y: s * (cy - rad))
+                        Canvas { ctx, size in
+                            func r(_ i: Int, _ k: Int) -> Double {
+                                var x = UInt64(truncatingIfNeeded: (i &* 73_856_093) ^ (k &* 19_349_663))
+                                x ^= x >> 33; x = x &* 0xff51afd7ed558ccd; x ^= x >> 33
+                                return Double(x % 10_000) / 10_000
+                            }
+                            let S = size.width
+                            // The pile on the glass floor, higher as the battery fills.
+                            let floorY = cy + rad * 0.97, pileTop = cy + rad * (0.9 - 0.38 * lv)
+                            var pile = Path()
+                            pile.move(to: CGPoint(x: (cx - rad) * S, y: floorY * S))
+                            for k in 0...24 {
+                                let u = Double(k) / 24, x = cx - rad + 2 * rad * u
+                                let bump = 0.012 * sin(u * 9 + 1.3) + 0.008 * sin(u * 23)
+                                pile.addLine(to: CGPoint(x: x * S, y: (pileTop + rad * 0.12 * pow(2 * u - 1, 2) + bump) * S))
+                            }
+                            pile.addLine(to: CGPoint(x: (cx + rad) * S, y: floorY * S)); pile.closeSubpath()
+                            ctx.fill(pile, with: .linearGradient(Gradient(colors: [.white, Color(white: 0.82)]),
+                                                                 startPoint: CGPoint(x: 0, y: pileTop * S), endPoint: CGPoint(x: 0, y: floorY * S)))
+                            // Falling snow, faster while charging hard, swaying as it goes.
+                            let speed = 0.05 + 0.07 * (1 - lv)
+                            for i in 0..<110 {
+                                let fall = (r(i, 1) + t * speed * (0.6 + 0.8 * r(i, 2))).truncatingRemainder(dividingBy: 1)
+                                let y = cy - rad + 2 * rad * fall
+                                let half = sqrt(max(0, rad * rad - (y - cy) * (y - cy)))
+                                let x = cx + (r(i, 3) * 2 - 1) * half * 0.92 + 0.012 * sin(t * (0.8 + r(i, 4)) + Double(i))
+                                let d = S * (0.006 + 0.012 * r(i, 5))
+                                ctx.fill(Path(ellipseIn: CGRect(x: x * S - d / 2, y: y * S - d / 2, width: d, height: d)),
+                                         with: .color(.white.opacity(0.7 + 0.3 * r(i, 6))))
+                            }
+                        }
+                        .frame(width: s, height: s)
+                    }
+                    .frame(width: s, height: s, alignment: .topLeading)
+                    .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
+                    Image(uiImage: glass).resizable().frame(width: s, height: s)
+                    Image(uiImage: base).resizable().interpolation(.high).frame(width: s, height: s)
+                    Text("\(Int((lv * 100).rounded()))%")
+                        .font(.system(size: s * 0.052, weight: .heavy, design: .serif)).monospacedDigit()
+                        .foregroundStyle(Color(red: 0.93, green: 0.82, blue: 0.52))
+                        .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
+                        .frame(width: s, height: s * 0.07)
+                        .offset(y: s * 0.78)
                 }
                 .frame(width: s, height: s)
                 .shadow(color: theme.accent.opacity(0.3), radius: 30)
