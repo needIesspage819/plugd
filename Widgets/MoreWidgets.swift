@@ -28,6 +28,7 @@ struct ExtraWidgets: WidgetBundle {
         ChecklistWidget()
         HabitJarWidget()
         SnowGlobeWidget()
+        ShelfWallWidget()
     }
 }
 
@@ -651,6 +652,25 @@ struct SnowGlobeWidget: Widget {
         .configurationDisplayName("Snow globe")
         .description("A glass snow globe with your theme inside. Tap it to shake the snow, and see a new scene.")
         .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Shelf wall
+
+/// Two floating shelves with a TV, a snow globe and a record player in your theme. Tap to change the channel.
+struct ShelfWallWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdShelfWall", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+            Button(intent: TapIntent(kind: "tv")) {
+                ShelfWallFace(theme: e.theme, date: e.date, taps: TapStore.count("tv"))
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Shelf wall")
+        .description("Two shelves with a TV, a snow globe and a record player in your theme. Tap to change the channel.")
+        .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
     }
 }

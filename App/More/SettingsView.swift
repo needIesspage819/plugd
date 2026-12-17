@@ -176,6 +176,7 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 17) != nil { tile("Weather wide", 338) { WeatherWindowWideFace(theme: theme, temp: 34, sky: .snow) } }
                 if Cutouts.image(theme, 20) != nil { tile("Checklist", 158) { ChecklistFace(theme: theme) } }
                 if Cutouts.image(theme, 21) != nil { tile("Snow globe", 158) { SnowGlobeFace(theme: theme) } }
+                if Cutouts.image(theme, 24) != nil { tile("Shelf wall", 338, height: 354) { ShelfWallFace(theme: theme).padding(-16) } }
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }
@@ -196,7 +197,7 @@ struct WidgetGallery: View {
         return cal.dateComponents([.day], from: today, to: xmas).day ?? 0
     }
 
-    private func tile<C: View>(_ name: String, _ width: CGFloat, art: Bool = false, dark: Bool = false, photo: Int? = nil, @ViewBuilder _ c: () -> C) -> some View {
+    private func tile<C: View>(_ name: String, _ width: CGFloat, height: CGFloat = 158, art: Bool = false, dark: Bool = false, photo: Int? = nil, @ViewBuilder _ c: () -> C) -> some View {
         VStack(spacing: 6) {
             ZStack {
                 if let n = photo, let img = theme.widgetPhoto(n) {
@@ -205,11 +206,11 @@ struct WidgetGallery: View {
                 } else if art { ThemeArt(theme: theme) } else if dark { Color.black.opacity(0.85) } else { theme.c0 }
                 c().padding(16)
             }
-            .frame(width: width, height: 158)
+            .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.1)))
             .scaleEffect(0.7)
-            .frame(width: width * 0.7, height: 158 * 0.7)
+            .frame(width: width * 0.7, height: height * 0.7)
             Text(name).font(.caption).foregroundStyle(.secondary)
         }
     }

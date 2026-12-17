@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...23 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...24 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -306,6 +306,45 @@ struct SnowGlobeFace: View {
         } else {
             PhotoStackFace(theme: theme, date: date)
         }
+    }
+}
+
+/// Shelf wall (large widget): two empty floating shelves (`_c24`) with live objects standing on them: the
+/// retro TV (new channel every hour) and the snow globe on top, the record player below.
+struct ShelfWallFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var taps = 0
+    var body: some View {
+        if let plank = Cutouts.image(theme, 24) {
+            GeometryReader { g in
+                let W = g.size.width, H = g.size.height
+                let ph = W * 200 / 1024
+                let y1 = H * 0.47, y2 = H * 0.93
+                ZStack(alignment: .topLeading) {
+                    shelf(plank, W: W, ph: ph, top: y1)
+                    stand(RetroTVFace(theme: theme, date: date, taps: taps), w: W * 0.46, aspect: 1, cx: W * 0.29, foot: y1 + W * 0.012, at: 0.896)
+                    stand(SnowGlobeFace(theme: theme, shakes: taps, date: date), w: W * 0.42, aspect: 1, cx: W * 0.73, foot: y1 + W * 0.012, at: 0.895)
+                    shelf(plank, W: W, ph: ph, top: y2)
+                    stand(RecordPlayerFace(theme: theme), w: W * 0.9, aspect: 480.0 / 1024, cx: W * 0.5, foot: y2 + W * 0.012, at: 0.935)
+                }
+                .frame(width: W, height: H)
+            }
+        } else {
+            CorkBoardFace(theme: theme)
+        }
+    }
+
+    private func shelf(_ img: UIImage, W: CGFloat, ph: CGFloat, top: CGFloat) -> some View {
+        Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor)
+            .frame(width: W, height: ph)
+            .position(x: W / 2, y: top - 0.2 * ph + ph / 2)
+    }
+
+    /// Stands `v` (drawn `w` wide) so the point `at` of the way down its art rests on `foot`.
+    private func stand<V: View>(_ v: V, w: CGFloat, aspect: CGFloat, cx: CGFloat, foot: CGFloat, at: CGFloat) -> some View {
+        let h = w * aspect
+        return v.frame(width: w, height: h).position(x: cx, y: foot - at * h + h / 2)
     }
 }
 
