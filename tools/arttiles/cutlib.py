@@ -1089,3 +1089,31 @@ def mason_jar(photo, lid=(196, 160, 80), size=512, tilt=0, seed=0, sparks=True):
     def half(y): return lw / 2 - 2 - 4 * (np.sin(y / lh * np.pi * 9) > 0.2) * (y > 18)
     out.alpha_composite(_turned(lw, lh, half, lid, 0.8, seed), (20, 30))
     return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def film_strip2(photo, size=512, tilt=-8, frames=3, base=(26, 22, 20)):
+    """35mm film strip: frames cut along the photo, translucent base, sprocket holes, edge print and numbers, a gentle curl with a sheen."""
+    fw, fh = 300, 200; W = fw + 84; H = frames * (fh + 18) + 30
+    strip = Image.new('RGBA', (W, H), base + (236,)); d = ImageDraw.Draw(strip)
+    src = photo.convert('RGB'); sw, sh = src.size
+    for i in range(frames):
+        cx = 0.3 + 0.2 * i; crop = src.crop((int(sw * max(cx - 0.3, 0)), 0, int(sw * min(cx + 0.3, 1)), sh))
+        fr = ImageOps.fit(crop, (fw, fh), Image.LANCZOS).convert('RGBA'); y = 24 + i * (fh + 18)
+        m = Image.new('L', fr.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, fw - 1, fh - 1), 6, fill=255); fr.putalpha(m)
+        strip.alpha_composite(fr, (42, y))
+        d.text((W - 16, y + fh - 4), f'{12 + i}', fill=(232, 170, 80, 230), anchor='rs')
+        d.text((44, y + fh + 4), f'{12 + i}A  ▸', fill=(232, 170, 80, 200))
+    d.text((W / 2, 8), 'SAFETY FILM  5063', fill=(232, 170, 80, 210), anchor='mt')
+    holes = Image.new('L', (W, H), 255); hd = ImageDraw.Draw(holes)
+    for y in range(12, H - 14, 24):
+        for x in (12, W - 28): hd.rounded_rectangle((x, y, x + 16, y + 13), 3, fill=0)
+    a = np.array(strip, np.float32); a[..., 3] *= np.array(holes, np.float32) / 255
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sheen = 0.22 * np.exp(-(((xx - W * 0.3 - (yy - H / 2) * 0.15) / (W * 0.12)) ** 2)) + 0.12 * np.exp(-(((xx - W * 0.78) / (W * 0.05)) ** 2))
+    a[..., :3] = a[..., :3] + sheen[..., None] * (255 - a[..., :3])
+    curl = np.sin(yy / H * np.pi * 1.4) * 14                   # S-curl: shift rows sideways, darken the turned edge
+    a[..., :3] *= (0.86 + 0.14 * np.cos(yy / H * np.pi * 1.4))[..., None]
+    mapx = (xx - curl).astype(np.float32); out = cv2.remap(a, mapx, yy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    pad = 20; o2 = np.zeros((H, W + 2 * pad, 4), np.float32); o2[:, pad:pad + W] = out
+    mapx = (np.mgrid[0:H, 0:W + 2 * pad][1] - pad + 0).astype(np.float32)
+    strip = Image.fromarray(o2.clip(0, 255).astype(np.uint8), 'RGBA')
+    return drop_shadow(strip.rotate(tilt, Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)

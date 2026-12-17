@@ -72,7 +72,7 @@ def make_c1(t):
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
         if t == 'sakuraNight': return paper_lantern(im, seed=seed(t))
         if t == 'campfire': return mason_jar(im, seed=seed(t))
-        if t in FILM: return film_strip(im, tilt=tilt)
+        if t in FILM: return film_strip2(im, tilt=tilt)
         if t in CARD:
             return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
         if t == 'chalkboard': return slate(im, None, None)
