@@ -155,6 +155,11 @@ struct WidgetGallery: View {
                 tile("Battery", 158) { BatterySmallFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Battery wide", 338) { BatteryMediumFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }
+                tile("Clock", 158, photo: 1) { ClockFace(theme: theme, date: Date()) }
+                tile("Countdown", 338, photo: 2) {
+                    CountdownBig(theme: theme, days: daysToChristmas, label: daysToChristmas == 0 ? "Christmas is today" : "days until Christmas", object: true).padding(-16)
+                }
+                tile("Photo pile", 158, photo: 0) { PhotoStackFace(theme: theme, date: Date()) }
                 tile("Art", 158, art: true) { ArtFace(theme: theme, date: Date()) }
                 tile("Sticker", 158) { StickerFace(theme: theme) }
                 if Cutouts.image(theme, 3) != nil { tile("Second look", 158) { StickerFace(theme: theme, variant: 3) } }
@@ -168,10 +173,21 @@ struct WidgetGallery: View {
         }
     }
 
-    private func tile<C: View>(_ name: String, _ width: CGFloat, art: Bool = false, dark: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+    private var daysToChristmas: Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let y = cal.component(.year, from: today)
+        let xmas = [y, y + 1].compactMap { cal.date(from: DateComponents(year: $0, month: 12, day: 25)) }.first { $0 >= today } ?? today
+        return cal.dateComponents([.day], from: today, to: xmas).day ?? 0
+    }
+
+    private func tile<C: View>(_ name: String, _ width: CGFloat, art: Bool = false, dark: Bool = false, photo: Int? = nil, @ViewBuilder _ c: () -> C) -> some View {
         VStack(spacing: 6) {
             ZStack {
-                if art { ThemeArt(theme: theme) } else if dark { Color.black.opacity(0.85) } else { theme.c0 }
+                if let n = photo, let img = theme.widgetPhoto(n) {
+                    Image(uiImage: img).resizable().scaledToFill().blur(radius: n == 2 ? 0 : 10)
+                        .overlay(Color.black.opacity(0.4))
+                } else if art { ThemeArt(theme: theme) } else if dark { Color.black.opacity(0.85) } else { theme.c0 }
                 c().padding(16)
             }
             .frame(width: width, height: 158)

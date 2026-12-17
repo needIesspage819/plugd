@@ -1,0 +1,170 @@
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+/// Second widget group (WidgetBundle takes at most 10 per body).
+struct MoreWidgets: WidgetBundle {
+    var body: some Widget {
+        ClockWidget()
+        CountdownWidget()
+    }
+}
+
+// MARK: - Clock
+
+struct ClockEntry: TimelineEntry { let date: Date; let theme: PlugdTheme }
+
+/// One entry a minute for the next hour, so the hands move.
+struct ClockProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> ClockEntry { ClockEntry(date: .now, theme: ThemeLibrary.fallback) }
+    func snapshot(for c: ThemeWidgetIntent, in context: Context) async -> ClockEntry {
+        ClockEntry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current)
+    }
+    func timeline(for c: ThemeWidgetIntent, in context: Context) async -> Timeline<ClockEntry> {
+        let t = c.theme?.theme ?? ThemeEntity.current
+        let cal = Calendar.current
+        let start = cal.date(bySetting: .second, value: 0, of: .now) ?? .now
+        let minute0 = start > .now ? start.addingTimeInterval(-60) : start
+        let entries = (0..<60).map { ClockEntry(date: minute0.addingTimeInterval(Double($0) * 60), theme: t) }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
+struct ClockWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdClock", intent: ThemeWidgetIntent.self, provider: ClockProvider()) { e in
+            ClockFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) {
+                    if let img = e.theme.widgetPhoto(1) {
+                        Image(uiImage: img).resizable().scaledToFill().blur(radius: 10).overlay(Color.black.opacity(0.4))
+                    } else { e.theme.c0 }
+                }
+        }
+        .configurationDisplayName("Clock")
+        .description("An analog clock with your theme's real photo as the face.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Countdown
+
+enum CountdownEvent: String, AppEnum {
+    case auto, christmas, newYear, valentines, halloween, birthday
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Countdown to"
+    static var caseDisplayRepresentations: [CountdownEvent: DisplayRepresentation] = [
+        .auto: "Next holiday", .christmas: "Christmas", .newYear: "New Year",
+        .valentines: "Valentine's Day", .halloween: "Halloween", .birthday: "My date (below)"
+    ]
+}
+
+struct CountdownIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Countdown"
+    static var description = IntentDescription("Days until a holiday or your own date.")
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Countdown to", default: .auto) var event: CountdownEvent
+    @Parameter(title: "My date") var custom: Date?
+    @Parameter(title: "My title", default: "Big day") var title: String
+}
+
+struct CountdownEntry: TimelineEntry {
+    let date: Date
+    let theme: PlugdTheme
+    let target: Date
+    let title: String
+}
+
+struct CountdownProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> CountdownEntry {
+        let (d, t) = Self.next(.christmas, custom: nil, title: "", from: .now)
+        return CountdownEntry(date: .now, theme: ThemeLibrary.fallback, target: d, title: t)
+    }
+    func snapshot(for c: CountdownIntent, in context: Context) async -> CountdownEntry { entry(c, at: .now) }
+    func timeline(for c: CountdownIntent, in context: Context) async -> Timeline<CountdownEntry> {
+        let cal = Calendar.current
+        let midnight = cal.startOfDay(for: .now).addingTimeInterval(86_400)
+        let entries = [entry(c, at: .now), entry(c, at: midnight), entry(c, at: midnight.addingTimeInterval(86_400))]
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+
+    private func entry(_ c: CountdownIntent, at date: Date) -> CountdownEntry {
+        let (d, t) = Self.next(c.event, custom: c.custom, title: c.title, from: date)
+        return CountdownEntry(date: date, theme: c.theme?.theme ?? ThemeEntity.current, target: d, title: t)
+    }
+
+    /// The next time the event happens, counting today as day 0.
+    static func next(_ e: CountdownEvent, custom: Date?, title: String, from now: Date) -> (Date, String) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        func upcoming(_ month: Int, _ day: Int) -> Date {
+            let y = cal.component(.year, from: today)
+            for year in [y, y + 1] {
+                if let d = cal.date(from: DateComponents(year: year, month: month, day: day)), d >= today { return d }
+            }
+            return today
+        }
+        switch e {
+        case .christmas: return (upcoming(12, 25), "Christmas")
+        case .newYear: return (upcoming(1, 1), "New Year")
+        case .valentines: return (upcoming(2, 14), "Valentine's")
+        case .halloween: return (upcoming(10, 31), "Halloween")
+        case .birthday:
+            guard let custom else { return (upcoming(12, 25), "Christmas") }
+            let c = cal.dateComponents([.month, .day], from: custom)
+            let fixed = cal.startOfDay(for: custom)
+            // A date in the future counts down once; a past date repeats every year (birthdays).
+            let d = fixed >= today ? fixed : upcoming(c.month ?? 1, c.day ?? 1)
+            return (d, title.isEmpty ? "Big day" : title)
+        case .auto:
+            let all = [(upcoming(12, 25), "Christmas"), (upcoming(1, 1), "New Year"),
+                       (upcoming(2, 14), "Valentine's"), (upcoming(10, 31), "Halloween")]
+            return all.min { $0.0 < $1.0 } ?? all[0]
+        }
+    }
+}
+
+struct CountdownWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdCountdown", intent: CountdownIntent.self, provider: CountdownProvider()) { e in
+            CountdownFace(entry: e)
+                .containerBackground(for: .widget) {
+                    if let img = e.theme.widgetPhoto(2) {
+                        Image(uiImage: img).resizable().scaledToFill()
+                            .overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+                    } else { e.theme.c0 }
+                }
+        }
+        .configurationDisplayName("Countdown")
+        .description("Days until Christmas, New Year or your own date, on your theme's photo.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+        .contentMarginsDisabled()
+    }
+}
+
+struct CountdownFace: View {
+    let entry: CountdownEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var days: Int {
+        let cal = Calendar.current
+        return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: entry.target).day ?? 0)
+    }
+    private var label: String {
+        days == 0 ? "\(entry.title) is today" : days == 1 ? "day until \(entry.title)" : "days until \(entry.title)"
+    }
+
+    var body: some View {
+        switch family {
+        case .accessoryInline:
+            Text(days == 0 ? "\(entry.title) today" : "\(days) days to \(entry.title)")
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 0) {
+                Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
+                Text(label).font(.caption).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium)
+        }
+    }
+}
