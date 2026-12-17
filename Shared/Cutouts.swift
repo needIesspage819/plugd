@@ -210,6 +210,18 @@ struct InstantCameraFace: View {
                     .transition(.push(from: .top))
                     Image(uiImage: cam).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
                         .frame(width: s, height: s)
+                        // Live: light slides round the lens glass, like a real lens catching the room.
+                        .overlay {
+                            Circle()
+                                .fill(AngularGradient(colors: [.clear, .clear, .white.opacity(0.65), theme.accent.opacity(0.35), .clear, .clear],
+                                                      center: .center))
+                                .mask(Circle().strokeBorder(lineWidth: s * 0.022))
+                                .blendMode(.screen)
+                                .frame(width: s * 0.158, height: s * 0.158)
+                                .liveRotation(.seconds(7))
+                                .position(x: s * 0.5, y: s * 0.328)
+                                .allowsHitTesting(false)
+                        }
                 }
                 .frame(width: s, height: s).clipped()
                 .frame(width: g.size.width, height: g.size.height)
