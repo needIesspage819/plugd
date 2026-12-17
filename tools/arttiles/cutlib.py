@@ -978,3 +978,48 @@ def handheld2(photo, shell=(200, 200, 194), screen_tint=None, size=512, tilt=5, 
         sl = Image.new('L', (W, H), 0); ImageDraw.Draw(sl).line((W - 110 + k * 14, H - 40, W - 70 + k * 14, H - 80), fill=255, width=6)
         im.alpha_composite(_plastic(sl, tuple(int(c * 0.7) for c in shell), bevel=3, inset=True, gloss=0))
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
+
+def crt_tv2(photo, body=(120, 74, 40), size=512, tilt=-3, seed=0):
+    """Retro CRT television: moulded cabinet with wood grain, recessed bezel, curved glowing tube, domed knobs, grille, chrome antenna."""
+    W, H, top = 600, 470, 120
+    out = Image.new('RGBA', (W, H + top + 34), (0, 0, 0, 0))
+    cx = W * 0.42
+    for ang in (-32, 38):
+        r = math.radians(ang); x2 = cx + math.sin(r) * 160; y2 = top + 10 - math.cos(r) * 135
+        am = Image.new('L', out.size, 0); ImageDraw.Draw(am).line((cx, top + 14, x2, y2), fill=255, width=8)
+        out.alpha_composite(_plastic(am, (190, 190, 198), bevel=4, gloss=0.8))
+        bm = Image.new('L', out.size, 0); ImageDraw.Draw(bm).ellipse((x2 - 9, y2 - 9, x2 + 9, y2 + 9), fill=255)
+        out.alpha_composite(_plastic(bm, (60, 60, 66), dome=True, gloss=0.7))
+    hm = Image.new('L', out.size, 0); ImageDraw.Draw(hm).ellipse((cx - 40, top - 18, cx + 40, top + 32), fill=255)
+    out.alpha_composite(_plastic(hm, (46, 46, 52), dome=True, gloss=0.5))
+    m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 40, fill=255)
+    cab = _plastic(m, body, bevel=22, gloss=0.35, seed=seed); a = np.array(cab, np.float32)
+    rng = np.random.default_rng(seed + 3)
+    grain = np.sin(np.linspace(0, 34, H)[:, None] + np.cumsum(rng.normal(0, .025, W))[None, :] + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 14) * 3)
+    a[..., :3] *= (0.9 + 0.1 * grain)[..., None]
+    out.alpha_composite(Image.fromarray(a.clip(0, 255).astype(np.uint8)), (0, top))
+    sx0, sy0, sw, sh = 36, top + 36, 400, H - 72
+    bz = Image.new('L', (sw + 32, sh + 32), 0); ImageDraw.Draw(bz).rounded_rectangle((0, 0, sw + 31, sh + 31), 50, fill=255)
+    out.alpha_composite(_plastic(bz, (34, 32, 30), bevel=12, inset=True, gloss=0.2), (sx0 - 16, sy0 - 16))
+    tube = _screen(photo, sw, sh, 42); ta = np.array(tube, np.float32)
+    yy, xx = np.mgrid[0:sh, 0:sw]; glow = np.exp(-(((xx - sw / 2) / (sw * 0.6)) ** 2 + ((yy - sh / 2) / (sh * 0.6)) ** 2))
+    ta[..., :3] = ta[..., :3] * (0.8 + 0.3 * glow[..., None]); out.alpha_composite(Image.fromarray(ta.clip(0, 255).astype(np.uint8)), (sx0, sy0))
+    px0 = sx0 + sw + 32
+    pn = Image.new('L', (W - 26 - px0, sh + 12), 0); ImageDraw.Draw(pn).rounded_rectangle((0, 0, pn.width - 1, pn.height - 1), 16, fill=255)
+    out.alpha_composite(_plastic(pn, (56, 48, 40), bevel=6, inset=True, gloss=0.1), (px0, sy0 - 6))
+    kx = px0 + pn.width / 2
+    d = ImageDraw.Draw(out)
+    for i, ky in enumerate((sy0 + 56, sy0 + 156)):
+        km = Image.new('L', (80, 80), 0); ImageDraw.Draw(km).ellipse((0, 0, 79, 79), fill=255)
+        out.alpha_composite(_plastic(km, (214, 206, 188), dome=True, gloss=0.6), (int(kx - 40), int(ky - 40)))
+        aa = math.radians(40 + 70 * i); d = ImageDraw.Draw(out)
+        d.line((kx, ky, kx + math.cos(aa) * 28, ky + math.sin(aa) * 28), fill=(70, 60, 50, 255), width=6)
+        for t_ in range(12):
+            b = t_ * math.pi / 6; d.line((kx + math.cos(b) * 44, ky + math.sin(b) * 44, kx + math.cos(b) * 50, ky + math.sin(b) * 50), fill=(200, 190, 170, 255), width=2)
+    for j in range(7):
+        gm = Image.new('L', (pn.width - 28, 8), 0); ImageDraw.Draw(gm).rounded_rectangle((0, 0, gm.width - 1, 7), 3, fill=255)
+        out.alpha_composite(_plastic(gm, (20, 16, 14), bevel=3, inset=True, gloss=0), (px0 + 14, sy0 + 220 + j * 15))
+    for fx in (60, W - 94):
+        fm = Image.new('L', (34, 30), 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, 33, 29), 6, fill=255)
+        out.alpha_composite(_plastic(fm, (40, 30, 24), bevel=5, gloss=0.2), (fx, top + H - 4))
+    return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)

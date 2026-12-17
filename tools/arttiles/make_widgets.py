@@ -58,7 +58,7 @@ def make_c1(t):
         if t in GLOBE:
             c = COL.get(t, {}); return snow_globe(im, base='4A2716', trim_c=c.get('acc', 'D8B25A'), seed=seed(t))
         if t == 'goldRush': return bill_fan(photo('$BILL'))
-        if t in CRT: return crt_tv(im, body=[(120, 74, 40), (60, 58, 66), (200, 178, 214)][seed(t) % 3], tilt=tilt // 2, seed=seed(t))
+        if t in CRT: return crt_tv2(im, body={'arcade': (60, 58, 66), 'synthwave84': (120, 74, 40), 'vaporwave': (214, 186, 226)}.get(t, (120, 74, 40)), tilt=tilt // 2, seed=seed(t))
         if t in HANDHELD: return handheld2(im, screen_tint=HANDHELD[t], tilt=tilt // 2)
         if t in NEON: return neon_sign(im, col=hx(COL.get(t, {}).get('acc', 'FF2D78')), tilt=tilt // 3)
         if t in PHONE: return smartphone(im, tilt=tilt)
