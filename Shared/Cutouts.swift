@@ -113,9 +113,46 @@ struct ShelfFace: View {
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            HStack(spacing: 0) {
-                StickerFace(theme: theme, variant: 1)
-                StickerFace(theme: theme, variant: 3).rotationEffect(.degrees(6)).scaleEffect(0.9)
+            DrawnShelf(theme: theme)
+        }
+    }
+}
+
+/// The shelf drawn live, for themes without baked shelf art (themes made in the app): a wood plank on two brackets
+/// with the theme's objects standing on it and soft contact shadows.
+struct DrawnShelf: View {
+    let theme: PlugdTheme
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let plankY = h * 0.80, plankH = h * 0.07
+            let objs = [1, 3, 2].compactMap { Cutouts.trimmed(theme, $0) }.prefix(2)
+            let wood = Color(red: 0.55, green: 0.36, blue: 0.22)
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(.black.opacity(0.35)).frame(width: w * 0.86, height: h * 0.10).blur(radius: 10)
+                    .position(x: w / 2, y: plankY + plankH * 1.6)
+                ForEach([0.22, 0.74], id: \.self) { fx in
+                    UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 14)
+                        .fill(LinearGradient(colors: [Color(white: 0.3), Color(white: 0.12)], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: w * 0.03, height: h * 0.13).position(x: w * fx, y: plankY + plankH + h * 0.06)
+                }
+                HStack(alignment: .bottom, spacing: w * 0.04) {
+                    ForEach(Array(objs.enumerated()), id: \.offset) { i, img in
+                        Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                            .frame(maxWidth: w * 0.38, maxHeight: (plankY - h * 0.04) * (i == 0 ? 1 : 0.86))
+                            .background(alignment: .bottom) {
+                                Ellipse().fill(.black.opacity(0.45)).frame(height: h * 0.04).blur(radius: 4).offset(y: h * 0.015)
+                            }
+                    }
+                }
+                .frame(width: w, height: plankY + h * 0.01, alignment: .bottom)
+                VStack(spacing: 0) {
+                    Rectangle().fill(LinearGradient(colors: [wood.opacity(0.9), wood], startPoint: .top, endPoint: .bottom)).frame(height: plankH * 0.6)
+                    Rectangle().fill(LinearGradient(colors: [Color(red: 0.62, green: 0.42, blue: 0.27), Color(red: 0.36, green: 0.22, blue: 0.13)], startPoint: .top, endPoint: .bottom))
+                        .frame(height: plankH)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .frame(width: w * 0.88).position(x: w / 2, y: plankY + plankH * 0.5)
             }
         }
     }

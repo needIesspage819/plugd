@@ -271,7 +271,7 @@ struct ThemeDetailView: View {
                                 if Cutouts.image(t, 1) != nil {
                                     StickerFace(theme: t).frame(width: 130, height: 130)
                                     if Cutouts.image(t, 3) != nil { StickerFace(theme: t, variant: 3).frame(width: 130, height: 130) }
-                                    if Cutouts.image(t, 4) != nil {
+                                    if Cutouts.image(t, 4) != nil || Cutouts.image(t, 3) != nil {
                                         ShelfFace(theme: t).frame(width: 276, height: 130)
                                             .background(t.wallPhoto(0).map { Image(uiImage: $0).resizable().scaledToFill().blur(radius: 6) }.map(AnyView.init) ?? AnyView(t.c0))
                                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
