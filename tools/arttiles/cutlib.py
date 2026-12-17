@@ -1072,7 +1072,11 @@ def paper_lantern(photo, cap=(30, 26, 24), glow=(255, 190, 120), size=512, tilt=
     a = cv2.GaussianBlur(((xx ** 2 + yy ** 2) <= 1).astype(np.float32), (0, 0), 0.8)
     body = Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
     halo = Image.new('RGBA', out.size, glow + (0,)); hm = Image.new('L', out.size, 0)
-    ImageDraw.Draw(hm).ellipse((P + 10, 90, P + W - 10, 80 + H - 10), fill=150); halo.putalpha(hm.filter(ImageFilter.GaussianBlur(40)))
+    ImageDraw.Draw(hm).ellipse((P + 10, 90, P + W - 10, 80 + H - 10), fill=150)
+    hb = np.array(hm.filter(ImageFilter.GaussianBlur(40)), np.float32); hh, ww = hb.shape
+    ey = np.minimum(np.arange(hh), np.arange(hh)[::-1])[:, None]; ex = np.minimum(np.arange(ww), np.arange(ww)[::-1])[None, :]
+    hb *= np.clip(np.minimum(ey, ex) / 70.0, 0, 1) ** 1.5             # fade to nothing before the canvas edge: no glow box
+    halo.putalpha(Image.fromarray(hb.astype(np.uint8)))
     out.alpha_composite(halo); out.alpha_composite(body, (P, 80))
     cw, ch = 170, 34
     top = _turned(cw, ch, lambda y: 70 + 15 * (y / ch), cap, 0.5, 2); out.alpha_composite(top, (P + W // 2 - cw // 2, 70))

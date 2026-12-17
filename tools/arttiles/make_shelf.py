@@ -36,6 +36,19 @@ def shelf(t, size=(1024, 480)):
         print('extra failed', t, e); ex = None
     if ex is None and os.path.exists(os.path.join(OUT, f'{t}_c1.webp')): ex = Image.open(os.path.join(OUT, f'{t}_c1.webp')).convert('RGBA')
     if ex is not None: objs.insert(0, ex.convert('RGBA'))
+    try:   # a pop-out card reads as a black box on a shelf: stand a second real object there instead
+        import spec
+        from make_widgets import alt_look
+        if spec.S[t][1] in ('grab', 'grabr', 'stk', 'ink') and ex is not None:
+            k1 = alt_look.last
+            o2 = alt_look(t, salt='c4b', pick_photo=0, skip=(k1, 'window', 'polaroid'))
+            if o2 is None:   # no other busy photo: the subject photo in a frame still differs from the cut-out on top
+                from make_widgets import photo as _ph, seed as _sd
+                from cutlib import gilt_frame
+                o2 = gilt_frame(_ph(spec.S[t][0]), seed=_sd(t), tilt=-3)
+            objs = objs[:1] + [o2.convert('RGBA')]
+    except Exception as e:
+        print('second shelf object failed', t, e)
     objs = [trim(solid(o)) for o in objs]
     seed = sum(map(ord, t)); col = WOODS[seed % len(WOODS)]
     top_y = H - 92; pw = W - 120; x0 = 60
