@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...9 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...11 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -100,6 +100,53 @@ struct ObjectBatteryFace: View {
             }
             .padding(s * 0.06)
             .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// Power jar (battery widget): baked `_c10` empty glass jar and `_c11` the same jar full of the theme photo.
+/// The full jar is revealed from the bottom up to the battery level, with a glowing surface line.
+struct PowerJarFace: View {
+    let theme: PlugdTheme
+    let level: Double?
+    var charging = false
+    // Inside of the jar body in the 512px art: rows 0.235 (just under the lid) to 0.897 (glass floor).
+    private let top = 0.235, bottom = 0.897
+    var body: some View {
+        let lv = max(0, min(1, level ?? 0))
+        if let empty = Cutouts.image(theme, 10), let full = Cutouts.image(theme, 11) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let y = s * (bottom - (bottom - top) * lv)
+                ZStack(alignment: .topLeading) {
+                    Image(uiImage: empty).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                    Image(uiImage: full).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                        .mask(alignment: .top) { Rectangle().frame(width: s, height: s - y).offset(y: y) }
+                    if lv > 0.01 && lv < 0.99 {
+                        Capsule().fill(LinearGradient(colors: [.clear, theme.accent.opacity(0.9), .white.opacity(0.9), theme.accent.opacity(0.9), .clear],
+                                                      startPoint: .leading, endPoint: .trailing))
+                            .frame(width: s * 0.54, height: max(2, s * 0.012))
+                            .blur(radius: s * 0.004)
+                            .shadow(color: theme.accent.opacity(0.8), radius: s * 0.03)
+                            .offset(x: s * 0.23, y: y - s * 0.006)
+                    }
+                    HStack(spacing: 2) {
+                        if charging { Image(systemName: "bolt.fill").font(.system(size: s * 0.075, weight: .heavy)) }
+                        Text(level == nil ? "--" : "\(Int((lv * 100).rounded()))%")
+                            .font(.system(size: s * 0.12, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
+                    }
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.7), radius: 3)
+                    .frame(width: s, height: s * 0.2)
+                    .offset(y: s * 0.30)
+                }
+                .frame(width: s, height: s)
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            ObjectBatteryFace(theme: theme, level: level, charging: charging)
         }
     }
 }

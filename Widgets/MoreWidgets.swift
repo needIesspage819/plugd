@@ -13,6 +13,7 @@ struct MoreWidgets: WidgetBundle {
         CorkBoardWidget()
         GarlandWidget()
         RecordPlayerWidget()
+        PowerJarWidget()
     }
 }
 
@@ -253,5 +254,26 @@ struct CountdownFace: View {
         default:
             CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium)
         }
+    }
+}
+
+// MARK: - Power jar
+
+/// Battery as a glass jar that fills with the theme's photo as you charge.
+struct PowerJarWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPowerJar", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            PowerJarFace(theme: e.theme, level: e.level, charging: e.charging)
+                .containerBackground(for: .widget) {
+                    if let wp = e.theme.wallPhoto(0) {
+                        Image(uiImage: wp).resizable().scaledToFill().blur(radius: 12).overlay(Color.black.opacity(0.35))
+                    } else { e.theme.c0 }
+                }
+                .widgetURL(URL(string: "plugd://charge"))
+        }
+        .configurationDisplayName("Power jar")
+        .description("Your battery as a glass jar that fills up with your theme as you charge.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
     }
 }
