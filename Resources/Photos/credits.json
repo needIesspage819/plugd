@@ -9,7 +9,7 @@
  },
  "alpine_w1": {
   "title": "Mount Acland",
-  "author": "Christoph Strässler",
+  "author": "Christoph Str\u00e4ssler",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=157642412"
@@ -44,7 +44,7 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=126903548"
  },
  "arctic": {
-  "title": "Iceberg reflection in Jökulsárlón (Unsplash)",
+  "title": "Iceberg reflection in J\u00f6kuls\u00e1rl\u00f3n (Unsplash)",
   "author": "Jeremy Bishop tidesinourveins",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
@@ -160,7 +160,7 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61728365"
  },
  "borealis": {
-  "title": "File:Green Northern Lights Tromsø (Unsplash).jpg",
+  "title": "File:Green Northern Lights Troms\u00f8 (Unsplash).jpg",
   "author": "Adithya Ananth hashinclude",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
@@ -240,33 +240,36 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=117613580"
  },
  "candyCane": {
-  "title": "File:Peppermint candy cane 01.jpg",
-  "author": "Mikereichold",
-  "license": "BY 3.0",
-  "license_url": "https://creativecommons.org/licenses/by/3.0",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=3628523",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Peppermint_candy_cane_01.jpg/960px-Peppermint_candy_cane_01.jpg"
+  "title": "Candy Canes",
+  "author": "Travel Photographer",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/candy-canes-UPIFVYYMJR",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/UPIFVYYMJR.jpg"
  },
  "candyCane_w1": {
-  "title": "File:Peppermint candy cane 03.jpg",
-  "author": "Mikereichold",
-  "license": "BY 3.0",
-  "license_url": "https://creativecommons.org/licenses/by/3.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=3628649"
+  "title": "Candy Canes",
+  "author": "Travel Photographer",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/candy-canes-UPC02BPCIO",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/UPC02BPCIO.jpg"
  },
  "candyCane_w2": {
-  "title": "Candy Cane, Duluth Rose Garden (35823118492)",
-  "author": "Sharon Mollerus",
-  "license": "BY 2.0",
-  "license_url": "https://creativecommons.org/licenses/by/2.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=70210539"
+  "title": "Candy Canes",
+  "author": "Travel Photographer",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/candy-canes-KFKKTOLPCW",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/KFKKTOLPCW.jpg"
  },
  "candyCane_w3": {
-  "title": "Candy Cane Cocktail, Duluth Rose Garden (35154070854)",
-  "author": "Sharon Mollerus",
-  "license": "BY 2.0",
-  "license_url": "https://creativecommons.org/licenses/by/2.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=70210543"
+  "title": "Free sweet Christmas candy canes",
+  "author": "",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://www.rawpixel.com/image/5926025/photo-image-background-xmas-heart",
+  "full": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvbnMxODM3MC1pbWFnZS1rd3Z5YjB0NC5qcGc.jpg"
  },
  "candyPop": {
   "title": "When You Buy All the Macarons (Unsplash)",
@@ -809,7 +812,7 @@
  },
  "gingerbread_w2": {
   "title": "015 Christmas gingerbread cookies in Austria - Austrian Christmas food",
-  "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+  "author": "Marek \u015alusarczyk (Tupungato) Photo portfolio",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=111779080"
@@ -845,7 +848,7 @@
  },
  "goldRush_w3": {
   "title": "Cloudy sunset over the sand dunes (Unsplash)",
-  "author": "Petr Vyšohlíd pvysohlid",
+  "author": "Petr Vy\u0161ohl\u00edd pvysohlid",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61753787"
@@ -896,7 +899,7 @@
  },
  "gruvbox_w2": {
   "title": "Autumn forest floor (Unsplash)",
-  "author": "Sérgio Rola sergio_rola",
+  "author": "S\u00e9rgio Rola sergio_rola",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61645039"
@@ -997,7 +1000,7 @@
  },
  "heroSplash": {
   "title": "Colorful smoke (abstraction) 3",
-  "author": "Pierre Blaché",
+  "author": "Pierre Blach\u00e9",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=149234567",
@@ -1005,14 +1008,14 @@
  },
  "heroSplash_w1": {
   "title": "Colorful smoke (abstraction) 4",
-  "author": "Pierre Blaché",
+  "author": "Pierre Blach\u00e9",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=149234570"
  },
  "heroSplash_w2": {
   "title": "Colorful smoke (abstraction) 1",
-  "author": "Pierre Blaché",
+  "author": "Pierre Blach\u00e9",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=149234566"
@@ -1054,12 +1057,12 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=160660999"
  },
  "jellyfish": {
-  "title": "Jellyfish (Unsplash)",
-  "author": "Kanyon Bollinger kanyonb38",
-  "license": "CC0 1.0",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=62081918",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Jellyfish_%28Unsplash%29.jpg/1920px-Jellyfish_%28Unsplash%29.jpg"
+  "title": "Jellyfish iPhone wallpaper, swimming dark",
+  "author": "",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://www.rawpixel.com/image/4060231/photo-image-background-instagram-story-iphone-wallpaper",
+  "full": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYyMjc0Mjc4LXdpa2ltZWRpYS1pbWFnZS1qb2I1OTcuanBn.jpg"
  },
  "jellyfish_w1": {
   "title": "File:Floating jellyfish (Unsplash).jpg",
@@ -1171,7 +1174,7 @@
  },
  "lavenderHaze": {
   "title": "Sweet lavender in a green field (Unsplash)",
-  "author": "Dorné Marting dorne_marting",
+  "author": "Dorn\u00e9 Marting dorne_marting",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61813365",
@@ -1311,7 +1314,7 @@
  },
  "matcha_w3": {
   "title": "Tea field in Shirosato, Ibaraki 01",
-  "author": "Σ64",
+  "author": "\u03a364",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=63565064"
@@ -1333,14 +1336,14 @@
  },
  "midnightGlass_w2": {
   "title": "Hong Kong Skyline",
-  "author": "Jérémy Thomas",
+  "author": "J\u00e9r\u00e9my Thomas",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=78765770"
  },
  "midnightGlass_w3": {
   "title": "Hong Kong Skyline",
-  "author": "Jérémy Thomas",
+  "author": "J\u00e9r\u00e9my Thomas",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=78763515"
@@ -1499,7 +1502,7 @@
   "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Falling_snow_in_a_forest_%28Unsplash%29.jpg/3840px-Falling_snow_in_a_forest_%28Unsplash%29.jpg"
  },
  "northPole_w1": {
-  "title": "Snow Forest Winter Gäddede (Unsplash 3BWzjqbMlDk)",
+  "title": "Snow Forest Winter G\u00e4ddede (Unsplash 3BWzjqbMlDk)",
   "author": "Jon Flobrant jonflobrant",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
@@ -1520,12 +1523,12 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=71294516"
  },
  "oceanDeep": {
-  "title": "Jellyfish (Unsplash)",
-  "author": "Kanyon Bollinger kanyonb38",
-  "license": "CC0 1.0",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=62081918",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Jellyfish_%28Unsplash%29.jpg/1920px-Jellyfish_%28Unsplash%29.jpg"
+  "title": "Blue Ocean",
+  "author": "Filip Mroz",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/blue-ocean-USDJZ89C61",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/USDJZ89C61.jpg"
  },
  "oceanDeep_w1": {
   "title": "Jellyfish underwater view (Unsplash)",
@@ -1543,7 +1546,7 @@
  },
  "oceanDeep_w3": {
   "title": "Jellyfish (Unsplash GdkuJ6tyciU)",
-  "author": "mikita amialkovič nicita13",
+  "author": "mikita amialkovi\u010d nicita13",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=62089217"
@@ -1725,7 +1728,7 @@
  },
  "rainforest_w1": {
   "title": "09 Banaue in Ifugao, Philippines - misty rainforest mountains",
-  "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+  "author": "Marek \u015alusarczyk (Tupungato) Photo portfolio",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=134276799"
@@ -1797,7 +1800,7 @@
  },
  "rosePine_w3": {
   "title": "Lychnis coronaria 0018 ubt",
-  "author": "photo © 2005 by Tomasz Sienicki [user: tsca, mail: tomasz.sienicki at gmail.com]",
+  "author": "photo \u00a9 2005 by Tomasz Sienicki [user: tsca, mail: tomasz.sienicki at gmail.com]",
   "license": "BY 2.5",
   "license_url": "https://creativecommons.org/licenses/by/2.5/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=765914"
@@ -1840,47 +1843,48 @@
   "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Meguro_cherry_blossoms_2023-03-22_19_35.jpg/3840px-Meguro_cherry_blossoms_2023-03-22_19_35.jpg"
  },
  "sakuraNight_w1": {
-  "title": "千波湖の桜 04",
-  "author": "七巫こ",
+  "title": "\u5343\u6ce2\u6e56\u306e\u685c 04",
+  "author": "\u4e03\u5deb\u3053",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=103422140"
  },
  "sakuraNight_w2": {
-  "title": "千波湖の桜 08",
-  "author": "七巫こ",
+  "title": "\u5343\u6ce2\u6e56\u306e\u685c 08",
+  "author": "\u4e03\u5deb\u3053",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=103422146"
  },
  "sakuraNight_w3": {
-  "title": "千波湖の桜 03",
-  "author": "七巫こ",
+  "title": "\u5343\u6ce2\u6e56\u306e\u685c 03",
+  "author": "\u4e03\u5deb\u3053",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=103422133"
  },
  "silentNight": {
-  "title": "Milky Way Night Sky Black Rock Desert Nevada",
-  "author": "Steve Jurvetson",
-  "license": "BY 2.0",
-  "license_url": "https://creativecommons.org/licenses/by/2.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=23906915",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Milky_Way_Night_Sky_Black_Rock_Desert_Nevada.jpg/1920px-Milky_Way_Night_Sky_Black_Rock_Desert_Nevada.jpg"
+  "title": "Festive Lights",
+  "author": "Tricia Gray",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/festive-lights-R2GG6XFPOM",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/R2GG6XFPOM.jpg"
  },
  "silentNight_w1": {
   "title": "Winter starry landscape (gerd huedepohl 5)",
-  "author": "G. Hüdepohl (atacamaphoto.com)/ESO",
+  "author": "G. H\u00fcdepohl (atacamaphoto.com)/ESO",
   "license": "BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=170376698"
  },
  "silentNight_w2": {
-  "title": "Admiring the Galaxy",
-  "author": "ESO/A. Fitzsimmons",
-  "license": "BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=26190225"
+  "title": "Christmas Lights",
+  "author": "Tohm Brigitte",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/christmas-lights-GFTC5H5DS3",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/GFTC5H5DS3.jpg"
  },
  "silentNight_w3": {
   "title": "File:Great Carina Nebula Processed.jpg",
@@ -1928,7 +1932,7 @@
  },
  "skiLodge_w1": {
   "title": "Sierra Nevada Spain",
-  "author": "Luis Hernández",
+  "author": "Luis Hern\u00e1ndez",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=71411222"
@@ -1970,7 +1974,7 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=68307155"
  },
  "solarized_w3": {
-  "title": "Playa Kenepa Grandi - Curaçao",
+  "title": "Playa Kenepa Grandi - Cura\u00e7ao",
   "author": "Thank You (23 Millions+) views",
   "license": "BY 2.0",
   "license_url": "https://creativecommons.org/licenses/by/2.0/",
@@ -2036,7 +2040,7 @@
  },
  "synthwave84": {
   "title": "File:Like a sunset, but with stars. Light pollution is a world problem. -ForcedPerspective -WorldProblems (28152755537).jpg",
-  "author": "Petr Hykš from Czech republic",
+  "author": "Petr Hyk\u0161 from Czech republic",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=74849624",
@@ -2123,7 +2127,7 @@
  },
  "tokyoNight": {
   "title": "Night Lights",
-  "author": "Nils Söderman",
+  "author": "Nils S\u00f6derman",
   "license": "CC0 1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=71410871",
@@ -2138,7 +2142,7 @@
  },
  "tokyoNight_w2": {
   "title": "Luna Of The City",
-  "author": "Dawid Madziała",
+  "author": "Dawid Madzia\u0142a",
   "license": "BY 3.0",
   "license_url": "https://creativecommons.org/licenses/by/3.0/",
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=74048921"
@@ -2238,12 +2242,12 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61854555"
  },
  "vaporwave": {
-  "title": "Red and Purple Sunset",
-  "author": "CR Wikiman",
-  "license": "BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=139631539",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Red_and_Purple_Sunset.jpg/1920px-Red_and_Purple_Sunset.jpg"
+  "title": "Neon Street",
+  "author": "Ethan Brooke",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/neon-street-GO8WSAD6EJ",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/GO8WSAD6EJ.jpg"
  },
  "vaporwave_w1": {
   "title": "Golden Gate Purple Sunset. (Unsplash)",

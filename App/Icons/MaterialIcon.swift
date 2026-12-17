@@ -514,13 +514,13 @@ struct LightBulbs: View {
     var seed: Int
     var body: some View {
         Canvas { ctx, sz in
-            let step = sz.width / 17
+            let step = sz.width / 22
             var s = UInt32(truncatingIfNeeded: seed) | 1
-            for r in 0..<18 { for c in 0..<18 {
+            for r in 0..<23 { for c in 0..<23 {
                 s ^= s << 13; s ^= s >> 17; s ^= s << 5
                 let col = colors[Int(s) % colors.count]
                 let x = CGFloat(c) * step + (r % 2 == 0 ? 0 : step / 2), y = CGFloat(r) * step
-                let rad = step * 0.46
+                let rad = step * 0.4
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad * 1.5, y: y - rad * 1.5, width: rad * 3, height: rad * 3)), with: .color(col.opacity(0.35)))
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2)), with: .color(col))
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad * 0.4, y: y - rad * 0.55, width: rad * 0.8, height: rad * 0.7)), with: .color(.white.opacity(0.85)))
