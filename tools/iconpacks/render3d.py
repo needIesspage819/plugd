@@ -223,7 +223,7 @@ def render(glyph_m, p, seed=0):
     # --- frost ---
     if p.get('snow'):
         snow = hx(p.get('snow_col', 'FFFFFF'))
-        cap = snow_cap(seed + 5, avoid=glyph_m > 127).astype(np.float32) / 255
+        cap = snow_cap(seed + 5, depth=p.get('snow_depth', 0.15), avoid=glyph_m > 127).astype(np.float32) / 255
         lid = top_snow(glyph_m, thick=int(S * 0.03), seed=seed + 9).astype(np.float32) / 255
         both = np.maximum(cap, lid)
         sh2 = height_from_mask((both * 255).astype(np.uint8), S * 0.03, dome=0.6) + grain(seed + 4, 0.03, blur=1.2)

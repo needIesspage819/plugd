@@ -414,8 +414,10 @@ def m3d_params(kind, p, app):
         return dict(tile=p['plate'], tile2=p['plate2'], glyph=p.get('pearl', 'FFFFFF'), glyph2=p['tint'],
                     metal=0.3, sky='FFFFFF', ground=p['tint'], spec=0.9, sheen=0.16)
     if kind == 'frost':
-        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p['ice_hi'], glyph2=p['ice_lo'], metal=0.45,
-                    sky='FFFFFF', ground=p['ice_lo'], snow=True, sheen=0.08)
+        dark = _mix(p['ice_lo'], '000000', 0.55)
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p['ice_hi'], glyph2=p['ice_lo'], metal=0.55,
+                    sky='FFFFFF', ground=dark, horizon=p['ice_lo'], snow=True, sheen=0.06, shadow=0.8,
+                    outline=dark, outline_w=0.026, snow_depth=0.1)
     if kind == 'lights':
         return dict(tile=p['plate'], tile2=p['plate2'], glyph=p.get('glyph', _mix(p['plate'], 'FFFFFF', 0.12)),
                     glyph2=p['plate2'], metal=0.0, spec=0.5, bump=10, bulbs=p['bulbs'], wire=p.get('wire', 'B8933A'),
@@ -441,7 +443,7 @@ def _mask3d(app, scale=0.6):
     a = cv2.GaussianBlur(np.array(m), (0, 0), 1.5); return ((a > 110) * 255).astype(np.uint8)
 
 def st_m3d(app, p):
-    return render3d.render(_mask3d(app, p.get('scale', 0.6)), m3d_params(p['kind'], p, app), seed=sum(map(ord, app)) % 97)
+    return render3d.render(_mask3d(app, p.get('scale', 0.7)), m3d_params(p['kind'], p, app), seed=sum(map(ord, app)) % 97)
 
 STYLES = dict(m3d=st_m3d, frost=st_frost, sticker=st_sticker, stars=st_stars, ember=st_ember, ascii=st_ascii, wood=st_wood, glass=st_glass, ink=st_ink, lights=st_lights, neon=st_neon, chrome=st_chrome, comic=st_comic, pixel=st_pixel, chalk=st_chalk, stitch=st_stitch)
 

@@ -37,6 +37,12 @@ struct ThemeWidgetView: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             let r = min(w, h) * 0.22
+            if kind == .art || kind == .wide, let cut = Cutouts.image(theme, kind == .art ? 1 : 2) {
+                // Frameless object floating on the wallpaper, like a sticker.
+                Image(uiImage: cut).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: w, height: h)
+                    .shadow(color: .black.opacity(0.35), radius: min(w, h) * 0.04, y: min(w, h) * 0.02)
+            } else {
             ZStack {
                 switch kind {
                 case .art:
@@ -72,6 +78,7 @@ struct ThemeWidgetView: View {
             .frame(width: w, height: h)
             .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            }
         }
     }
 }

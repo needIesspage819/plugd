@@ -33,6 +33,9 @@ targets:
       - path: Resources/IconPacks
         type: folder
         buildPhase: resources
+      - path: Resources/Cutouts
+        type: folder
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
