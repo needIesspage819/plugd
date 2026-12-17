@@ -409,7 +409,7 @@ struct MaterialIcon: View {
                 .shadow(color: .black.opacity(0.7), radius: s * 0.01, x: s * 0.012, y: s * 0.014)
         case .lights(let cols):
             ZStack {
-                Color(hex: "FFE7A0").opacity(0.55).mask(mask)
+                Color(hex: "FFF4D6").mask(mask)
                 LightBulbs(colors: cols, seed: seed).mask(mask)
             }
             .shadow(color: Color(hex: "FFD27A").opacity(0.75), radius: s * 0.04)
@@ -514,13 +514,14 @@ struct LightBulbs: View {
     var seed: Int
     var body: some View {
         Canvas { ctx, sz in
-            let step = sz.width / 22
+            let step = sz.width / 13
             var s = UInt32(truncatingIfNeeded: seed) | 1
-            for r in 0..<23 { for c in 0..<23 {
+            for r in 0..<14 { for c in 0..<14 {
                 s ^= s << 13; s ^= s >> 17; s ^= s << 5
-                let col = colors[Int(s) % colors.count]
+                if s % 3 != 0 { continue }
+                let col = colors[Int(s / 3) % colors.count]
                 let x = CGFloat(c) * step + (r % 2 == 0 ? 0 : step / 2), y = CGFloat(r) * step
-                let rad = step * 0.4
+                let rad = step * 0.3
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad * 1.5, y: y - rad * 1.5, width: rad * 3, height: rad * 3)), with: .color(col.opacity(0.35)))
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2)), with: .color(col))
                 ctx.fill(Path(ellipseIn: CGRect(x: x - rad * 0.4, y: y - rad * 0.55, width: rad * 0.8, height: rad * 0.7)), with: .color(.white.opacity(0.85)))

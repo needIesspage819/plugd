@@ -175,12 +175,15 @@ struct HomeWidgetView: View {
                     ZStack(alignment: .leading) {
                         pic(n)
                         LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .leading, endPoint: .trailing)
-                        VStack(alignment: .leading, spacing: m * 0.03) {
-                            Text(theme.name.uppercased())
-                                .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
-                            Text(theme.vibe)
-                                .font(.system(size: m * 0.13, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
-                                .lineLimit(2).minimumScaleFactor(0.6)
+                        let q = Quotes.pick(for: theme.id)
+                        VStack(alignment: .leading, spacing: m * 0.04) {
+                            Text("\u{201C}\(q.text)\u{201D}")
+                                .font(.system(size: m * 0.13, weight: .bold, design: .serif)).foregroundStyle(.white)
+                                .lineLimit(3).minimumScaleFactor(0.55)
+                                .shadow(color: .black.opacity(0.6), radius: 3)
+                            Text(q.by.uppercased())
+                                .font(.system(size: m * 0.065, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
+                                .shadow(color: .black.opacity(0.6), radius: 2)
                         }
                         .frame(width: w * 0.6, alignment: .leading)
                         .padding(.leading, m * 0.1)
@@ -258,9 +261,10 @@ struct HomeScreenMock: View {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
                 Text(app.name)
-                    .font(.system(size: max(5, icon * 0.17), weight: .medium))
+                    .font(.system(size: max(5, icon * 0.17), weight: .semibold))
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.5), radius: 2)
+                    .shadow(color: .black.opacity(0.9), radius: 0.8, y: 0.5)
+                    .shadow(color: .black.opacity(0.7), radius: 3)
                     .lineLimit(1)
                     .frame(width: icon * 1.3)
             }
