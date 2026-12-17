@@ -1,5 +1,5 @@
 """Real-photo cutouts without ML: glow subjects on black, and subjects on plain backgrounds."""
-import numpy as np, cv2
+import numpy as np, cv2, math
 from PIL import Image, ImageFilter, ImageDraw, ImageOps
 
 def up(im, scale):
@@ -138,3 +138,45 @@ def ink_cut(im, dark_lum=80):
     fg = (cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 2) > 0.5).astype(np.uint8)
     al = refine_alpha(a, fg)
     return Image.fromarray(np.dstack([a, (al * 255).astype(np.uint8)]), 'RGBA')
+
+def stamp(photo, label, value, font_l, font_v, tilt=5, ink='2B2B2B', size=512, postmark=True):
+    """Real photo as a perforated postage stamp, with a wavy ink postmark over one corner."""
+    W, H = 380, 470; m = 22; P = (W - 2 * m, H - 2 * m - 46)
+    card = Image.new('RGBA', (W, H), (248, 245, 236, 255))
+    card.paste(ImageOps.fit(photo.convert('RGB'), P, Image.LANCZOS), (m, m))
+    d = ImageDraw.Draw(card); c = tuple(int(ink[i:i+2], 16) for i in (0, 2, 4))
+    d.rectangle((m - 1, m - 1, m + P[0], m + P[1]), outline=c + (90,), width=1)
+    d.text((m, H - m - 34), label.upper(), font=font_l, fill=c)
+    b = font_v.getbbox(value); d.text((W - m - (b[2] - b[0]) - b[0], H - m - 44), value, font=font_v, fill=c)
+    # perforations: punch half-circles out of every edge
+    a = np.array(card.split()[3]); r = 9; step = 2 * r + 7
+    for x in range(r, W, step): cv2.circle(a, (x, 0), r, 0, -1, cv2.LINE_AA); cv2.circle(a, (x, H - 1), r, 0, -1, cv2.LINE_AA)
+    for y in range(r, H, step): cv2.circle(a, (0, y), r, 0, -1, cv2.LINE_AA); cv2.circle(a, (W - 1, y), r, 0, -1, cv2.LINE_AA)
+    card.putalpha(Image.fromarray(a))
+    big = Image.new('RGBA', (W + 160, H + 80), (0, 0, 0, 0)); big.alpha_composite(card, (20, 60))
+    if postmark:   # cancellation: ring + wavy lines, semi-transparent ink, overlapping the edge like a real one
+        pm = Image.new('RGBA', big.size, (0, 0, 0, 0)); pd = ImageDraw.Draw(pm); cx, cy = W - 10, 120
+        pd.ellipse((cx - 70, cy - 70, cx + 70, cy + 70), outline=c + (150,), width=5)
+        pd.ellipse((cx - 52, cy - 52, cx + 52, cy + 52), outline=c + (120,), width=2)
+        for k in range(5):
+            pts = [(cx + 70 + x, cy - 40 + k * 20 + 7 * math.sin(x / 13)) for x in range(0, 150, 3)]
+            pd.line(pts, fill=c + (140,), width=4)
+        big.alpha_composite(pm.filter(ImageFilter.GaussianBlur(0.6)))
+    big = big.rotate(tilt, resample=Image.BICUBIC, expand=True)
+    return drop_shadow(big, blur=0.02, off=0.015, op=0.5, size=size)
+
+def pin(photo, rim='1A1A1A', size=512):
+    """Real photo printed on a round button badge: curled rim, glossy highlight."""
+    D = 440; ph = ImageOps.fit(photo.convert('RGB'), (D, D), Image.LANCZOS)
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5; r = np.sqrt(xx ** 2 + yy ** 2) * 2
+    a = np.array(ph, np.float32) / 255
+    edge = np.clip((r - 0.86) / 0.14, 0, 1)[..., None]           # rolled rim darkens toward the edge
+    a = a * (1 - 0.55 * edge ** 1.5)
+    gl = np.exp(-(((xx + 0.18) ** 2) / 0.03 + ((yy + 0.22) ** 2) / 0.012))[..., None]   # soft gloss streak
+    a = a + 0.55 * gl * (1 - a)
+    rimm = np.clip((r - 0.965) / 0.035, 0, 1)[..., None]; a = a * (1 - rimm) + np.array(hx(rim), np.float32) / 255 * rimm
+    al = np.clip((1 - r) * D / 3, 0, 1)
+    im = Image.fromarray((np.dstack([a, al]) * 255).clip(0, 255).astype(np.uint8), 'RGBA')
+    return drop_shadow(im, blur=0.035, off=0.025, op=0.55, size=size)
+
+def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))

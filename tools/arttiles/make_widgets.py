@@ -19,10 +19,19 @@ def text_on(bg, pal, acc):
     return 'FFFFFF' if lum(bg) < 0.5 else '111111'
 def seed(t): return int(hashlib.md5(t.encode()).hexdigest()[:6], 16)
 
+STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everforest', 'forest', 'matcha', 'koiPond',
+         'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
+PIN = {'auraFarm', 'brainrot', 'crush', 'popArt', 'arcade', 'pixelQuest', 'handheldGreen', 'blockBuilder', 'candyCane',
+       'gingerbread', 'vaporwave', 'synthwave84', 'lavaLamp', 'cyberRed', 'tokyoNeon'}
+
 def make_c1(t):
     src, m, cap, *_ = spec.S[t]; im = photo(src)
     if m == 'pol':
         tilt = [-7, -4, 5, 8, -9, 6][seed(t) % 6]
+        if t in STAMP:
+            return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
+        if t in PIN:
+            c = COL.get(t, {}); return pin(im, rim=min(c.get('pal', ['1A1A1A']), key=lum))
         return polaroid(im, cap, font('caveat', 50), tilt=tilt)
     big = up(im, 1.7)
     if m == 'lum': return drop_shadow(lum_cut(big), op=0.0)
