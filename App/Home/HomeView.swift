@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Reads when the sideload signing runs out (free Apple ID = 7 days).
 enum ProvisionInfo {
@@ -28,6 +29,10 @@ struct HomeView: View {
     @State private var tipIndex = 0
     @State private var seasonOpen: PlugdTheme?
     @State private var photoMaker = false
+    @State private var studio = false
+    @State private var mixer = false
+    @State private var setPick: PhotosPickerItem?
+    @State private var setPhoto: IdentifiedPhoto?
 
     private let tips = [
         ("hand.tap.fill", "Hold any theme to save or apply it fast."),
@@ -51,7 +56,8 @@ struct HomeView: View {
                             batteryCard(t)
                             signingCard(t)
                         }
-                        PhotoThemeBanner(theme: t) { photoMaker = true }
+                        SectionHeader(theme: t, title: "Create")
+                        createRow(t)
                         SectionHeader(theme: t, title: "Quick actions")
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             action(t, "Shuffle theme", "shuffle", "Try a random look") { shuffle() }
@@ -76,8 +82,72 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
             .sheet(isPresented: $photoMaker) { PhotoThemeMaker().environmentObject(app) }
+            .sheet(isPresented: $mixer) { ThemeMixerSheet(start: t).environmentObject(app) }
+            .sheet(item: $setPhoto) { p in PhotoSetSheet(photo: p.image, store: icons, theme: t) }
+            .fullScreenCover(isPresented: $studio) { ObjectStudio().environmentObject(app) }
+            .onChange(of: setPick) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                        setPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
+                    }
+                    setPick = nil
+                }
+            }
             .onAppear { if Snapshot.screen == "settings" { showSettings = true } }
         }
+    }
+
+    /// Big photo cards for the making tools.
+    private func createRow(_ t: PlugdTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                createCard(t, "Object Studio", "Lift anyone out of a photo and float them on your wallpaper.", object: t, art: t) { studio = true }
+                createCard(t, "Mix themes", "Wallpaper, icons and objects from different themes.", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
+                PhotosPicker(selection: $setPick, matching: .images) {
+                    createFace(t, "Photo icons", "One of your photos behind every app's real logo.", object: nil, art: t)
+                }
+                .buttonStyle(PressStyle())
+                createCard(t, "Theme from photos", "Your pics become the wallpaper, widgets and icons.", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    private func createCard(_ t: PlugdTheme, _ title: String, _ text: String, object: PlugdTheme?, art: PlugdTheme, action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); action() } label: { createFace(t, title, text, object: object, art: art) }
+            .buttonStyle(PressStyle())
+    }
+
+    private func createFace(_ t: PlugdTheme, _ title: String, _ text: String, object: PlugdTheme?, art: PlugdTheme) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            ThemeArt(theme: art, variant: 0)
+            if let object, let o = Cutouts.trimmed(object, object.id == "heroSplash" ? 3 : 1) {
+                Image(uiImage: o).resizable().scaledToFit()
+                    .frame(width: 120, height: 110)
+                    .shadow(color: .black.opacity(0.5), radius: 10, y: 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 14)
+            } else if object == nil, title == "Photo icons" {
+                HStack(spacing: 8) {
+                    ForEach(Array(icons.selectedApps.prefix(3))) { a in
+                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, 34)
+            }
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 16, weight: .bold, design: t.fontDesign))
+                Text(text).font(.system(size: 11.5)).opacity(0.85).lineLimit(2).multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+        }
+        .frame(width: 170, height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     /// What's in season right now, by month.
