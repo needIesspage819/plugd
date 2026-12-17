@@ -34,13 +34,31 @@ def brick(W, H, base, mortar, rng, bw=150, bh=52, gap=7, var=0.13):
 
 
 def concrete(W, H, base, rng):
+    """Board-formed architectural concrete: panels that differ a little in tone, fine grain and pores,
+    faint rain streaks, bevelled seams and recessed tie holes."""
     a = np.zeros((H, W, 3), np.float32); a[:] = base
-    a += (_noise(rng, H, W, 60, 9) + _noise(rng, H, W, 12, 4) + _noise(rng, H, W, 2, 2))[..., None]
-    d = ImageDraw.Draw(m := Image.new('L', (W, H), 0))
-    for y in range(160, H, 160): d.line((0, y, W, y), fill=90, width=2)
+    for px in range(0, W, 512):          # each cast panel its own shade
+        for py in range(0, H, 160):
+            a[py:py + 160, px:px + 512] *= 1 + rng.uniform(-0.05, 0.05)
+    a += (_noise(rng, H, W, 80, 5) + _noise(rng, H, W, 14, 2.5) + _noise(rng, H, W, 1, 3.5))[..., None]
+    st = np.clip(_noise(rng, 8, W, 3, 1)[:1], 0, None)            # streaks run down from the seams
+    yy = np.arange(H, dtype=np.float32)[:, None] % 160 / 160
+    a -= (st * (1 - yy) * 7)[..., None]
+    pores = Image.new('L', (W, H), 0); dp = ImageDraw.Draw(pores)
+    for _ in range(900):
+        x, y, r = rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0.6, 1.8)
+        dp.ellipse((x - r, y - r, x + r, y + r), fill=int(rng.uniform(60, 140)))
+    a -= np.array(pores.filter(ImageFilter.GaussianBlur(0.6)), np.float32)[..., None] * 0.22
+    dk = Image.new('L', (W, H), 0); lt = Image.new('L', (W, H), 0); dd, dl = ImageDraw.Draw(dk), ImageDraw.Draw(lt)
+    for y in range(160, H, 160): dd.line((0, y, W, y), fill=110, width=2); dl.line((0, y + 2, W, y + 2), fill=70, width=1)
+    for x in range(512, W, 512): dd.line((x, 0, x, H), fill=80, width=2); dl.line((x + 2, 0, x + 2, H), fill=50, width=1)
     for x in (256, 768):
-        for y in (80, 240, 400): d.ellipse((x - 8, y - 8, x + 8, y + 8), fill=160)
-    a -= np.array(m.filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] * 0.25
+        for y in (80, 240, 400):
+            dd.ellipse((x - 9, y - 9, x + 9, y + 9), fill=120)          # recess
+            dd.ellipse((x - 6, y - 7, x + 6, y + 5), fill=210)          # deep centre, lit from above
+            dl.arc((x - 10, y - 8, x + 10, y + 11), 20, 160, fill=110, width=2)   # lower lip catches light
+    a -= np.array(dk.filter(ImageFilter.GaussianBlur(1.0)), np.float32)[..., None] * 0.3
+    a += np.array(lt.filter(ImageFilter.GaussianBlur(0.8)), np.float32)[..., None] * 0.25
     return a
 
 
