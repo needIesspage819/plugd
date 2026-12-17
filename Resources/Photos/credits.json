@@ -313,12 +313,12 @@
   "full": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/%22_13_-_ITALIAN_automotive_engineering_-_Alfa_Romeo_4C_chassis_-_monocoque_carbon_fiber_DxO_12.jpg/3840px-%22_13_-_ITALIAN_automotive_engineering_-_Alfa_Romeo_4C_chassis_-_monocoque_carbon_fiber_DxO_12.jpg"
  },
  "carbon_w1": {
-  "title": "AMG carbon fiber engine",
-  "author": "Cheeni",
-  "license": "BY-SA 3.0",
-  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=14579943",
-  "full": "https://upload.wikimedia.org/wikipedia/commons/3/37/AMG_carbon_fiber_engine.JPG"
+  "title": "Black car chrome rim asphalt",
+  "author": "",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://www.rawpixel.com/image/3305753/free-photo-image-tire-asphalt-black",
+  "full": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYyMzQwODIyLXdpa2ltZWRpYS1pbWFnZS1rb3dzN2Y2Zy5qcGc.jpg"
  },
  "catppuccin": {
   "title": "File:Paranal and the Shadow of the Earth.jpg",
@@ -763,11 +763,12 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61800686"
  },
  "forest_w2": {
-  "title": "Beautiful autumn forest (Unsplash)",
-  "author": "Layne Lawson laynelawson",
-  "license": "CC0 1.0",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=61771655"
+  "title": "Silhouettes trees misty forest Sequoia",
+  "author": "",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://www.rawpixel.com/image/3298450/free-photo-image-abies-california-pictures-cc0",
+  "full": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA2L3Vwd2s2MjA1NDU4Ny13aWtpbWVkaWEtaW1hZ2Uta293bzdpdjcuanBn.jpg"
  },
  "forest_w3": {
   "title": "File:Creek in the dark forest (Unsplash).jpg",
@@ -1939,11 +1940,12 @@
   "source_page": "https://commons.wikimedia.org/w/index.php?curid=61361310"
  },
  "sketchbook_w3": {
-  "title": "Color madness (Unsplash)",
-  "author": "Sergio Molina sergiom23",
-  "license": "CC0 1.0",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
-  "source_page": "https://commons.wikimedia.org/w/index.php?curid=61802454"
+  "title": "Art Pencils",
+  "author": "Suzy Hazelwood",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://stocksnap.io/photo/art-pencils-YWNIAIGWBA",
+  "full": "https://cdn.stocksnap.io/img-thumbs/960w/YWNIAIGWBA.jpg"
  },
  "skiLodge": {
   "title": "A lovely chalet in the snow... (49299893136)",
@@ -2411,5 +2413,13 @@
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "source_page": "https://www.rawpixel.com/image/3285513/free-photo-image-road-stock-car-motion",
   "full": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYxOTAxOTI4LXdpa2ltZWRpYS1pbWFnZS1rb3dlbzlhdS5qcGc.jpg"
+ },
+ "brainrot_w3": {
+  "title": "Colorful intricate glass paperweight design",
+  "author": "artinstitutechicago",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_page": "https://www.rawpixel.com/image/9008171/paperweight",
+  "full": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTEyL2FpYzU4ODAwLWltYWdlLmpwZw.jpg"
  }
 }
