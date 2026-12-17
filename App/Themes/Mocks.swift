@@ -174,7 +174,7 @@ struct HomeWidgetView: View {
                 case .quote(let n):
                     ZStack(alignment: .leading) {
                         pic(n)
-                        LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
                         let q = Quotes.pick(for: theme.id)
                         VStack(alignment: .leading, spacing: m * 0.04) {
                             Text("\u{201C}\(q.text)\u{201D}")
