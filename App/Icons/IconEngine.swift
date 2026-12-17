@@ -3,6 +3,27 @@ import UIKit
 import Network
 import Combine
 
+// MARK: - Icon packs
+
+/// Hand-built icons for each theme (Resources/IconPacks/<theme>/<app>.jpg, made by tools/iconpacks).
+/// Each theme builds its icons from its own material: lights, neon, metal, felt, pixels and so on.
+enum IconPack {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 300
+        return c
+    }()
+
+    static func image(_ app: CatalogApp, _ theme: PlugdTheme) -> UIImage? {
+        let k = "\(theme.id)/\(app.id)" as NSString
+        if let c = cache.object(forKey: k) { return c }
+        guard let u = Bundle.main.url(forResource: app.id, withExtension: "jpg", subdirectory: "IconPacks/\(theme.id)"),
+              let img = UIImage(contentsOfFile: u.path) else { return nil }
+        cache.setObject(img, forKey: k)
+        return img
+    }
+}
+
 // MARK: - Themed icon view
 
 /// One themed app icon. `rounded` is off when exporting, because iOS rounds the corners itself.
@@ -17,7 +38,11 @@ struct ThemedIcon: View {
 
     var body: some View {
         let s = style ?? theme.iconStyle
-        if s == .theme, custom == nil {
+        if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {
+            Image(uiImage: packed).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+        } else if s == .theme, custom == nil {
             MaterialIcon(app: app, theme: theme, size: size, rounded: rounded, monogram: monogram)
         } else {
             classic(s)
