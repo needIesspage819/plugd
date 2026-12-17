@@ -27,5 +27,12 @@ workflows:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
           zip -qry Plugd.ipa Payload
+      - name: Simulator app for Appetize
+        script: |
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build | tail -5
+          ditto -c -k --sequesterRsrc --keepParent simbuild/Build/Products/Debug-iphonesimulator/Plugd.app Plugd-Simulator.zip
     artifacts:
       - Plugd.ipa
+      - Plugd-Simulator.zip
