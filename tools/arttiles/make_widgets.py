@@ -171,10 +171,21 @@ def make_c2(t, W=900, H=420):
     cands = [c for c in [acc] + sorted(pal, key=lambda c: -contrast(c, under)) if (lum(c) > 0.6) == (lum(under) < 0.55)]
     textc = next((c for c in cands if contrast(c, under) >= 4.5),
                  'FFFFFF' if lum(under) < 0.45 else '111111')
-    tx0 = 44 if left else W - int(W * 0.58); tx1 = int(W * 0.58) if left else W - 44
     big = len(lines) == 1
     # big text only: no small theme-name caption under it (user, Dec 17)
-    tl = text_layer((W, H), lines, fname, textc, (tx0, 64 if big else 54, tx1, H - (64 if big else 54)), 'left' if left else 'right', 0.7)
+    # long words (DIFFERENT, OVERRIDE) came out tiny in a 58% box: give the text more room until it reads big
+    for fr in (0.58, 0.66, 0.74, 0.84):
+        tx0 = 44 if left else W - int(W * fr); tx1 = int(W * fr) if left else W - 44
+        box = (tx0, 64 if big else 54, tx1, H - (64 if big else 54))
+        sz = min(fit_font(fname, ln, tx1 - tx0, (box[3] - box[1]) / len(lines) * 0.98).size for ln in lines)
+        if sz >= H * 0.27: break
+    if fr > 0.58: bg = shade(bg, 'left' if left else 'right', 0.86, dark)
+    tl = text_layer((W, H), lines, fname, textc, box, 'left' if left else 'right', 0.7)
+    if fname in ('caveat', 'monoton', 'pacifico') or lum(textc) < 0.5:
+        # thin script or dark letters on a photo: a soft scrim right under the words so they never sink in
+        a = tl.split()[3].filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(int(H * 0.06)))
+        scr = Image.new('RGBA', (W, H), hx('000000' if lum(textc) > 0.5 else 'FFFFFF') + (0,)); scr.putalpha(a.point(lambda v: int(v * 0.55)))
+        return rounded(compose(bg, scr, tl), int(H * 0.16))
     return rounded(compose(bg, tl), int(H * 0.16))
 
 NAMES = {}
