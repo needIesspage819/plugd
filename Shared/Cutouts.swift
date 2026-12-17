@@ -647,6 +647,12 @@ struct CandleFace: View {
                             .shadow(color: Color(hex: "FFB040").opacity(0.9), radius: S * 0.04)
                             .position(x: S * 0.5, y: top - S * 0.02 - fh * 0.4)
                     }
+                    // Sparks lifting off the flame, live.
+                    LiveDrift(sprites: LiveParticles.embers, direction: .up, crossing: 4, size: 0.12...0.2,
+                              lanes: [0.35, 0.55, 0.7], perLane: 1, seed: 1, faceAlong: false, opacity: charging ? 1 : 0.75)
+                        .frame(width: S * 0.22, height: max(1, top - S * 0.08))
+                        .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .top, endPoint: .bottom))
+                        .position(x: S * 0.5, y: (top - S * 0.08) / 2)
                     Image(uiImage: holder).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: S, height: S)
                     HStack(spacing: 2) {
                         if charging { Image(systemName: "bolt.fill").font(.system(size: S * 0.07, weight: .bold)) }

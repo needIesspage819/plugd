@@ -138,7 +138,10 @@ struct DateWidget: Widget {
 struct ArtWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            ArtFace(theme: e.theme, date: e.date)
+            ZStack {
+                LiveAmbient(theme: e.theme)
+                ArtFace(theme: e.theme, date: e.date).padding()
+            }
                 .containerBackground(for: .widget) {
                     // A widget photo, never the wallpaper itself, so it doesn't vanish into the home screen.
                     let n = Calendar.current.component(.hour, from: e.date)
@@ -175,7 +178,10 @@ struct PhotoStackWidget: Widget {
 struct StickerWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdSticker", intent: StickerIntent.self, provider: StickerProvider()) { e in
-            StickerSpread(theme: e.theme, pop: e.pop)
+            ZStack {
+                LiveAmbient(theme: e.theme, strength: 0.85)
+                StickerSpread(theme: e.theme, pop: e.pop)
+            }
                 .containerBackground(for: .widget) { StickerBackground(entry: e) }
         }
         .configurationDisplayName("Sticker")

@@ -144,6 +144,79 @@ enum LiveParticles {
         }
     }
 
+    static let hearts: [UIImage] = [heart(UIColor(red: 1, green: 0.32, blue: 0.45, alpha: 1)), heart(UIColor(red: 1, green: 0.62, blue: 0.7, alpha: 1))]
+    static let petals: [UIImage] = [petal(UIColor(red: 1, green: 0.74, blue: 0.82, alpha: 1)), petal(UIColor(red: 1, green: 0.86, blue: 0.9, alpha: 1))]
+    static let leaves: [UIImage] = [petal(UIColor(red: 0.93, green: 0.45, blue: 0.16, alpha: 1)), petal(UIColor(red: 0.82, green: 0.28, blue: 0.12, alpha: 1)), petal(UIColor(red: 0.95, green: 0.68, blue: 0.2, alpha: 1))]
+    static let fireflies: [UIImage] = [glow(UIColor(red: 0.85, green: 1, blue: 0.45, alpha: 1))]
+    static let sparkles: [UIImage] = [glow(UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1)), glow(.white)]
+    static let neon: [UIImage] = [glow(UIColor(red: 1, green: 0.3, blue: 0.85, alpha: 1)), glow(UIColor(red: 0.3, green: 0.9, blue: 1, alpha: 1))]
+
+    /// Soft out-of-focus light (bokeh): a bright core in a wide glow.
+    static func glow(_ colour: UIColor) -> UIImage {
+        let s: CGFloat = 40
+        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { c in
+            let ctx = c.cgContext, mid = CGPoint(x: s / 2, y: s / 2)
+            let cols = [UIColor.white.withAlphaComponent(0.95).cgColor, colour.withAlphaComponent(0.8).cgColor,
+                        colour.withAlphaComponent(0.25).cgColor, colour.withAlphaComponent(0).cgColor] as CFArray
+            if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 0.12, 0.35, 1]) {
+                ctx.drawRadialGradient(gr, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: s / 2, options: [])
+            }
+        }
+    }
+
+    /// A glowing, slightly soft heart, like a heart-shaped bokeh light.
+    static func heart(_ colour: UIColor) -> UIImage {
+        let s: CGFloat = 48
+        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { c in
+            let ctx = c.cgContext
+            let p = UIBezierPath()
+            let w = s * 0.62, x0 = (s - w) / 2, y0 = s * 0.26
+            p.move(to: CGPoint(x: s / 2, y: y0 + w * 0.92))
+            p.addCurve(to: CGPoint(x: x0, y: y0 + w * 0.3), controlPoint1: CGPoint(x: s / 2 - w * 0.2, y: y0 + w * 0.72), controlPoint2: CGPoint(x: x0, y: y0 + w * 0.58))
+            p.addArc(withCenter: CGPoint(x: x0 + w * 0.25, y: y0 + w * 0.26), radius: w * 0.25, startAngle: .pi * 1.05, endAngle: 0, clockwise: true)
+            p.addArc(withCenter: CGPoint(x: x0 + w * 0.75, y: y0 + w * 0.26), radius: w * 0.25, startAngle: .pi, endAngle: -0.05 * .pi, clockwise: true)
+            p.addCurve(to: CGPoint(x: s / 2, y: y0 + w * 0.92), controlPoint1: CGPoint(x: x0 + w, y: y0 + w * 0.58), controlPoint2: CGPoint(x: s / 2 + w * 0.2, y: y0 + w * 0.72))
+            p.close()
+            ctx.setShadow(offset: .zero, blur: s * 0.18, color: colour.withAlphaComponent(0.9).cgColor)
+            colour.withAlphaComponent(0.9).setFill(); p.fill()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            ctx.saveGState(); p.addClip()
+            let cols = [UIColor.white.withAlphaComponent(0.55).cgColor, UIColor.white.withAlphaComponent(0).cgColor] as CFArray
+            if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 1]) {
+                ctx.drawRadialGradient(gr, startCenter: CGPoint(x: x0 + w * 0.3, y: y0 + w * 0.25), startRadius: 0,
+                                       endCenter: CGPoint(x: x0 + w * 0.3, y: y0 + w * 0.25), endRadius: w * 0.5, options: [])
+            }
+            ctx.restoreGState()
+        }
+    }
+
+    /// A soft curled petal or leaf: an almond shape with a light-to-deep gradient and a faint centre vein.
+    static func petal(_ colour: UIColor) -> UIImage {
+        let s: CGFloat = 40
+        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { c in
+            let ctx = c.cgContext
+            ctx.translateBy(x: s / 2, y: s / 2); ctx.rotate(by: -0.6); ctx.translateBy(x: -s / 2, y: -s / 2)
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: s * 0.5, y: s * 0.12))
+            p.addQuadCurve(to: CGPoint(x: s * 0.5, y: s * 0.88), controlPoint: CGPoint(x: s * 0.9, y: s * 0.45))
+            p.addQuadCurve(to: CGPoint(x: s * 0.5, y: s * 0.12), controlPoint: CGPoint(x: s * 0.12, y: s * 0.55))
+            ctx.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.3).cgColor)
+            colour.setFill(); p.fill()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            ctx.saveGState(); p.addClip()
+            var h: CGFloat = 0, sa: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            colour.getHue(&h, saturation: &sa, brightness: &b, alpha: &a)
+            let deep = UIColor(hue: h, saturation: min(1, sa * 1.3), brightness: b * 0.72, alpha: 1)
+            let cols = [UIColor.white.withAlphaComponent(0.45).cgColor, UIColor.white.withAlphaComponent(0).cgColor, deep.withAlphaComponent(0.6).cgColor] as CFArray
+            if let gr = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 0.45, 1]) {
+                ctx.drawLinearGradient(gr, start: CGPoint(x: s * 0.3, y: s * 0.2), end: CGPoint(x: s * 0.7, y: s * 0.9), options: [])
+            }
+            let v = UIBezierPath(); v.move(to: CGPoint(x: s * 0.5, y: s * 0.16)); v.addQuadCurve(to: CGPoint(x: s * 0.5, y: s * 0.84), controlPoint: CGPoint(x: s * 0.56, y: s * 0.5))
+            deep.withAlphaComponent(0.35).setStroke(); v.lineWidth = 0.8; v.stroke()
+            ctx.restoreGState()
+        }
+    }
+
     static func bubble() -> UIImage {
         let s: CGFloat = 32
         return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { c in
@@ -152,6 +225,49 @@ enum LiveParticles {
             let p = UIBezierPath(ovalIn: r); p.lineWidth = 2; p.stroke()
             UIColor.white.withAlphaComponent(0.7).setFill()
             UIBezierPath(ovalIn: CGRect(x: 9, y: 8, width: 7, height: 5)).fill()
+        }
+    }
+}
+
+
+/// A theme's own drifting particles, laid over its floating objects: hearts for Love Letter, snow for winter,
+/// embers for fire, petals for blossom, fireflies for forests. Themes without one get nothing.
+struct LiveAmbient: View {
+    let theme: PlugdTheme
+    var strength: Double = 1
+
+    struct Kind { let sprites: [UIImage]; let direction: LiveDrift.Direction; let crossing: TimeInterval; let size: ClosedRange<Double>; let opacity: Double }
+
+    static func kind(_ id: String) -> Kind? {
+        switch id {
+        case "loveLetter", "crush":
+            return Kind(sprites: LiveParticles.hearts, direction: .up, crossing: 13, size: 0.07...0.12, opacity: 0.85)
+        case "cherryBlossom", "sakuraNight", "bloom", "rosePineDawn":
+            return Kind(sprites: LiveParticles.petals, direction: .down, crossing: 12, size: 0.06...0.1, opacity: 0.9)
+        case "maple", "harvest", "pumpkinNight", "gruvbox":
+            return Kind(sprites: LiveParticles.leaves, direction: .down, crossing: 12, size: 0.07...0.11, opacity: 0.9)
+        case "northPole", "alpine", "arctic", "citySnow", "frostbite", "skiLodge", "candyCane", "gingerbread", "hotCocoa", "evergreen", "nord":
+            return Kind(sprites: LiveParticles.snow, direction: .down, crossing: 9, size: 0.035...0.06, opacity: 1)
+        case "campfire", "ember", "volcano", "goldenHour":
+            return Kind(sprites: LiveParticles.embers, direction: .up, crossing: 8, size: 0.03...0.055, opacity: 1)
+        case "forest", "everforest", "rainforest", "silentNight", "nightOwl":
+            return Kind(sprites: LiveParticles.fireflies, direction: .right, crossing: 18, size: 0.06...0.1, opacity: 0.85)
+        case "oceanDeep", "jellyfish", "koiPond", "poolDay", "tropical":
+            return Kind(sprites: LiveParticles.bubbles, direction: .up, crossing: 9, size: 0.03...0.06, opacity: 0.8)
+        case "twinkle", "goldRush", "milkyWay", "deepSpace", "borealis", "midnightGlass":
+            return Kind(sprites: LiveParticles.sparkles, direction: .left, crossing: 24, size: 0.045...0.08, opacity: 0.8)
+        case "tokyoNeon", "neonVolt", "synthwave84", "vaporwave", "cyberRed":
+            return Kind(sprites: LiveParticles.neon, direction: .up, crossing: 14, size: 0.03...0.05, opacity: 0.7)
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        if let k = Self.kind(theme.objectSource.id) {
+            LiveDrift(sprites: k.sprites, direction: k.direction, crossing: k.crossing, size: k.size,
+                      lanes: [0.12, 0.34, 0.62, 0.88], perLane: 1, seed: theme.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 7, faceAlong: false,
+                      opacity: k.opacity * strength)
+                .allowsHitTesting(false)
         }
     }
 }
