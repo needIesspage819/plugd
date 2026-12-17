@@ -155,7 +155,7 @@ struct HomeWidgetView: View {
                 case .battery(let n):
                     ZStack {
                         pic(n).blur(radius: m * 0.06)
-                        Color.black.opacity(0.4)
+                        (theme.isDark ? Color.black.opacity(0.4) : Color.white.opacity(0.6))
                         BatterySmallFace(theme: theme, level: level, charging: true, fullText: "Full in 34 min")
                             .frame(width: 158, height: 158).scaleEffect(m / 176)
                     }

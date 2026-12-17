@@ -232,9 +232,9 @@ enum IconLooks {
         case "lavenderHaze": return L(plate: .gradient(Color(hex: "C8B6FF"), Color(hex: "8E7CC3")), fill: .solid, tints: [.white], corner: 0.34)
         case "goldRush": return L(plate: .photo(dim: 0.55), fill: .gold, tints: [], edge: .gold, corner: 0.22)
         case "forest": return L(plate: .photo(dim: 0.35), fill: .solid, tints: [Color(hex: "F2EEDC")], corner: 0.26)
-        case "candyPop": return L(plate: .cycle, fill: .solid, tints: [.white], corner: 0.5, scale: 0.5)
+        case "candyPop": return L(plate: .cycle, fill: .solid, tints: [Color(hex: "7A2E5E")], edge: .thin(.white.opacity(0.9)), corner: 0.5, scale: 0.56)
         case "cyberRed": return L(plate: .solid(Color(hex: "0A0000").opacity(0.9)), fill: .neon, tints: [Color(hex: "FF1F3D")], edge: .glow, corner: 0.08)
-        case "arctic": return L(plate: .gradient(Color(hex: "F3FBFF"), Color(hex: "CFE6F5")), fill: .ice, tints: [], edge: .thin(Color(hex: "8EC5E8")), corner: 0.3)
+        case "arctic": return L(plate: .gradient(Color(hex: "F3FBFF"), Color(hex: "CFE6F5")), fill: .solid, tints: [Color(hex: "2E7FB8")], edge: .thin(Color(hex: "8EC5E8")), corner: 0.3)
         default: break
         }
         // Custom themes: build a look from the chosen style.
