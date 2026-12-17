@@ -121,18 +121,30 @@ struct LiveDrift: View {
     @ViewBuilder
     private func sprite(_ k: Int, li: Int, copies: Int, base: Double, R: CGFloat, short: CGFloat, across: CGFloat) -> some View {
         let step: Double = 2 * Double.pi * Double(k) / Double(copies)
-        let jitter: Double = Double((li * 7 + seed) % 5) * 0.05
+        let j7: Int = li * 7 + seed
+        let jitter: Double = Double(j7 % 5) * 0.05
         let a: Double = base + step + jitter
-        let r: Double = Double((k * 37 + li * 11 + seed * 5) % 100) / 100
-        let span: CGFloat = size.upperBound - size.lowerBound
-        let s: CGFloat = short * (size.lowerBound + span * CGFloat(r))
-        let wob: Double = (Double((k * 13 + li) % 9) - 4) / 4 * Double(across) * 0.05
-        let rr: Double = Double(R) + wob
-        let x: Double = Double(R) + rr * sin(a)
-        let y: Double = Double(R) - rr * cos(a)
+        let k37: Int = k * 37
+        let l11: Int = li * 11
+        let s5: Int = seed * 5
+        let pick: Int = (k37 + l11 + s5) % 100
+        let r: Double = Double(pick) / 100
+        let lo: Double = size.lowerBound
+        let span: Double = size.upperBound - lo
+        let frac: Double = lo + span * r
+        let s: CGFloat = short * CGFloat(frac)
+        let k13: Int = (k * 13 + li) % 9
+        let w0: Double = (Double(k13) - 4) / 4
+        let acr: Double = Double(across)
+        let wob: Double = w0 * acr * 0.05
+        let r0: Double = Double(R)
+        let rr: Double = r0 + wob
+        let x: Double = r0 + rr * sin(a)
+        let y: Double = r0 - rr * cos(a)
         let flip: CGFloat = (faceAlong && direction == .left) ? -1 : 1
         if !sprites.isEmpty {
-            Image(uiImage: sprites[(k + li + seed) % sprites.count]).resizable().scaledToFit()
+            let idx: Int = (k + li + seed) % sprites.count
+            Image(uiImage: sprites[idx]).resizable().scaledToFit()
                 .frame(width: s, height: s)
                 .scaleEffect(x: flip, y: 1)
                 .rotationEffect(.radians(a - base))
