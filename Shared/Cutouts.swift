@@ -26,5 +26,3 @@ struct StickerFace: View {
         }
     }
 }
-
-/// Full-bleed real photo with the theme's big line of type ("Money talks.", "deck the halls").

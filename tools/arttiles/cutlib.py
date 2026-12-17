@@ -180,3 +180,58 @@ def pin(photo, rim='1A1A1A', size=512):
     return drop_shadow(im, blur=0.035, off=0.025, op=0.55, size=size)
 
 def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+def snow_globe(photo, base='5A2E1A', trim_c='D8B25A', size=512, seed=0):
+    """Real photo sealed inside a glass snow globe on a wooden base: lens bulge, falling snow, glass glints."""
+    from PIL import ImageDraw, ImageFilter
+    D = 400; W, H = 460, 520; rng = np.random.default_rng(seed)
+    ph = np.array(ImageOps.fit(photo.convert('RGB'), (D, D), Image.LANCZOS), np.float32) / 255
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5; r = np.sqrt(xx ** 2 + yy ** 2) * 2
+    k = 1 - 0.28 * np.clip(r, 0, 1) ** 2                                   # lens bulge: center magnified
+    sx = ((xx * k + 0.5) * (D - 1)).astype(np.float32); sy = ((yy * k + 0.5) * (D - 1)).astype(np.float32)
+    a = cv2.remap(ph, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    a = a * (1 - 0.35 * np.clip((r - 0.7) / 0.3, 0, 1)[..., None] ** 2)     # darker toward the glass edge
+    snow = np.zeros((D, D), np.float32)
+    for _ in range(170):
+        x, y = rng.uniform(0.08, 0.92, 2) * D; rr = rng.uniform(1.2, 3.6)
+        cv2.circle(snow, (int(x), int(y)), int(rr), float(rng.uniform(0.6, 1.0)), -1, cv2.LINE_AA)
+    snow = cv2.GaussianBlur(snow, (0, 0), 0.8)[..., None]; a = a + snow * (1 - a)
+    gl = np.exp(-(((xx + 0.2) ** 2) / 0.02 + ((yy + 0.24) ** 2) / 0.008))[..., None]     # big window glint
+    gl2 = np.exp(-(((xx - 0.26) ** 2) / 0.004 + ((yy - 0.18) ** 2) / 0.02))[..., None] * 0.4
+    a = a + (0.7 * gl + gl2) * (1 - a)
+    rimm = np.clip((r - 0.95) / 0.05, 0, 1)[..., None]; a = a * (1 - 0.5 * rimm) + 0.5 * rimm
+    al = np.clip((1 - r) * D / 3, 0, 1)
+    globe = Image.fromarray((np.dstack([a, al]) * 255).clip(0, 255).astype(np.uint8), 'RGBA')
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(out)
+    bt, bb = 372, 500; b = hx(base); dk = tuple(int(c * 0.6) for c in b); tc = hx(trim_c)
+    d.polygon([(118, bt), (342, bt), (392, bb), (68, bb)], fill=b + (255,))
+    for i in range(6):   # simple shading bands on the base
+        f = 1 - i * 0.06; d.line([(118 - i * 8, bt + 20 + i * 18), (342 + i * 8, bt + 20 + i * 18)], fill=tuple(int(c * f) for c in b) + (255,), width=2)
+    d.rounded_rectangle((60, bb - 8, 400, bb + 12), 8, fill=dk + (255,))
+    d.rounded_rectangle((112, bt - 6, 348, bt + 14), 6, fill=tc + (255,))
+    d.rounded_rectangle((150, bt + 46, 310, bt + 84), 6, fill=tuple(int(c * 0.85) for c in tc) + (255,))
+    out.alpha_composite(globe, (30, 0))
+    return drop_shadow(out, blur=0.03, off=0.02, op=0.5, size=size)
+
+def holo_card(photo, title, font_t, font_s, sub='', tilt=-5, size=512, seed=0, num='026/082'):
+    """Real photo printed as a foil trading card: rainbow holo border, name bar, stat line."""
+    from PIL import ImageDraw
+    W, H = 380, 520; yy, xx = np.mgrid[0:H, 0:W] / np.array([H, W])[:, None, None]
+    ang = (xx * 0.8 + yy * 1.2) * 6.28 * 1.4 + seed
+    holo = np.dstack([0.55 + 0.45 * np.sin(ang), 0.55 + 0.45 * np.sin(ang + 2.1), 0.55 + 0.45 * np.sin(ang + 4.2)])
+    holo = holo * 0.75 + 0.25 * np.exp(-((xx - yy * 0.6 - 0.2) ** 2) / 0.01)[..., None]
+    card = Image.fromarray((holo.clip(0, 1) * 255).astype(np.uint8), 'RGB').convert('RGBA')
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle((14, 14, W - 14, H - 14), 16, fill=(16, 16, 22, 255))
+    ph = ImageOps.fit(photo.convert('RGB'), (W - 52, 300), Image.LANCZOS)
+    card.paste(ph, (26, 70)); d.rectangle((26, 70, W - 27, 369), outline=(255, 255, 255, 90), width=2)
+    d.text((28, 26), title.upper(), font=font_t, fill=(245, 245, 245, 255))
+    d.ellipse((W - 62, 24, W - 28, 58), outline=(255, 214, 102, 255), width=3)
+    cx, cy = W - 45, 41; d.polygon([(cx + (11 if i % 2 == 0 else 4.5) * math.sin(i * math.pi / 5), cy - (11 if i % 2 == 0 else 4.5) * math.cos(i * math.pi / 5)) for i in range(10)], fill=(255, 214, 102, 255))
+    d.text((28, 384), sub.upper(), font=font_s, fill=(200, 200, 210, 255))
+    for i in range(5):
+        d.rounded_rectangle((28 + i * 34, 430, 56 + i * 34, 446), 4, fill=(255, 214, 102, 255) if i < 4 else (70, 70, 80, 255))
+    d.text((W - 28, 470), num, font=font_s, fill=(140, 140, 150, 255), anchor='rs')
+    m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 22, fill=255); card.putalpha(m)
+    card = card.rotate(tilt, Image.BICUBIC, expand=True)
+    return drop_shadow(card, blur=0.03, off=0.025, op=0.55, size=size)

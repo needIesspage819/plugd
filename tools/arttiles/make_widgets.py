@@ -23,6 +23,8 @@ STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everfo
          'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
 PIN = {'auraFarm', 'brainrot', 'crush', 'popArt', 'arcade', 'pixelQuest', 'handheldGreen', 'blockBuilder', 'candyCane',
        'gingerbread', 'vaporwave', 'synthwave84', 'lavaLamp', 'cyberRed', 'tokyoNeon'}
+GLOBE = {'citySnow', 'northPole', 'twinkle', 'evergreen', 'frostbite', 'countdown'}
+CARD = {'dracula', 'villainHour', 'haunt', 'thunder', 'volcano', 'oneDark', 'gruvbox', 'solarized', 'catppuccin', 'tokyoNight'}
 
 def make_c1(t):
     src, m, cap, *_ = spec.S[t]; im = photo(src)
@@ -32,6 +34,10 @@ def make_c1(t):
             return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
         if t in PIN:
             c = COL.get(t, {}); return pin(im, rim=min(c.get('pal', ['1A1A1A']), key=lum))
+        if t in GLOBE:
+            c = COL.get(t, {}); return snow_globe(im, base='4A2716', trim_c=c.get('acc', 'D8B25A'), seed=seed(t))
+        if t in CARD:
+            return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
         return polaroid(im, cap, font('caveat', 50), tilt=tilt)
     big = up(im, 1.7)
     if m == 'lum': return drop_shadow(lum_cut(big), op=0.0)
