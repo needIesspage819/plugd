@@ -21,8 +21,7 @@ def seed(t): return int(hashlib.md5(t.encode()).hexdigest()[:6], 16)
 
 STAMP = {'alpine', 'arctic', 'nord', 'kanagawa', 'tropical', 'skiLodge', 'everforest', 'forest', 'matcha', 'koiPond',
          'maple', 'harvest', 'goldenHour', 'sunsetDrive', 'cherryBlossom', 'poolDay'}
-PIN = {'crush', 'popArt', 'blockBuilder', 'candyCane',
-       'gingerbread', 'lavaLamp'}
+PIN = set()
 CRT = {'arcade', 'synthwave84', 'vaporwave'}
 HANDHELD = {'handheldGreen': ((15, 56, 15), (155, 188, 15)), 'pixelQuest': None}
 NEON = {'cyberRed', 'tokyoNeon', 'neonVolt'}
@@ -48,6 +47,11 @@ def make_c1(t):
         if t in HANDHELD: return handheld(im, screen_tint=HANDHELD[t], tilt=tilt // 2)
         if t in NEON: return neon_sign(im, col=hx(COL.get(t, {}).get('acc', 'FF2D78')), tilt=tilt // 3)
         if t in PHONE: return smartphone(im, tilt=tilt)
+        if t == 'crush': return heart_locket(im, tilt=tilt // 2)
+        if t == 'blockBuilder': return toy_brick(im, col=hx(COL.get(t, {}).get('acc', 'D62828')))
+        if t == 'popArt': return comic_panel(im, 'POW!', font('bungee', 44), tilt=tilt)
+        if t in ('candyCane', 'gingerbread'): return ornament(im, cap=(212, 175, 55) if t == 'gingerbread' else (200, 200, 210), tilt=tilt)
+        if t == 'lavaLamp': return lava_lamp(im)
         if t == 'lightTrails': return rear_mirror(im, tilt=tilt // 2)
         if t in PORT: return porthole(im)
         if t in COIN: return coin(im, label='IN GOLD WE TRUST', font=font('bebas', 34))
@@ -89,7 +93,7 @@ def alt_look(t):
     if first == 'stamp': return pin(im, rim=min(pal, key=lum))
     if first in ('pin', 'card'): return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
     if first == 'globe': return polaroid(im, cap, font('caveat', 50), tilt=tilt)
-    return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt) if seed(t) % 2 else pin(im, rim=min(pal, key=lum))
+    return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt) if seed(t) % 2 else polaroid(im, cap, font('caveat', 50), tilt=tilt)
 
 def make_c3(t):
     """Second look. Pop-out: the real photo in a frame, its subject breaking out over the top."""

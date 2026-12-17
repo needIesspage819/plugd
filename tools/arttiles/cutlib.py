@@ -580,3 +580,97 @@ def rear_mirror(photo, size=512, tilt=-4):
     ImageDraw.Draw(m).rounded_rectangle((0, 0, ph.width - 1, ph.height - 1), (H - 40) // 2, fill=255); ph.putalpha(m)
     im.alpha_composite(ph, (20, top + 20))
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.03, op=0.55, size=size)
+
+def _mask_fill(photo, mask, gloss=0.3, edge_dark=0.4):
+    """Fill a shape mask with the photo, darker toward the edge and a soft gloss: reads as a curved surface."""
+    W, H = mask.size; ph = np.array(ImageOps.fit(photo.convert('RGB'), (W, H), Image.LANCZOS), np.float32) / 255
+    m = np.array(mask, np.float32) / 255
+    dist = cv2.distanceTransform((m > .5).astype(np.uint8), cv2.DIST_L2, 5); dn = np.clip(dist / (max(W, H) * 0.12), 0, 1)[..., None]
+    a = ph * (1 - edge_dark * (1 - dn) ** 2)
+    yy, xx = np.mgrid[0:H, 0:W] / max(W, H)
+    g = np.exp(-(((xx - 0.33) ** 2) / 0.012 + ((yy - 0.25) ** 2) / 0.006))[..., None]; a = a + gloss * g * (1 - a)
+    return Image.fromarray((np.dstack([a, m]) * 255).clip(0, 255).astype(np.uint8), 'RGBA')
+
+def heart_locket(photo, metal=(212, 175, 55), size=512, tilt=-6):
+    """Gold heart locket on a chain, open, with the photo inside."""
+    W, H = 520, 620; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for k in range(29):                                       # chain links
+        x = W / 2 + math.sin(k * .5) * 6; y = k * 8.4
+        d.ellipse((x - 7, y - 5, x + 7, y + 5), outline=metal + (255,), width=3)
+    def heart(s):
+        t = np.linspace(0, 2 * np.pi, 400); x = 16 * np.sin(t) ** 3; y = -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t))
+        x = (x + 17) / 34 * s; y = (y + 13.5) / 30 * s
+        m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).polygon(list(zip(x, y)), fill=255); return m
+    s = 480; hm = heart(s); rim = _shade(s, s, metal, 1.25, 0.7, 2); rim.putalpha(hm)
+    ra = np.array(rim, np.float32); ra[..., :3] *= (0.85 + 0.3 * np.sin(np.linspace(0, 9, s))[None, :, None]); rim = Image.fromarray(ra.clip(0, 255).astype(np.uint8))
+    im.alpha_composite(rim, ((W - s) // 2, 120)); inner = 420; ih = heart(inner)
+    im.alpha_composite(_mask_fill(photo, ih, 0.35, 0.35), ((W - inner) // 2, 120 + 30))
+    d = ImageDraw.Draw(im); d.ellipse((W / 2 - 14, 236, W / 2 + 14, 268), outline=metal + (255,), width=6)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def toy_brick(photo, col=(214, 40, 40), size=512, tilt=0):
+    """2x4 toy building brick in 3/4 view with the photo printed on its front face."""
+    W, H, dep = 560, 260, 90; im = Image.new('RGBA', (W + dep, H + dep + 50), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    c = np.array(col, np.float32); light = tuple(int(v) for v in np.clip(c * 1.25, 0, 255)); dark = tuple(int(v) for v in c * 0.6)
+    oy = 50 + dep
+    d.polygon([(0, oy), (dep, oy - dep), (W + dep, oy - dep), (W, oy)], fill=light + (255,))
+    d.polygon([(W, oy), (W + dep, oy - dep), (W + dep, oy - dep + H), (W, oy + H)], fill=dark + (255,))
+    mid = tuple(int(v * .85) for v in c) + (255,)
+    for j in (1, 0):
+        for i in range(4):
+            fx = 75 + i * 135 + (j + .5) * dep / 2; fy = oy - (j + .5) * dep / 2
+            d.ellipse((fx - 36, fy - 14, fx + 36, fy + 14), fill=mid); d.rectangle((fx - 36, fy - 30, fx + 36, fy), fill=mid)
+            d.ellipse((fx - 36, fy - 44, fx + 36, fy - 16), fill=light + (255,))
+    face = Image.new('RGBA', (W, H), col + (255,)); ph = ImageOps.fit(photo.convert('RGB'), (W - 30, H - 30), Image.LANCZOS)
+    face.paste(ph, (15, 15)); im.alpha_composite(face, (0, oy))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def comic_panel(photo, word, font, col=(255, 214, 0), size=512, tilt=-5):
+    """Comic book panel: thick ink border, halftone dots over the photo and a burst caption."""
+    W, H = 460, 420; im = Image.new('RGBA', (W, H), (255, 255, 255, 255))
+    ph = ImageEnhance.Color(ImageEnhance.Contrast(ImageOps.fit(photo.convert('RGB'), (W - 36, H - 36), Image.LANCZOS)).enhance(1.35)).enhance(1.5)
+    a = np.array(ph, np.float32); yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    dots = ((xx % 10 - 5) ** 2 + (yy % 10 - 5) ** 2 < 6)[..., None]; a = np.where(dots, a * 0.82, a)
+    im.paste(Image.fromarray(a.astype(np.uint8)), (18, 18)); d = ImageDraw.Draw(im); d.rectangle((14, 14, W - 15, H - 15), outline=(10, 10, 10, 255), width=8)
+    cx, cy, R = W - 120, 100, 92; pts = [(cx + math.cos(k * math.pi / 9) * (R if k % 2 else R * .62), cy + math.sin(k * math.pi / 9) * (R * .8 if k % 2 else R * .5)) for k in range(18)]
+    d.polygon(pts, fill=col + (255,), outline=(10, 10, 10, 255)); d.line(pts + [pts[0]], fill=(10, 10, 10, 255), width=5)
+    b = font.getbbox(word); d.text((cx - (b[2] - b[0]) / 2 - b[0], cy - (b[3] - b[1]) / 2 - b[1]), word, font=font, fill=(220, 20, 40, 255), stroke_width=3, stroke_fill=(10, 10, 10, 255))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.025, off=0.02, op=0.5, size=size)
+
+def candy_wrapper(photo, size=512, tilt=-14):
+    """Wrapped candy: the photo printed on a glossy wrapper with twisted crinkle ends."""
+    W, H = 640, 260; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    body = Image.new('L', (380, 220), 0); ImageDraw.Draw(body).rounded_rectangle((0, 0, 379, 219), 110, fill=255)
+    for side in (0, 1):
+        x0 = 0 if side == 0 else W - 150; tip = x0 if side == 0 else W - 1; base = x0 + 150 if side == 0 else x0
+        for k in range(7):
+            yy = 30 + k * 33; d.polygon([(base, H / 2 - 14), (tip, yy - 18), (tip, yy + 18)], fill=(240 - k * 8, 60 + k * 18, 70 + k * 10, 255))
+        d.polygon([(base - (12 if side == 0 else -12), H / 2 - 26), (base + (14 if side == 0 else -14), H / 2), (base - (12 if side == 0 else -12), H / 2 + 26)], fill=(180, 30, 40, 255))
+    im.alpha_composite(_mask_fill(photo, body, 0.55, 0.5), (130, 20))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def ornament(photo, cap=(212, 175, 55), size=512, tilt=8):
+    """Glass Christmas bauble with the photo on it, metal cap and hanging loop."""
+    D = 440; W, H = D, D + 120; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.arc((W / 2 - 26, 0, W / 2 + 26, 60), 180, 360, fill=cap + (255,), width=6); d.line((W / 2, 30, W / 2, 70), fill=(200, 200, 200, 255), width=3)
+    m = Image.new('L', (D, D), 0); ImageDraw.Draw(m).ellipse((0, 0, D - 1, D - 1), fill=255)
+    ph = np.array(ImageOps.fit(photo.convert('RGB'), (D, D), Image.LANCZOS), np.float32) / 255
+    yy, xx = np.mgrid[0:D, 0:D] / (D - 1) - 0.5; r = np.sqrt(xx ** 2 + yy ** 2) * 2; k = 1 - 0.3 * np.clip(r, 0, 1) ** 2
+    ph = cv2.remap(ph, ((xx * k + .5) * (D - 1)).astype(np.float32), ((yy * k + .5) * (D - 1)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    ball = _mask_fill(Image.fromarray((ph * 255).astype(np.uint8)), m, 0.7, 0.55); im.alpha_composite(ball, (0, 110))
+    capim = _shade(120, 56, cap, 1.3, 0.7, 2); cm = Image.new('L', (120, 56), 0); ImageDraw.Draw(cm).rounded_rectangle((0, 0, 119, 55), 10, fill=255); capim.putalpha(cm)
+    im.alpha_composite(capim, (W // 2 - 60, 66)); d = ImageDraw.Draw(im)
+    for i in range(6): d.line((W / 2 - 50 + i * 20, 70, W / 2 - 50 + i * 20, 118), fill=tuple(int(v * .7) for v in cap) + (255,), width=3)
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def lava_lamp(photo, metal=(190, 190, 200), size=512, tilt=0):
+    """Lava lamp: the photo glows inside the tapered glass, metal cone cap and base."""
+    W, H = 300, 640; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    glass = Image.new('L', (W, H), 0); gd = ImageDraw.Draw(glass); gd.polygon([(W * .32, 90), (W * .68, 90), (W * .86, 440), (W * .14, 440)], fill=255)
+    gd.ellipse((W * .14, 400, W * .86, 480), fill=255)
+    gm = glass.crop((0, 90, W, 480)); im.alpha_composite(_mask_fill(ImageEnhance.Color(photo.convert('RGB')).enhance(1.4), gm, 0.6, 0.45), (0, 90))
+    top = _shade(W, 100, metal, 1.3, .8, 2); tm = Image.new('L', (W, 100), 0); ImageDraw.Draw(tm).polygon([(W * .4, 0), (W * .6, 0), (W * .69, 96), (W * .31, 96)], fill=255); top.putalpha(tm)
+    im.alpha_composite(top, (0, 0))
+    base = _shade(W, 170, metal, 1.25, .65, 2); bm = Image.new('L', (W, 170), 0); ImageDraw.Draw(bm).polygon([(W * .14, 0), (W * .86, 0), (W * .7, 85), (W * .96, 168), (W * .04, 168), (W * .3, 85)], fill=255); base.putalpha(bm)
+    im.alpha_composite(base, (0, 466))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.02, op=0.5, size=size)
