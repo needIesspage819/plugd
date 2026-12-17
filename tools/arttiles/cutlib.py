@@ -894,3 +894,87 @@ def laptop(photo, shell=(58, 60, 66), size=512, tilt=0, code=None, font=None, se
     bd.line((0, Hb - 24, W + 39, Hb - 24), fill=tuple(int(min(255, c * 1.7)) for c in shell) + (255,), width=2)
     im.alpha_composite(base, (0, Hs))
     return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def _plastic(mask, color, bevel=14, gloss=0.35, dome=False, inset=False, seed=0):
+    """Light any flat shape as moulded plastic: height from the distance to its edge, normals from that height, lit from the upper left."""
+    m = (np.array(mask, np.float32) / 255 > 0.5).astype(np.uint8)
+    dist = cv2.distanceTransform(m, cv2.DIST_L2, 5)
+    h = np.clip(dist / bevel, 0, 1)
+    h = np.sqrt(1 - (1 - h) ** 2) if not dome else np.sqrt(1 - (1 - np.clip(dist / max(dist.max(), 1), 0, 1)) ** 2)
+    if inset: h = -h
+    h = cv2.GaussianBlur(h.astype(np.float32), (0, 0), 1.0)
+    gy, gx = np.gradient(h * bevel)
+    n = np.dstack([-gx, -gy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    L = np.array([-0.5, -0.6, 0.62]); L /= np.linalg.norm(L)
+    diff = np.clip((n * L).sum(2), 0, 1)
+    Hh = L + np.array([0, 0, 1.0]); Hh /= np.linalg.norm(Hh)
+    spec = np.clip((n * Hh).sum(2), 0, 1) ** 40 * gloss
+    c = np.array(color, np.float32) / 255
+    col = c[None, None] * (0.35 + 0.78 * diff[..., None]) + spec[..., None]
+    col = col + np.random.default_rng(seed).normal(0, 0.006, col.shape)
+    a = np.array(mask, np.float32) / 255
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+
+def _glass_sphere(photo, D, tint=None):
+    """The photo wrapped on a glossy glass sphere: bulge, shading, fresnel rim, window highlight, bounce light."""
+    ph = np.array(ImageOps.fit(photo.convert('RGB'), (D, D), Image.LANCZOS), np.float32) / 255
+    yy, xx = (np.mgrid[0:D, 0:D] / (D - 1) - 0.5) * 2; r = np.sqrt(xx ** 2 + yy ** 2)
+    z = np.sqrt(np.clip(1 - r ** 2, 0, 1)); k = 0.55 + 0.45 * z
+    ph = cv2.remap(ph, ((xx * k / 2 + .5) * (D - 1)).astype(np.float32), ((yy * k / 2 + .5) * (D - 1)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    if tint is not None: ph = ph * 0.8 + np.array(tint, np.float32)[None, None] / 255 * 0.2
+    L = np.array([-0.45, -0.55, 0.7]); L /= np.linalg.norm(L)
+    diff = np.clip(-0.45 * xx - 0.55 * yy + 0.7 * z, 0, 1)
+    col = ph * (0.35 + 0.75 * diff[..., None])
+    fres = np.clip(1 - z, 0, 1) ** 3
+    col = col + fres[..., None] * 0.35 * (1 - col)
+    hl = np.exp(-(((xx + 0.38) / 0.16) ** 2 + ((yy + 0.42) / 0.10) ** 2))
+    win = ((np.abs(xx + 0.3) < 0.2) & (np.abs(yy + 0.36) < 0.13)).astype(np.float32)
+    win = cv2.GaussianBlur(win, (0, 0), D * 0.012) * (z > 0.3)
+    col = col + (0.85 * hl + 0.45 * win)[..., None] * (1 - col)
+    bounce = np.exp(-(((xx - 0.35) / 0.35) ** 2 + ((yy - 0.72) / 0.14) ** 2)) * 0.25
+    col = col + bounce[..., None] * (1 - col)
+    a = cv2.GaussianBlur((r <= 1).astype(np.float32), (0, 0), 0.8)
+    return Image.fromarray((np.dstack([np.clip(col, 0, 1), a]) * 255).astype(np.uint8), 'RGBA')
+
+def ornament2(photo, cap=(212, 175, 55), size=512, tilt=8):
+    """Glass Christmas bauble: the photo on a glossy sphere, a ridged turned-metal cap and a wire hanger."""
+    D = 440; W, H = D, D + 130; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.arc((W / 2 - 24, 2, W / 2 + 24, 58), 190, 350, fill=(205, 205, 210, 255), width=4)
+    d.line((W / 2 - 22, 32, W / 2 - 16, 80), fill=(185, 185, 190, 255), width=4); d.line((W / 2 + 22, 32, W / 2 + 16, 80), fill=(185, 185, 190, 255), width=4)
+    im.alpha_composite(_glass_sphere(photo, D), (0, 120))
+    cw, ch = 110, 62
+    def half(y): return 40 + 15 * (y / ch) + 2.5 * (np.sin(y / ch * np.pi * 7) > 0)
+    capim = _turned(cw, ch, half, cap, 0.8, 3)
+    im.alpha_composite(capim, (W // 2 - cw // 2, 70))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.5, size=size)
+
+def handheld2(photo, shell=(200, 200, 194), screen_tint=None, size=512, tilt=5, btn=(150, 26, 70)):
+    """Retro handheld console moulded in plastic: bevelled shell, recessed screen bezel, domed buttons, cross pad, speaker slots (no brand)."""
+    W, H = 380, 600; im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    m = Image.new('L', (W, H), 0); md = ImageDraw.Draw(m); md.rounded_rectangle((0, 0, W - 1, H - 1), 26, fill=255)
+    md.rectangle((W - 90, H - 90, W, H), fill=0); md.pieslice((W - 180, H - 180, W - 1, H - 1), 0, 90, fill=255)
+    im.alpha_composite(_plastic(m, shell, bevel=18, gloss=0.25))
+    def part(box, shape, col, **kw):
+        x0, y0, x1, y1 = box; pm = Image.new('L', (x1 - x0 + 1, y1 - y0 + 1), 0); pd = ImageDraw.Draw(pm)
+        if shape == 'ell': pd.ellipse((0, 0, pm.width - 1, pm.height - 1), fill=255)
+        elif shape == 'rr': pd.rounded_rectangle((0, 0, pm.width - 1, pm.height - 1), kw.pop('rad', 8), fill=255)
+        elif shape == 'cross':
+            w = pm.width; t = w // 3; pd.rounded_rectangle((0, t, w - 1, 2 * t), 5, fill=255); pd.rounded_rectangle((t, 0, 2 * t, w - 1), 5, fill=255)
+        im.alpha_composite(_plastic(pm, col, **kw), (x0, y0))
+    part((28, 34, W - 28, 314), 'rr', (86, 88, 104), rad=18, bevel=6, gloss=0.15)
+    ph = photo.convert('RGB')
+    if screen_tint:
+        g = np.array(ImageOps.grayscale(ph), np.float32) / 255; q = np.floor(np.clip(g, 0, .999) * 4) / 3
+        lo, hi = np.array(screen_tint[0], np.float32), np.array(screen_tint[1], np.float32)
+        ph = Image.fromarray((lo + (hi - lo) * q[..., None]).astype(np.uint8))
+    sc = _screen(ph, 230, 210, 8, scan=False); im.alpha_composite(sc, (84, 62))
+    d = ImageDraw.Draw(im)
+    for k in range(5): d.rectangle((84 - k, 62 - k, 84 + 229 + k, 62 + 209 + k), outline=(30, 30, 40, int(120 * (1 - k / 5))))
+    d.ellipse((46, 150, 60, 164), fill=(230, 40, 60, 255)); d.ellipse((49, 152, 54, 157), fill=(255, 150, 160, 255))
+    part((52, 368, 52 + 96, 368 + 96), 'cross', (34, 34, 40), bevel=6, gloss=0.3)
+    for bx, by in ((W - 70, 386), (W - 136, 420)): part((bx - 30, by - 30, bx + 30, by + 30), 'ell', btn, dome=True, gloss=0.6, bevel=30)
+    for sx in (118, 186): part((sx, 498, sx + 52, 512), 'rr', (120, 120, 128), rad=6, bevel=4, gloss=0.2)
+    for k in range(6):
+        sl = Image.new('L', (W, H), 0); ImageDraw.Draw(sl).line((W - 110 + k * 14, H - 40, W - 70 + k * 14, H - 80), fill=255, width=6)
+        im.alpha_composite(_plastic(sl, tuple(int(c * 0.7) for c in shell), bevel=3, inset=True, gloss=0))
+    return drop_shadow(im.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.03, off=0.025, op=0.55, size=size)
