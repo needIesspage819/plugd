@@ -70,7 +70,9 @@ enum StockArt {
     /// Gives a built-in theme its real wallpaper and 3D icons.
     static func dress(_ t: PlugdTheme) -> PlugdTheme {
         var t = t
-        t.iconStyle = .theme
+        // Real-photo icons are the default wherever the theme has a photo pack; the hand-built material pack stays one tap away.
+        let hasPhotoPack = bundle.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(t.id)/p") != nil
+        t.iconStyle = hasPhotoPack ? .photo : .theme
         if let p = themePhotos[t.id] { t.photos = p }
         return t
     }

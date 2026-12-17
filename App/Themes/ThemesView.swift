@@ -249,16 +249,16 @@ struct ThemeDetailView: View {
                         if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
                     }
 
-                    Text("\(AppCatalog.all.count) icons · 4 widgets · \(t.hasPhotos ? "your photos" : "live wallpaper")")
+                    Text("\(AppCatalog.all.count) icons · 7 widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
 
                     Color.clear.frame(height: 1).id("sections")
                     section("Icons", action: "See all") { app.apply(t, withChargeStyle: false); app.tab = .icons; dismiss() } content: {
                         VStack(alignment: .leading, spacing: 10) {
                             iconRow(t, style: nil)
-                            if IconPack.hasPhotos(t) {
-                                Text("Or photo icons").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                                iconRow(t, style: .photo)
+                            if IconPack.hasPhotos(t), IconPack.image(AppCatalog.all[0], t) != nil {
+                                Text(t.iconStyle == .photo ? "Or the crafted set" : "Or photo icons").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+                                iconRow(t, style: t.iconStyle == .photo ? .theme : .photo)
                             }
                         }
                     }
