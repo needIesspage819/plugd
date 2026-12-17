@@ -29,7 +29,7 @@ struct ThemeArt: View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
             ZStack {
-                if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth || variant == ThemeArt.objectDepthPreview, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth || variant == ThemeArt.objectDepthPreview, let obj = Cutouts.trimmed(theme, theme.objectSource.id == "heroSplash" ? 3 : 1) {
                     ObjectLockArt(theme: theme, object: obj, size: geo.size, depth: variant != ThemeArt.objectLock, clock: variant == ThemeArt.objectDepthPreview)
                 } else if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant) {
                     PhotoArt(image: img, theme: theme, variant: theme.wallPhotos.count > variant ? 0 : variant)

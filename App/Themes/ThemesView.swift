@@ -7,6 +7,7 @@ struct ThemesView: View {
     @State private var detail: PlugdTheme?
     @State private var showMaker = false
     @State private var showPhotoMaker = false
+    @State private var showMixer = Snapshot.screen == "theme-mixer"
     @State private var sort: ThemeSort = .hot
 
     private var list: [PlugdTheme] {
@@ -45,6 +46,7 @@ struct ThemesView: View {
                         searchBar(t)
                         if filter == "All" || filter == "Mine" {
                             PhotoThemeBanner(theme: t) { showPhotoMaker = true }
+                            MixerBanner(theme: t) { showMixer = true }
                         }
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -85,6 +87,7 @@ struct ThemesView: View {
             .sheet(item: $detail) { th in ThemeDetailView(theme: th).environmentObject(app) }
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
             .sheet(isPresented: $showPhotoMaker) { PhotoThemeMaker().environmentObject(app) }
+            .sheet(isPresented: $showMixer) { ThemeMixerSheet(start: t).environmentObject(app) }
             .onAppear {
                 if Snapshot.screen == "photo-maker" { showPhotoMaker = true }
                 if Snapshot.screen == "photo-detail" { detail = app.customThemes.first { $0.id == "photo-demo" } }

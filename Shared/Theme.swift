@@ -184,6 +184,12 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     var credit: String? = nil
     /// Photo themes: file names in Documents/PhotoThemes. First is the wallpaper, the rest fill widgets.
     var photos: [String]? = nil
+    /// Theme Mixer: borrow the icons or the floating objects of another built-in theme.
+    var iconsFrom: String? = nil
+    var objectsFrom: String? = nil
+
+    var iconSource: PlugdTheme { iconsFrom.map { ThemeLibrary.theme(id: $0) } ?? self }
+    var objectSource: PlugdTheme { objectsFrom.map { ThemeLibrary.theme(id: $0) } ?? self }
 
     var hasPhotos: Bool { !(photos ?? []).isEmpty }
     /// The nth photo, wrapping. Nil in the widget extension (it can't see the app's files).

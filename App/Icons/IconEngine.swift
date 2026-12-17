@@ -133,6 +133,17 @@ struct ThemedIcon: View {
     var custom: UIImage? = nil
     var monogram = false
 
+    init(app: CatalogApp, theme: PlugdTheme, style: IconStyle? = nil, size: CGFloat = 60, rounded: Bool = true, custom: UIImage? = nil, monogram: Bool = false) {
+        self.app = app
+        // A mixed theme draws the icons of the theme they were borrowed from.
+        self.theme = theme.iconSource
+        self.style = style
+        self.size = size
+        self.rounded = rounded
+        self.custom = custom
+        self.monogram = monogram
+    }
+
     var body: some View {
         let s = style ?? theme.iconStyle
         if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {

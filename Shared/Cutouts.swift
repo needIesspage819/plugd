@@ -6,6 +6,7 @@ import WidgetKit
 enum Cutouts {
     private static let cache = NSCache<NSString, UIImage>()
     static func image(_ theme: PlugdTheme, _ n: Int) -> UIImage? {
+        let theme = theme.objectSource
         let k = "\(theme.id)_c\(n)" as NSString
         if let c = cache.object(forKey: k) { return c }
         guard let u = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts"),
@@ -15,6 +16,7 @@ enum Cutouts {
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
     static func trimmed(_ theme: PlugdTheme, _ n: Int) -> UIImage? {
+        let theme = theme.objectSource
         let k = "\(theme.id)_c\(n)_t" as NSString
         if let c = cache.object(forKey: k) { return c }
         guard let img = image(theme, n), let cg = img.cgImage else { return nil }
@@ -59,7 +61,7 @@ struct ObjectBatteryFace: View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
             VStack(spacing: s * 0.02) {
-                if let img = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                if let img = Cutouts.trimmed(theme, theme.objectSource.id == "heroSplash" ? 3 : 1) {
                     ZStack {
                         Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
                             .saturation(0).brightness(-0.3).opacity(0.5)
