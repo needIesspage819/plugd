@@ -26,6 +26,7 @@ def make_c1(t):
         return polaroid(im, cap, font('caveat', 50), tilt=tilt)
     big = up(im, 1.7)
     if m == 'lum': return drop_shadow(lum_cut(big), op=0.0)
+    if m == 'ink': return sticker(ink_cut(big))
     c = grab_cut(big)
     return sticker(c) if m == 'stk' else drop_shadow(c)
 
@@ -43,32 +44,30 @@ def make_c2(t, W=900, H=420):
         b = grade(b, '1E3A26', 0.35, 1.2, 0.8, 0.9); b = grain(vignette(shade(b, 'left', 0.75, '0B140D'), 0.55), 6)
         tl = text_layer((W, H), lines, fname, 'F3E6BE', (44, 50, 470, 370), 'left', 0.75)
         return rounded(compose(b, tl), int(H * 0.16))
-    ph = photo(tile); PS = H
-    p = ImageOps.fit(ph, (PS, PS), Image.LANCZOS, centering=(0.5, 0.5))
-    p = up(p, 1.0); p = grade(p, None, 0, 1.06, 1.08)
-    # panel: theme dark with soft gradient toward accent
-    panel = Image.new('RGB', (W, H), hx(dark))
-    g = np.linspace(0, 1, W)[None, :, None] * np.ones((H, 1, 1))
-    if left: g = g[:, ::-1]
-    pa = np.array(panel, np.float32) * (1 - 0.22 * g) + np.array(hx(pal[1] if len(pal) > 1 else dark), np.float32) * 0.22 * g
-    panel = Image.fromarray(pa.clip(0, 255).astype(np.uint8))
-    px = W - PS if left else 0
-    # photo bleeds into panel with a soft edge
-    mask = Image.new('L', (PS, PS), 255); md = np.array(mask, np.float32)
-    ramp = np.clip(np.linspace(0, 1, PS) / 0.22, 0, 1)
-    md *= (ramp[None, ::-1] if not left else ramp[None, :]) if False else 1
-    edge = np.ones(PS, np.float32); k = int(PS * 0.25)
-    if left: edge[:k] = np.linspace(0, 1, k)
-    else: edge[-k:] = np.linspace(1, 0, k)
+    # full-bleed: same real photo, sharp on one side, melting into a blurred, toned copy of itself
+    ph = photo(tile); PS = int(H * 1.12)
+    bg = crop(ph, W, H, 0.5 if left else 0.5, 0.5, 1.0).filter(ImageFilter.GaussianBlur(16))
+    bg = grade(bg, dark, 0.35, 1.05, 1.15, 0.8)
+    p = up(ImageOps.fit(ph, (PS, PS), Image.LANCZOS), 1.0); p = grade(p, None, 0, 1.08, 1.1)
+    k = int(PS * 0.55); edge = np.ones(PS, np.float32)
+    if left: edge[:k] = np.linspace(0, 1, k) ** 1.6
+    else: edge[-k:] = np.linspace(1, 0, k) ** 1.6
     mask = Image.fromarray((np.ones((PS, PS)) * edge[None, :] * 255).astype(np.uint8))
-    panel.paste(p, (px, 0), mask)
-    textc = text_on(dark, pal, acc)
-    tx0 = 40 if left else PS - 10; tx1 = W - PS + 30 if left else W - 40
+    px = W - PS if left else 0; py = (H - PS) // 2
+    bg.paste(p, (px, py), mask)
+    bg = shade(bg, 'left' if left else 'right', 0.62, dark)
+    bg = vignette(grain(bg, 6, s), 0.4)
+    tx0_ = 44 if left else W - int(W * 0.58); tx1_ = int(W * 0.58) if left else W - 44
+    under = '%02X%02X%02X' % tuple(int(v) for v in np.array(bg)[50:H - 40, tx0_:tx1_].reshape(-1, 3).mean(0))
+    textc = text_on(under, pal, acc)
+    if contrast(textc, under) < 4.0: textc = 'FFFFFF' if lum(under) < 0.45 else '111111'
+    tx0 = 44 if left else W - int(W * 0.58); tx1 = int(W * 0.58) if left else W - 44
     big = len(lines) == 1
-    tl = text_layer((W, H), lines, fname, textc, (tx0, 70 if big else 56, tx1, H - (110 if big else 92)), 'left', 0.55)
-    sub = text_layer((W, H), [spec_name(t).upper()], 'bebas', 'FFFFFF' if lum(dark) < 0.5 else '222222', (tx0, H - 72, tx0 + 260, H - 38), 'left', 0.0)
-    im = compose(grain(panel, 5, s), tl, sub)
-    return rounded(im, int(H * 0.16))
+    tl = text_layer((W, H), lines, fname, textc, (tx0, 64 if big else 54, tx1, H - (104 if big else 90)), 'left' if left else 'right', 0.7)
+    nm = spec_name(t).upper()
+    sub = text_layer((W, H), [nm], 'bebas', 'FFFFFF', (tx0, H - 70, tx1, H - 40) if left else (tx0, H - 70, tx1, H - 40), 'left' if left else 'right', 0.5)
+    if ' '.join(lines).upper().replace('.', '') == nm: return rounded(compose(bg, tl), int(H * 0.16))
+    return rounded(compose(bg, tl, sub), int(H * 0.16))
 
 NAMES = {}
 def spec_name(t):
@@ -95,13 +94,13 @@ def layout_behind(t, W=900, H=420):
     """Huge word behind a real cut-out subject (magazine cover trick)."""
     src, m, cap, tile, lines, fname = spec.S[t]
     c = COL.get(t); pal = c['pal']; acc = c['acc']; dark = min(pal, key=lum); light = max(pal, key=lum)
-    bg = Image.new('RGB', (W, H), hx(dark)); g = np.linspace(0, 1, H)[:, None, None]
-    bga = np.array(bg, np.float32) * (1 - 0.35 * g) + np.array(hx(pal[1]), np.float32) * 0.35 * g
-    bg = grain(Image.fromarray(bga.clip(0, 255).astype(np.uint8)), 5, seed(t))
+    # backdrop: the theme's own real photo, deep blurred and toned, so the cut-out pops off a real scene
+    bg = crop(photo(tile), W, H, 0.5, 0.5, 1.0).filter(ImageFilter.GaussianBlur(22))
+    bg = vignette(grain(grade(bg, dark, 0.55, 1.0, 1.05, 0.55), 5, seed(t)), 0.5)
     word = ' '.join(lines).upper() if fname not in ('pacifico', 'caveat', 'serifi') else ' '.join(lines)
     right = seed(t) % 2 == 1
     tl = text_layer((W, H), lines if len(lines) > 1 else [word], fname, text_on(dark, pal, acc),
-                    (40, 50, W * 0.62, H - 50) if right else (W * 0.38, 50, W - 40, H - 50), 'left' if right else 'right', 0.4)
+                    (40, 50, W * 0.47, H - 50) if right else (W * 0.53, 50, W - 40, H - 50), 'left' if right else 'right', 0.4)
     cut = trim(grab_cut(up(photo(src), 1.7)) if m != 'lum' else lum_cut(up(photo(src), 1.7)))
     s = min(H * 0.95 / cut.height, W * 0.5 / cut.width); cut = cut.resize((int(cut.width * s), int(cut.height * s)), Image.LANCZOS)
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); a = Image.new('L', (W, H), 0); x = int(W * 0.97 - cut.width) if right else int(W * 0.03)
@@ -126,8 +125,8 @@ LAYOUT = {}
 def pick_layout(t):
     src, m, cap, tile, lines, fname = spec.S[t]
     if tile == '$BILL': return make_c2
-    if m in ('grab', 'stk'): return layout_behind if seed(t) % 2 == 0 else make_c2
-    return [make_c2, layout_dump, layout_full, make_c2, layout_dump][seed(t) % 5]
+    if t in ('carbon', 'rosePine'): return layout_behind
+    return make_c2
 
 if __name__ == '__main__':
     ids = sys.argv[1:] or list(spec.S)

@@ -419,9 +419,11 @@ def m3d_params(kind, p, app):
                     sky='FFFFFF', ground=dark, horizon=p['ice_lo'], snow=True, sheen=0.06, shadow=0.8,
                     outline=dark, outline_w=0.026, snow_depth=0.1)
     if kind == 'lights':
-        return dict(tile=p['plate'], tile2=p['plate2'], glyph=p.get('glyph', _mix(p['plate'], 'FFFFFF', 0.12)),
-                    glyph2=p['plate2'], metal=0.0, spec=0.5, bump=10, bulbs=p['bulbs'], wire=p.get('wire', 'B8933A'),
-                    wire_w=6, bulb_step=p.get('bulb_step', 0.105), bulb_r=0.015)
+        # glyph reads first: a pale frosted shape, lights strung round its edge (not over it)
+        g = p.get('glyph', _mix(p['plate'], 'FFF3DC', 0.93))
+        return dict(tile=p['plate'], tile2=p['plate2'], glyph=g, glyph2=_mix(g, p['plate2'], 0.22), sky='FFFFFF', ground=_mix(g, '000000', 0.3),
+                    metal=0.0, spec=0.6, bump=12, bulbs=p['bulbs'], wire=p.get('wire', 'B8933A'), shadow=0.8,
+                    wire_w=4, bulb_step=max(0.13, p.get('bulb_step', 0.13)), bulb_r=0.013, bulb_glow=0.32, bulb_out=0.035)
     if kind == 'enamel':
         f = p['fills'][sum(map(ord, app)) % len(p['fills'])]
         return dict(tile=p['plate'], tile2=p['plate2'], glyph=_mix(f, 'FFFFFF', 0.15), glyph2=_mix(f, '000000', 0.25),
@@ -448,8 +450,8 @@ def st_m3d(app, p):
 STYLES = dict(m3d=st_m3d, frost=st_frost, sticker=st_sticker, stars=st_stars, ember=st_ember, ascii=st_ascii, wood=st_wood, glass=st_glass, ink=st_ink, lights=st_lights, neon=st_neon, chrome=st_chrome, comic=st_comic, pixel=st_pixel, chalk=st_chalk, stitch=st_stitch)
 
 PACKS = {
-    'northPole':    ('m3d', dict(kind='lights', plate='8E1018', plate2='4A0509', glyph='5E070C', bulbs=['FF3B30', 'FFD27A', '34C759', 'FFF2C4'])),
-    'twinkle':      ('m3d', dict(kind='lights', plate='13233F', plate2='070D1C', wire='2A2A2A', bulbs=['FF3B6E', '5AC8FA', 'FFD60A', '30D158', 'BF5AF2'])),
+    'northPole':    ('m3d', dict(kind='lights', plate='8E1018', plate2='4A0509', glyph='F2D88F', bulbs=['FF3B30', 'FFD27A', '34C759', 'FFF2C4'])),
+    'twinkle':      ('m3d', dict(kind='lights', plate='13233F', plate2='070D1C', glyph='D6EBFF', wire='2A2A2A', bulbs=['FF3B6E', '5AC8FA', 'FFD60A', '30D158', 'BF5AF2'])),
     'silentNight':  ('m3d', dict(kind='lights', plate='0F2547', plate2='050C1C', wire='1B2A3A', bulbs=['FFF4D6', 'FFE7A0', 'FFFFFF'], bulb_step=0.07)),
     'tokyoNeon':    ('neon', dict(plate='16101F', plate2='0A0710', tube='FF4FD8')),
     'neonVolt':     ('neon', dict(plate='070B16', plate2='03050B', tube='7CFF4F')),
@@ -470,8 +472,8 @@ PACKS = {
     'skiLodge':     ('m3d', dict(kind='frost', plate='8A2E2E', plate2='5A1F1F', ice_hi='FFFFFF', ice_lo='C9B8A8')),
     'loveLetter':   ('stitch', dict(plate='F6C9D3', plate2='EBA9B9', felt='FFFFFF', thread='D6336C')),
     'candyCane':    ('m3d', dict(kind='lights', plate='F4F1EE', plate2='D7D0CB', glyph='E2242F', wire='1E3B1F', bulbs=['E5202E', '2E8B3A', 'FFD27A'])),
-    'evergreen':    ('m3d', dict(kind='lights', plate='1B4A2C', plate2='0B2214', wire='0A1A0E', bulbs=['FFD27A', 'FFF2C4', 'FF3B30'])),
-    'countdown':    ('m3d', dict(kind='lights', plate='1A1A1A', plate2='000000', wire='222222', bulbs=['FFD700', 'FFFFFF', 'C0C0C0'], bulb_step=0.07)),
+    'evergreen':    ('m3d', dict(kind='lights', plate='1B4A2C', plate2='0B2214', glyph='F6EBD0', wire='0A1A0E', bulbs=['FFD27A', 'FFF2C4', 'FF3B30'])),
+    'countdown':    ('m3d', dict(kind='lights', plate='1A1A1A', plate2='000000', glyph='E9C46A', wire='222222', bulbs=['FFD700', 'FFFFFF', 'C0C0C0'], bulb_step=0.07)),
     'vaporwave':    ('neon', dict(plate='2A1240', plate2='120621', tube='FF71CE')),
     'arcade':       ('neon', dict(plate='0A0A1A', plate2='04040C', tube='FFE234')),
     'lightTrails':  ('neon', dict(plate='0C0C14', plate2='050508', tube='FF8A3D')),

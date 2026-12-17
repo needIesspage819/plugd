@@ -20,6 +20,20 @@ def border_color(a):
     b = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
     return np.median(b, axis=0)
 
+def refine_alpha(a, m, feather=1.2, band=5):
+    """Closed-form matting in a thin band around the edge; falls back to a soft blur."""
+    try:
+        from pymatting import estimate_alpha_cf
+        k = np.ones((3, 3), np.uint8)
+        fg = cv2.erode(m, k, iterations=band); bgk = cv2.dilate(m, k, iterations=band)
+        tri = np.full(m.shape, 0.5); tri[fg > 0] = 1; tri[bgk == 0] = 0
+        al = estimate_alpha_cf(a.astype(np.float64) / 255, tri)
+        al = cv2.GaussianBlur(al.astype(np.float32), (0, 0), 0.6)
+        return np.clip(al, 0, 1)
+    except Exception as e:
+        print('matting fallback', e)
+        return cv2.GaussianBlur(m.astype(np.float32), (0, 0), feather)
+
 def grab_cut(im, rect=None, iters=6, feather=1.2, keep_largest=True):
     """Subject on a fairly plain background."""
     a = np.array(im.convert('RGB')); H, W = a.shape[:2]
@@ -43,8 +57,25 @@ def grab_cut(im, rect=None, iters=6, feather=1.2, keep_largest=True):
             m = np.isin(lab, keep).astype(np.uint8)
     # fill holes
     ff = m.copy(); h2 = np.zeros((H + 2, W + 2), np.uint8); cv2.floodFill(ff, h2, (0, 0), 1)
-    m = m | (1 - ff)
-    al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), feather)
+    holes = (1 - ff).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(holes)
+    small = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] < 0.006 * max(1, m.sum())]
+    m = m | np.isin(lab, small).astype(np.uint8)   # only fill pin-holes; keep real gaps see-through
+    # smooth jagged steps: blur the hard mask, re-threshold, then matte a thin edge band
+    sm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2.2) > 0.5
+    al = refine_alpha(a, sm.astype(np.uint8), feather)
+    # subject cut by a photo edge: fade it out on that side instead of a hard straight line
+    rows = np.where(sm.any(1))[0]; cols = np.where(sm.any(0))[0]
+    if len(rows):
+        def fade(n, lo, hi, at_end):
+            r = np.ones(n, np.float32); L = max(2, int(0.11 * (hi - lo)))
+            if at_end: r[hi - L:] = np.linspace(1, 0, n - (hi - L)) ** 1.4
+            else: r[:lo + L] = np.linspace(0, 1, lo + L) ** 1.4
+            return r
+        t = lambda e: e.mean() > 0.10   # only when a real stretch of the subject is cut by that edge
+        if t(sm[-7:].any(0)): al = al * fade(H, rows[0], rows[-1], True)[:, None]
+        if t(sm[:7].any(0)): al = al * fade(H, rows[0], rows[-1], False)[:, None]
+        if t(sm[:, -7:].any(1)): al = al * fade(W, cols[0], cols[-1], True)[None, :]
+        if t(sm[:, :7].any(1)): al = al * fade(W, cols[0], cols[-1], False)[None, :]
     # decontaminate edge colour from background
     af = a.astype(np.float32) / 255; bgf = bg / 255; alc = np.clip(al, 0.05, 1)[..., None]
     fg = np.where(alc < 0.98, np.clip((af - bgf * (1 - alc)) / alc, 0, 1), af)
@@ -93,3 +124,17 @@ def sticker(cut, border=14, size=512):
     d = cv2.dilate((a > 100).astype(np.uint8) * 255, k); d = cv2.GaussianBlur(d, (0, 0), 1.2)
     base = Image.new('RGBA', cut.size, (255, 255, 255, 0)); base.putalpha(Image.fromarray(d))
     return drop_shadow(Image.alpha_composite(base, cut), size=size)
+
+def ink_cut(im, dark_lum=80):
+    """Comic/printed art: the subject is whatever sits inside its black ink outline."""
+    a = np.array(im.convert('RGB')); g = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY); H, W = g.shape
+    ff = cv2.dilate((g < dark_lum).astype(np.uint8), np.ones((3, 3), np.uint8))
+    m2 = np.zeros((H + 2, W + 2), np.uint8)
+    for p in [(0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)]:
+        if ff[p[1], p[0]] == 0: cv2.floodFill(ff, m2, p, 2)
+    fg = (ff != 2).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
+    if n > 1: fg = (lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
+    fg = (cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 2) > 0.5).astype(np.uint8)
+    al = refine_alpha(a, fg)
+    return Image.fromarray(np.dstack([a, (al * 255).astype(np.uint8)]), 'RGBA')

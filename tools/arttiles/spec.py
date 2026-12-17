@@ -37,7 +37,7 @@ S = {
  'handheldGreen': ('handheldGreen_w2','pol','8-bit','handheldGreen_w1',['PRESS','START'],'press'),
  'harvest':       ('harvest_w3','pol','pumpkin patch','harvest_w1',['harvest','moon'],'serifi'),
  'haunt':         ('haunt_w3','pol','don\'t go in','haunt_w2',['DON\'T','LOOK BACK'],'creep'),
- 'heroSplash':    ('heroSplash_w1','pol','boom','heroSplash_w2',['HERO','MODE'],'bungee'),
+ 'heroSplash':    ('heroSplash_w1','ink','boom','heroSplash_w2',['HERO','MODE'],'bungee'),
  'hotCocoa':      ('hotCocoa_w1','pol','cozy szn','hotCocoa_w3',['cozy','szn'],'caveat'),
  'jellyfish':     ('jellyfish_w2','pol','drift','jellyfish_w3',['GO WITH','THE FLOW'],'anton'),
  'kanagawa':      ('kanagawa_w1','pol','make waves','kanagawa_w2',['MAKE','WAVES'],'abril'),

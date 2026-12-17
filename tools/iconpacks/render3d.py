@@ -253,7 +253,8 @@ def render(glyph_m, p, seed=0):
 
 def string_lights(out, glyph_m, p, seed):
     S = R
-    ring = cv2.dilate(glyph_m, np.ones((5, 5), np.uint8))
+    o = max(5, int(S * p.get('bulb_out', 0.0)))   # string sits just outside the glyph edge
+    ring = cv2.dilate(glyph_m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (o, o)))
     cs, _ = cv2.findContours(ring, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
     wire = np.zeros((S, S), np.float32)
     bulbs = []
@@ -280,7 +281,7 @@ def string_lights(out, glyph_m, p, seed):
         cv2.ellipse(core, (int(x), int(y)), (int(rb), int(rb * 1.25)), 0, 0, 360, tuple(map(float, col)), -1, cv2.LINE_AA)
         cv2.ellipse(cm, (int(x), int(y)), (int(rb), int(rb * 1.25)), 0, 0, 360, 1.0, -1, cv2.LINE_AA)
     glow = cv2.GaussianBlur(glow, (0, 0), rb * 1.8)
-    out = out + glow * 0.6
+    out = out + glow * p.get('bulb_glow', 0.6)
     hot = core * 0.55 + 0.45  # bright centre
     out = out * (1 - cm[..., None]) + hot * cm[..., None]
     # specular dot on each bulb
