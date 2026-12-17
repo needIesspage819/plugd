@@ -96,7 +96,8 @@ struct ApplyAllSheet: View {
             prompt(2, "Open Settings. Tap \"Profile Downloaded\" at the top.", "Tap Install, enter your passcode, tap Install again.")
             prompt(3, "Tap Done.", "Your new icons are on the Home Screen.")
             prompt(4, "Wallpaper: hold the Lock Screen, tap + then Photos.", "Pick a Plugd picture, tap Add. For the high object one, tap ... and turn on Depth Effect so it floats over the clock.")
-            prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.", "Search Plugd. Sticker and Power Object float the theme's object on your screen.")
+            prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.",
+                   "Search Plugd. To match the preview, add: \(HomeLayout.pick(for: t).widgetNames.joined(separator: ", ")). Then hold each one, tap Edit Widget and pick this theme.")
             Text("Remove all icons at once any time: Settings > General > VPN & Device Management.")
                 .font(.caption).foregroundStyle(.white.opacity(0.55))
         }

@@ -88,12 +88,32 @@ enum HomeWidget {
     case photo(Int), photoClock(Int), photoDate(Int), battery(Int), large(Int), quote(Int)
     /// Floating real-photo object (1) or its second look (3), drawn without a frame. `tile` is the art tile with type.
     case object(Int), tile
+    /// A real-object accessory widget (window, TV, snow globe...), drawn as the widget itself.
+    case acc(Accessory)
+}
+
+/// The accessory widgets a preview home screen can show.
+enum Accessory {
+    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide
 }
 
 /// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
 struct HomeLayout {
     struct Slot { var widget: HomeWidget; var col: Int; var row: Int; var w: Int; var h: Int }
     var slots: [Slot]
+
+    private static func S(_ w: HomeWidget, _ c: Int, _ r: Int, _ ww: Int = 2, _ hh: Int = 2) -> Slot { Slot(widget: w, col: c, row: r, w: ww, h: hh) }
+
+    /// Real-object accessories, the way people actually build themed home screens.
+    static let accessory: [HomeLayout] = [
+        HomeLayout(slots: [S(.acc(.window), 0, 0), S(.acc(.globe), 2, 0), S(.acc(.jar), 0, 4)]),
+        HomeLayout(slots: [S(.acc(.weatherWide), 0, 0, 4), S(.acc(.checklist), 0, 4), S(.acc(.tv), 2, 4)]),
+        HomeLayout(slots: [S(.acc(.tv), 2, 0), S(.acc(.record), 0, 2, 4), S(.acc(.jar), 0, 4)]),
+        HomeLayout(slots: [S(.acc(.checklist), 0, 0), S(.acc(.window), 2, 2), S(.acc(.globe), 0, 4)]),
+        HomeLayout(slots: [S(.acc(.garland), 0, 0, 4), S(.acc(.camera), 2, 2), S(.acc(.note), 0, 4)]),
+        HomeLayout(slots: [S(.acc(.alarm), 0, 0), S(.acc(.weatherWide), 0, 2, 4), S(.acc(.globe), 2, 4)]),
+        HomeLayout(slots: [S(.object(1), 2, 0), S(.acc(.window), 0, 2), S(.acc(.tv), 2, 4)]),
+    ]
 
     static let all: [HomeLayout] = [
         // 0 zigzag: photo left, photo right, photo left (WallPics style)
@@ -119,7 +139,38 @@ struct HomeLayout {
         "tokyoNeon": 4, "brainrot": 3, "blockBuilder": 5, "heroSplash": 3, "milkyWay": 2, "goldRush": 0, "auraFarm": 5,
     ]
 
+    /// The Plugd widget names to add to match this layout, in order.
+    var widgetNames: [String] {
+        slots.map { s in
+            switch s.widget {
+            case .acc(let a):
+                switch a {
+                case .window: return "Weather window"
+                case .weatherWide: return "Weather window (wide)"
+                case .tv: return "Retro TV"
+                case .globe: return "Snow globe"
+                case .jar: return "Power jar"
+                case .checklist: return "Checklist"
+                case .camera: return "Instant camera"
+                case .note: return "Sticky note"
+                case .alarm: return "Alarm clock"
+                case .record: return "Record player"
+                case .garland: return "Photo garland"
+                }
+            case .object: return "Sticker"
+            case .tile: return "Art tile"
+            case .battery: return "Battery"
+            default: return "Theme art"
+            }
+        }
+    }
+
     static func pick(for t: PlugdTheme) -> HomeLayout {
+        // Every theme with the real-object set gets an accessory home screen, a different mix per theme.
+        if Cutouts.image(t, 17) != nil, Cutouts.image(t, 21) != nil {
+            let h = t.id.unicodeScalars.reduce(11) { ($0 &* 37 &+ Int($1.value)) & 0xffff }
+            return accessory[h % accessory.count]
+        }
         // Themes with real-photo objects show them off: object + art tile, the WallPics way.
         if Cutouts.image(t, 1) != nil, Cutouts.image(t, 2) != nil {
             let h = t.id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
@@ -146,6 +197,10 @@ struct HomeWidgetView: View {
                 StickerFace(theme: theme, variant: n)
                     .frame(width: g.size.width, height: g.size.height)
                     .shadow(color: .black.opacity(0.3), radius: 8, y: 5)
+            } else if case .acc(let a) = widget {
+                accessory(a)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 4)
             } else {
                 framed(g)
             }
@@ -162,6 +217,8 @@ struct HomeWidgetView: View {
                     pic(n)
                 case .object(let n):
                     pic(n)
+                case .acc:
+                    pic(0)
                 case .tile:
                     if let img = Cutouts.image(theme, 2) {
                         Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
@@ -233,6 +290,24 @@ struct HomeWidgetView: View {
             .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        }
+    }
+
+    private var winter: Bool { [12, 1, 2].contains(Calendar.current.component(.month, from: .now)) }
+
+    @ViewBuilder private func accessory(_ a: Accessory) -> some View {
+        switch a {
+        case .window: WeatherWindowFace(theme: theme, temp: winter ? 31 : 72, sky: winter ? .snow : .clear)
+        case .weatherWide: WeatherWindowWideFace(theme: theme, temp: winter ? 31 : 72, sky: winter ? .snow : .clear)
+        case .tv: RetroTVFace(theme: theme)
+        case .globe: SnowGlobeFace(theme: theme)
+        case .jar: PowerJarFace(theme: theme, level: level, charging: true)
+        case .checklist: ChecklistFace(theme: theme)
+        case .camera: InstantCameraFace(theme: theme)
+        case .note: StickyNoteFace(theme: theme)
+        case .alarm: AlarmClockFace(theme: theme, date: .now)
+        case .record: RecordPlayerFace(theme: theme)
+        case .garland: GarlandFace(theme: theme)
         }
     }
 
