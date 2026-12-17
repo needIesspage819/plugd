@@ -94,7 +94,7 @@ enum HomeWidget {
 
 /// The accessory widgets a preview home screen can show.
 enum Accessory {
-    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava, advent
+    case window, tv, globe, jar, checklist, camera, note, alarm, record, garland, weatherWide, neon, lava, advent, handheld
 }
 
 /// Where widgets sit on the 4 x 6 icon grid. Icons fill the free cells in reading order.
@@ -116,6 +116,7 @@ struct HomeLayout {
         HomeLayout(slots: [S(.acc(.neon), 0, 0, 4), S(.acc(.lava), 0, 4), S(.acc(.globe), 2, 4)]),
         HomeLayout(slots: [S(.acc(.lava), 2, 0), S(.acc(.checklist), 0, 2), S(.acc(.neon), 0, 4, 4)]),
         HomeLayout(slots: [S(.acc(.advent), 0, 0, 4), S(.acc(.globe), 0, 4), S(.acc(.camera), 2, 4)]),
+        HomeLayout(slots: [S(.acc(.handheld), 0, 0), S(.acc(.neon), 0, 2, 4), S(.acc(.lava), 2, 4)]),
     ]
 
     static let all: [HomeLayout] = [
@@ -162,6 +163,7 @@ struct HomeLayout {
                 case .neon: return "Neon sign"
                 case .lava: return "Lava lamp"
                 case .advent: return "Advent calendar"
+                case .handheld: return "Handheld"
                 }
             case .object: return "Sticker"
             case .tile: return "Art tile"
@@ -175,6 +177,14 @@ struct HomeLayout {
         // Every theme with the real-object set gets an accessory home screen, a different mix per theme.
         if Cutouts.image(t, 17) != nil, Cutouts.image(t, 21) != nil {
             let h = t.id.unicodeScalars.reduce(11) { ($0 &* 37 &+ Int($1.value)) & 0xffff }
+            let key = (t.id + " " + t.tags.joined(separator: " ") + " " + t.vibe).lowercased()
+            // Some themes have an obvious object: a game console for game themes, the advent calendar at Christmas.
+            if ["game", "pixel", "roblox", "block", "arcade", "brainrot"].contains(where: { key.contains($0) }), h % 2 == 0 {
+                return accessory[accessory.count - 1]
+            }
+            if ["christmas", "xmas", "north", "santa", "advent"].contains(where: { key.contains($0) }), h % 2 == 1 {
+                return accessory[accessory.count - 2]
+            }
             return accessory[h % accessory.count]
         }
         // Themes with real-photo objects show them off: object + art tile, the WallPics way.
@@ -319,6 +329,7 @@ struct HomeWidgetView: View {
         case .neon: NeonSignFace(theme: theme)
         case .lava: LavaLampFace(theme: theme)
         case .advent: AdventFace(theme: theme)
+        case .handheld: HandheldFace(theme: theme, level: 0.8)
         }
     }
 
