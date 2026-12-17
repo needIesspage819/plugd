@@ -48,3 +48,46 @@ struct StickerFace: View {
         }
     }
 }
+
+/// Battery as the theme's real object: grey above the level, full colour below, with the % under it.
+struct ObjectBatteryFace: View {
+    let theme: PlugdTheme
+    let level: Double?
+    var charging = false
+    var body: some View {
+        let lv = max(0, min(1, level ?? 0))
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            VStack(spacing: s * 0.02) {
+                if let img = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                    ZStack {
+                        Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                            .saturation(0).brightness(-0.3).opacity(0.5)
+                        Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                            .mask(alignment: .bottom) {
+                                GeometryReader { m in
+                                    VStack(spacing: 0) {
+                                        Spacer(minLength: 0)
+                                        Rectangle().frame(height: m.size.height * lv)
+                                    }
+                                }
+                            }
+                    }
+                    .aspectRatio(img.size, contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ThemeArt(theme: theme, variant: 1).clipShape(Circle())
+                }
+                HStack(spacing: 3) {
+                    if charging { Image(systemName: "bolt.fill").font(.system(size: s * 0.09, weight: .bold)) }
+                    Text(level == nil ? "--" : "\(Int((lv * 100).rounded()))%")
+                        .font(.system(size: s * 0.13, weight: .bold, design: theme.fontDesign)).monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 3)
+            }
+            .padding(s * 0.06)
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}

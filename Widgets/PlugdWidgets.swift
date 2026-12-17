@@ -10,6 +10,7 @@ struct PlugdWidgetBundle: WidgetBundle {
         DateWidget()
         ArtWidget()
         StickerWidget()
+        PowerObjectWidget()
         TileWidget()
         ChargeLiveActivity()
         ChargeControl()
@@ -100,6 +101,23 @@ struct BatteryWidgetView: View {
         }
         .containerBackground(for: .widget) { t.c0 }
         .widgetURL(URL(string: "plugd://charge"))
+    }
+}
+
+struct PowerObjectWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPowerObject", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+            ObjectBatteryFace(theme: e.theme, level: e.level, charging: e.charging)
+                .containerBackground(for: .widget) {
+                    if let wp = e.theme.wallPhoto(0) {
+                        Image(uiImage: wp).resizable().scaledToFill().blur(radius: 12).overlay(Color.black.opacity(0.35))
+                    } else { e.theme.c0 }
+                }
+                .widgetURL(URL(string: "plugd://charge"))
+        }
+        .configurationDisplayName("Power Object")
+        .description("Your battery as the theme's real object: it fills with colour as you charge.")
+        .supportedFamilies([.systemSmall, .systemLarge])
     }
 }
 
