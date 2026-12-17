@@ -35,7 +35,7 @@ struct StickerIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Sticker"
     static var description = IntentDescription("Pick the theme, and where the widget sits to make it see-through.")
     @Parameter(title: "Theme") var theme: ThemeEntity?
-    @Parameter(title: "Pop-out frame", default: false) var pop: Bool
+    @Parameter(title: "Second look", description: "Pop-out frame, or the hero for comic themes.", default: false) var pop: Bool
     @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
     @Parameter(title: "Nudge right", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeX: Int
     @Parameter(title: "Nudge down", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeY: Int

@@ -1,6 +1,6 @@
 """Real-image widgets: c1 = floating real cutout / instant photo, c2 = art tile (real photo + bold type)."""
 import os, sys, json, hashlib
-import numpy as np
+import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageOps, ImageFilter
 sys.path.insert(0, os.path.dirname(__file__))
 from tiles import *; from cutlib import *; import spec, fetch
@@ -52,8 +52,19 @@ def make_c1(t):
     c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else grab_cut(big)
     return sticker(c) if m == 'stk' else drop_shadow(c)
 
+def wall_hero(name):
+    """Die-cut sticker of the comic hero on a flat blue halftone wallpaper (floats like a character)."""
+    a = np.array(Image.open(os.path.join(P, name + '.jpg')).convert('RGB')).astype(np.float32)
+    m = ((a[..., 2] - np.maximum(a[..., 0], a[..., 1])) < 70).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m); k = 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]); m = (lab == k).astype(np.uint8)
+    ff = m.copy(); cv2.floodFill(ff, np.zeros((m.shape[0] + 2, m.shape[1] + 2), np.uint8), (0, 0), 1); m = m | (1 - ff)
+    al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)
+    return sticker(Image.fromarray(np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8), 'RGBA'), border=12)
+
 def make_c3(t):
-    """Pop-out: the real photo in a frame, its subject breaking out over the top."""
+    """Second look. Pop-out: the real photo in a frame, its subject breaking out over the top."""
+    if t == 'heroSplash': return wall_hero('heroSplash')
     src, m, *_ = spec.S[t]; big = up(photo(src), 1.7)
     c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else (ink_cut(big) if m == 'ink' else grab_cut(big))
     pal = COL.get(t, {}).get('pal', ['111111', 'FFFFFF']); fc = hx(max(pal, key=lum)) if lum(max(pal, key=lum)) > 0.7 else (246, 244, 238)

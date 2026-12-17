@@ -156,7 +156,7 @@ struct WidgetGallery: View {
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }
                 tile("Art", 158, art: true) { ArtFace(theme: theme, date: Date()) }
                 tile("Sticker", 158) { StickerFace(theme: theme) }
-                if Cutouts.image(theme, 3) != nil { tile("Pop-out", 158) { StickerFace(theme: theme, variant: 3) } }
+                if Cutouts.image(theme, 3) != nil { tile("Second look", 158) { StickerFace(theme: theme, variant: 3) } }
                 if let img = Cutouts.image(theme, 2) {
                     tile("Art tile", 338) { Image(uiImage: img).resizable().scaledToFill().padding(-16) }
                 }
