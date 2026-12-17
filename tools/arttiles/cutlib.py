@@ -1,6 +1,6 @@
 """Real-photo cutouts without ML: glow subjects on black, and subjects on plain backgrounds."""
 import numpy as np, cv2, math
-from PIL import Image, ImageFilter, ImageDraw, ImageOps
+from PIL import Image, ImageFilter, ImageDraw, ImageOps, ImageEnhance
 
 def up(im, scale):
     if scale == 1: return im
@@ -379,3 +379,74 @@ def bill_fan(bill, n=5, size=512, spread=11):
         out.alpha_composite(shl.rotate(ang, Image.BICUBIC, center=(C // 2, C // 2 + 120)), (4, 6))
         out.alpha_composite(layer.rotate(ang, Image.BICUBIC, center=(C // 2, C // 2 + 120)))
     return drop_shadow(out, blur=0.03, off=0.02, op=0.45, size=size)
+
+def notebook(photo, caption, font, size=512, tilt=-5, paper=(252, 249, 240), ink='3A3A3A'):
+    """Spiral sketchbook page: the photo taped on ruled paper, wire rings along the top, a pencil across."""
+    Wp, Hp = 420, 470; P = 330
+    pg = Image.new('RGBA', (Wp, Hp + 30), (0, 0, 0, 0)); d = ImageDraw.Draw(pg)
+    d.rounded_rectangle((0, 30, Wp - 1, Hp + 29), 10, fill=paper + (255,))
+    for y in range(110, Hp + 20, 26): d.line((18, y, Wp - 18, y), fill=(178, 205, 228, 255), width=1)
+    d.line((52, 40, 52, Hp + 22), fill=(232, 150, 150, 255), width=2)
+    ph = ImageOps.fit(photo.convert('RGB'), (P, int(P * 0.82)), Image.LANCZOS)
+    pg.paste(ph, ((Wp - P) // 2 + 8, 78))
+    t = Image.new('RGBA', (90, 28), (240, 232, 205, 190))
+    pg.alpha_composite(t.rotate(8, expand=True), ((Wp - P) // 2 - 10, 62)); pg.alpha_composite(t.rotate(-10, expand=True), ((Wp + P) // 2 - 60, 62))
+    if caption and font:
+        b = font.getbbox(caption); d.text(((Wp - (b[2] - b[0])) / 2 + 10 - b[0], 78 + int(P * 0.82) + 16 - b[1]), caption, font=font, fill=hx(ink))
+    for x in range(30, Wp - 20, 28):        # wire rings
+        d.ellipse((x, 14, x + 16, 48), outline=(120, 120, 128, 255), width=4)
+        d.arc((x + 2, 16, x + 14, 46), 200, 320, fill=(235, 235, 240, 255), width=2)
+        d.ellipse((x + 4, 38, x + 12, 46), fill=(60, 55, 50, 255))
+    # pencil
+    pc = Image.new('RGBA', (300, 22), (0, 0, 0, 0)); q = ImageDraw.Draw(pc)
+    q.rectangle((30, 2, 260, 20), fill=(245, 196, 40, 255)); q.rectangle((30, 2, 260, 7), fill=(255, 220, 90, 255))
+    q.rectangle((260, 2, 290, 20), fill=(232, 120, 130, 255)); q.rectangle((252, 1, 262, 21), fill=(190, 190, 196, 255))
+    q.polygon([(30, 2), (0, 11), (30, 20)], fill=(236, 205, 160, 255)); q.polygon([(9, 8), (0, 11), (9, 14)], fill=(50, 50, 50, 255))
+    pc = pc.rotate(-24, expand=True, resample=Image.BICUBIC)
+    pg2 = Image.new('RGBA', (Wp + 40, Hp + 70), (0, 0, 0, 0)); pg2.alpha_composite(pg, (0, 0))
+    pg2.alpha_composite(pc, (Wp - pc.width + 30, Hp - pc.height + 60))
+    return drop_shadow(pg2.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.025, off=0.02, op=0.5, size=size)
+
+def gift_tag(photo, caption, font, col=(244, 214, 210), size=512, tilt=8, ink='5B4A5E'):
+    """Paper tag on twine: the photo in a notched card with a ringed hole and a bow of string."""
+    Wt, Ht = 330, 470
+    tg = Image.new('RGBA', (Wt, Ht), (0, 0, 0, 0)); d = ImageDraw.Draw(tg)
+    d.polygon([(60, 0), (Wt - 60, 0), (Wt, 60), (Wt, Ht), (0, Ht), (0, 60)], fill=col + (255,))
+    g = np.array(tg, np.float32); g[..., :3] += np.random.default_rng(5).normal(0, 3, g.shape[:2])[..., None]
+    tg = Image.fromarray(g.clip(0, 255).astype(np.uint8), 'RGBA'); d = ImageDraw.Draw(tg)
+    d.ellipse((Wt / 2 - 22, 26, Wt / 2 + 22, 70), fill=(214, 186, 120, 255)); d.ellipse((Wt / 2 - 12, 36, Wt / 2 + 12, 60), fill=(0, 0, 0, 0))
+    P = 270; ph = ImageOps.fit(photo.convert('RGB'), (P, P), Image.LANCZOS)
+    m = Image.new('L', (P, P), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, P - 1, P - 1), 16, fill=255)
+    tg.paste(ph, ((Wt - P) // 2, 96), m)
+    if caption and font:
+        b = font.getbbox(caption); d.text(((Wt - (b[2] - b[0])) / 2 - b[0], 96 + P + 24 - b[1]), caption, font=font, fill=hx(ink))
+    out = Image.new('RGBA', (Wt + 120, Ht + 120), (0, 0, 0, 0)); o = ImageDraw.Draw(out)
+    cx, cy = Wt // 2 + 60, 108
+    for dx, dy in [(-70, -100), (40, -110), (95, -70), (-110, -60)]:     # twine loops
+        o.line((cx, cy, cx + dx, cy + dy), fill=(190, 160, 110, 255), width=5)
+    out.alpha_composite(tg, (60, 60))
+    o = ImageDraw.Draw(out); o.line((cx, cy, cx - 30, cy - 70), fill=(190, 160, 110, 255), width=5)
+    return drop_shadow(out.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.025, off=0.02, op=0.45, size=size)
+
+def slate(photo, caption, font, size=512, tilt=-4):
+    """School slate: the chalkboard photo in a wooden frame with a chalk caption and chalk on the ledge."""
+    P, f = 380, 30
+    W, H = P + 2 * f, int(P * 0.8) + 2 * f + 40
+    sl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(sl)
+    rng = np.random.default_rng(9)
+    wood = np.zeros((H, W, 3), np.float32) + np.array([150, 98, 52], np.float32)
+    wood += (np.sin(np.linspace(0, 40, W) + rng.normal(0, .3, W))[None, :, None] * 14)
+    wood += rng.normal(0, 6, (H, W, 1))
+    sl = Image.fromarray(wood.clip(0, 255).astype(np.uint8)).convert('RGBA')
+    ph = ImageOps.fit(photo.convert('RGB'), (P, int(P * 0.8)), Image.LANCZOS)
+    ph = ImageEnhance.Brightness(ph).enhance(0.8)
+    sl.paste(ph, (f, f)); d = ImageDraw.Draw(sl)
+    d.rectangle((f - 3, f - 3, f + P + 2, f + int(P * 0.8) + 2), outline=(90, 56, 26, 255), width=3)
+    if caption and font:
+        b = font.getbbox(caption); x = (W - (b[2] - b[0])) / 2 - b[0]; y = f + int(P * 0.8) - (b[3] - b[1]) - 22 - b[1]
+        for k in range(3): d.text((x + rng.normal(0, .8), y + rng.normal(0, .8)), caption, font=font, fill=(245, 245, 238, 150))
+    ly = f + int(P * 0.8) + 8
+    d.rectangle((f, ly, f + P, ly + 14), fill=(120, 76, 38, 255))
+    d.rounded_rectangle((f + 40, ly - 6, f + 110, ly + 6), 4, fill=(246, 246, 240, 255))
+    d.rounded_rectangle((f + 130, ly - 5, f + 175, ly + 5), 4, fill=(250, 210, 225, 255))
+    return drop_shadow(sl.rotate(tilt, resample=Image.BICUBIC, expand=True), blur=0.025, off=0.02, op=0.5, size=size)

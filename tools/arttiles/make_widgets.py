@@ -45,6 +45,9 @@ def make_c1(t):
         if t in FILM: return film_strip(im, tilt=tilt)
         if t in CARD:
             return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
+        if t == 'chalkboard': return slate(im, None, None)
+        if t == 'sketchbook': return notebook(im, cap, font('caveat', 40))
+        if t == 'rosePineDawn': return gift_tag(im, cap, font('caveat', 40), col=(246, 222, 214))
         return polaroid(im, cap, font('caveat', 50), tilt=tilt)
     big = up(im, 1.7)
     if m == 'lum': return drop_shadow(lum_cut(big), op=0.0)
