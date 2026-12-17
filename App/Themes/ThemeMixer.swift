@@ -52,8 +52,8 @@ struct ThemeMixerSheet: View {
     }
 
     private var autoName: String {
-        let a = wall.name.split(separator: " ").first.map(String.init) ?? wall.name
-        let b = icons.name.split(separator: " ").last.map(String.init) ?? icons.name
+        let a = wall.name.split(separator: " ").first.map { String($0) } ?? wall.name
+        let b = icons.name.split(separator: " ").last.map { String($0) } ?? icons.name
         return a == b ? wall.name : "\(a) \(b)"
     }
 
