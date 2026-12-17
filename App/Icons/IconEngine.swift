@@ -33,7 +33,7 @@ enum IconPack {
 
 // MARK: - Photo icon for apps without a prebuilt one
 
-/// Same look as the photo packs, built live: a slice of one of the theme's photos with the app's logo lifted on it.
+/// Same look as the theme packs, built live: the app's logo in the theme's finish on a clean theme-coloured backdrop.
 struct PhotoGlyphIcon: View {
     let app: CatalogApp
     let theme: PlugdTheme
@@ -94,16 +94,12 @@ struct PhotoGlyphIcon: View {
     }
 
     var body: some View {
-        let k = app.id.unicodeScalars.reduce(17) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+        // One clean backdrop for every icon of the theme (no wallpaper crops): a deep gradient of the
+        // theme's accent with a soft glow behind the logo, like the prebuilt packs.
         ZStack {
-            if let img = theme.widgetPhoto(k % 3) {
-                Image(uiImage: img).resizable().scaledToFill()
-                    .frame(width: size * 1.9, height: size * 1.9)
-                    .offset(x: CGFloat(k % 5 - 2) * size * 0.2, y: CGFloat(k / 5 % 5 - 2) * size * 0.2)
-                    .frame(width: size, height: size).clipped()
-                    .saturation(1.1)
-            }
-            RadialGradient(colors: [.black.opacity(0.42), .black.opacity(0.05)], center: .center, startRadius: 0, endRadius: size * 0.55)
+            LinearGradient(colors: [theme.accent.mix(with: .black, by: 0.6), theme.accent.mix(with: .black, by: 0.86)],
+                           startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [theme.accent.opacity(0.28), .clear], center: .center, startRadius: 0, endRadius: size * 0.5)
             Group {
                 if let g = GlyphBank.image(app) {
                     Image(uiImage: g).renderingMode(.template).resizable().scaledToFit().frame(width: size * 0.5, height: size * 0.5)
@@ -256,18 +252,81 @@ private struct IconBackground: View {
         switch style {
         case .real3D, .theme:
             ZStack {
-                if let img = theme.photo((seed & 0x7fffffff) % 7 + 1) {
-                    let k = seed & 0x7fffffff
-                    Image(uiImage: img).resizable().scaledToFill()
-                        .frame(width: size * 2.2, height: size * 2.2)
-                        .offset(x: CGFloat(k % 5 - 2) * size * 0.25, y: CGFloat(k / 5 % 5 - 2) * size * 0.25)
-                        .frame(width: size, height: size)
-                        .clipped()
-                        .blur(radius: size * 0.05)
-                        .overlay(theme.c0.opacity(0.28))
-                } else {
-                    LinearGradient(colors: [theme.c2.opacity(0.9), theme.c0], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+                // One clean themed backdrop for every app (user, Dec 17: no wallpaper slices).
+                LinearGradient(colors: [theme.accent.mix(with: .black, by: 0.6), theme.accent.mix(with: .black, by: 0.86)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [theme.accent.opacity(0.28), .clear], center: .center, startRadius: 0, endRadius: size * 0.6)
+                LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.0)], startPoint: .top, endPoint: .center)
+                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom),
+                                  lineWidth: max(1, size * 0.018))
+            }
+        case .photo:
+            ZStack {
+                LinearGradient(colors: [theme.accent.mix(with: .black, by: 0.55), theme.accent.mix(with: .black, by: 0.85)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [theme.accent.opacity(0.3), .clear], center: .center, startRadius: 0, endRadius: size * 0.6)
+                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: max(1, size * 0.02))
+            }
+        case .gradient:
+            content.foregroundStyle(.white).shadow(color: .black.opacity(0.18), radius: size * 0.04, y: size * 0.02)
+        case .glass:
+            content.foregroundStyle(theme.glyph)
+        case .neon:
+            content.foregroundStyle(theme.accent)
+                .shadow(color: theme.accent.opacity(0.9), radius: size * 0.08)
+                .shadow(color: theme.accent.opacity(0.6), radius: size * 0.18)
+        case .mono:
+            content.foregroundStyle(theme.glyph)
+        case .soft:
+            content.foregroundStyle(theme.glyph)
+        case .outline:
+            content.foregroundStyle(theme.glyph)
+        case .comic:
+            ZStack {
+                content.foregroundStyle(.black).offset(x: size * 0.035, y: size * 0.04)
+                content.foregroundStyle(.white)
+                    .shadow(color: .black, radius: 0, x: 1, y: 0).shadow(color: .black, radius: 0, x: -1, y: 0)
+                    .shadow(color: .black, radius: 0, x: 0, y: 1).shadow(color: .black, radius: 0, x: 0, y: -1)
+            }
+            .rotationEffect(.degrees(-6))
+        case .blocky:
+            ZStack {
+                content.foregroundStyle(.black.opacity(0.45)).offset(x: size * 0.03, y: size * 0.03)
+                content.foregroundStyle(.white)
+            }
+        case .pixel:
+            ZStack {
+                content.foregroundStyle(theme.c0).offset(x: size * 0.035, y: size * 0.035)
+                content.foregroundStyle(theme.accent)
+            }
+            .fontDesign(.monospaced)
+        case .sticker:
+            content.foregroundStyle(theme.c2)
+                .shadow(color: .white, radius: 0, x: size * 0.025, y: 0).shadow(color: .white, radius: 0, x: -size * 0.025, y: 0)
+                .shadow(color: .white, radius: 0, x: 0, y: size * 0.025).shadow(color: .white, radius: 0, x: 0, y: -size * 0.025)
+                .shadow(color: .black.opacity(0.35), radius: size * 0.03, y: size * 0.03)
+                .rotationEffect(.degrees(-8))
+        case .doodle:
+            content.foregroundStyle(theme.c3).rotationEffect(.degrees(-5))
+        case .photo, .real3D, .theme:
+            content.foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.55), radius: size * 0.05, y: size * 0.02)
+        }
+    }
+}
+
+private struct IconBackground: View {
+    let theme: PlugdTheme
+    let style: IconStyle
+    let size: CGFloat
+    var seed: Int = 0
+
+    var body: some View {
+        switch style {
+        case .real3D, .theme:
+            ZStack {
+                // One clean themed backdrop for every app (user, Dec 17: no wallpaper slices).
+                LinearGradient(colors: [theme.accent.mix(with: .black, by: 0.6), theme.accent.mix(with: .black, by: 0.86)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [theme.accent.opacity(0.28), .clear], center: .center, startRadius: 0, endRadius: size * 0.6)
                 LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.0)], startPoint: .top, endPoint: .center)
                 RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
                     .strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom),

@@ -1,7 +1,6 @@
-"""Photo icon packs: every app gets its own real photo from the theme, with the app's logo set on it.
-
-Each icon is a different crop of a different theme photo (never the same spot twice in a pack),
-graded to the theme, with the white logo lifted off it by a soft shadow and a dark centre wash.
+"""Theme icon packs: every app's logo in the theme's finish (gold, neon, frost, rose...) on one deliberate,
+consistent background made from the theme's own colours and material (velvet, brushed metal, frosted glass,
+wood, slate, paper grain...). No wallpaper crops: every icon in a pack shares the same backdrop.
 Output: Resources/IconPacks/<theme>/p/<app>.jpg (180 px).
 Run: python3 tools/iconpacks/make_photo_packs.py [theme ...]
 """
@@ -213,19 +212,56 @@ def crops(im, n, seed):
     return out
 
 
-def tile(crop, app, kind='white', acc=(255, 255, 255)):
-    bg = crop.resize((W, W), Image.LANCZOS)
-    bg = ImageEnhance.Contrast(ImageEnhance.Color(bg).enhance(1.12)).enhance(1.06)
-    a = np.array(bg, np.float32)
-    yy, xx = np.mgrid[0:W, 0:W] / W
-    lum = (a @ [0.299, 0.587, 0.114]).mean()
-    # dark wash behind the logo, stronger on bright photos so white always reads
+def _lum(c): return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255
+
+
+def backdrop(t, kind, acc):
+    """The one background every icon in the pack shares: a theme-coloured gradient in the theme's material."""
+    import cv2
+    pal = [hexrgb(h) for h in COL.get(t, {}).get('pal', ['1A1A1A'])]
+    dark = np.array(min(pal, key=_lum), np.float32); acc_a = np.array(acc, np.float32)
+    if _lum(dark) > 0.30: dark = acc_a * 0.32                       # light themes: deep shade of the accent
+    if kind == 'chalk': dark = np.array((38, 46, 42), np.float32)
+    if kind == 'frost': dark = dark * 0.4 + np.array((70, 100, 140), np.float32) * 0.6
+    if kind == 'carved': dark = dark * 0.35 + np.array((150, 108, 66), np.float32) * 0.65   # light wood so the carving reads
+    k = 1.0 if kind in ('carved', 'frost', 'chalk') else 0.62
+    top = np.clip((dark * 0.8 + acc_a * 0.2) * k + 14, 0, 255); bot = dark * 0.42 * k / 0.62 if kind in ('carved', 'frost', 'chalk') else dark * 0.36
+    rng = np.random.default_rng(zlib.crc32(t.encode()))
+    yy, xx = np.mgrid[0:W, 0:W].astype(np.float32) / W
+    a = top[None, None] * (1 - yy[..., None]) + bot[None, None] * yy[..., None]
+    n = lambda sx, sy: cv2.GaussianBlur(rng.normal(0, 1, (W, W)).astype(np.float32), (0, 0), sigmaX=sx, sigmaY=sy)
+    if kind in ('gold', 'chrome'):            # brushed metal
+        a *= (1 + 0.05 * n(30, 0.6) * 3)[..., None]
+    elif kind == 'rose':                     # velvet: soft pile + sheen sweeping from the top left
+        a *= (1 + 0.035 * n(1.2, 1.2) * 3 + 0.08 * np.exp(-((xx + yy - 0.55) / 0.22) ** 2))[..., None]
+    elif kind == 'frost':                    # frosted glass with faint ice crystals
+        a = a * 0.85 + 255 * 0.08; a *= (1 + 0.06 * n(2.5, 2.5) * 3)[..., None]
+    elif kind == 'carved':                   # wood
+        a *= (1 + 0.07 * np.sin(n(60, 2) * 18 + xx * 6))[..., None]
+    elif kind == 'chalk':                    # slate with old chalk smudges
+        a = a + (np.clip(n(18, 18) * 4, 0, 1) * 10)[..., None]
+    elif kind == 'pixel':                    # faint pixel grid
+        g = ((np.mgrid[0:W, 0:W][0] % 16 == 0) | (np.mgrid[0:W, 0:W][1] % 16 == 0)).astype(np.float32)
+        a *= (1 - 0.10 * g)[..., None]
+    elif kind == 'comic':                    # halftone dots in the accent
+        dots = (((np.mgrid[0:W, 0:W][1] % 14 - 7) ** 2 + (np.mgrid[0:W, 0:W][0] % 14 - 7) ** 2) < 10).astype(np.float32)
+        a = a * (1 - 0.18 * dots[..., None]) + acc_a * 0.18 * dots[..., None]
+    a *= (1 + 0.025 * rng.normal(0, 1, (W, W)))[..., None]   # fine grain
     r = np.sqrt((xx - .5) ** 2 + (yy - .5) ** 2)
-    wash = np.clip(1 - r / 0.55, 0, 1) ** 1.6 * (0.30 + 0.35 * max(0, (lum - 90) / 165))
-    if kind == 'lights': wash = np.clip(1 - r / 0.62, 0, 1) ** 1.4 * 0.55
-    a *= (1 - wash)[..., None]
-    a *= (1 - 0.18 * np.clip((r - .45) / .3, 0, 1))[..., None]          # light vignette
-    bg = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
+    glow = np.clip(1 - r / 0.5, 0, 1) ** 2 * (0.30 if kind in ('neon', 'ember', 'lights', 'holo') else 0.16)
+    a = a * (1 - glow[..., None]) + acc_a * glow[..., None]                   # soft accent glow behind the logo
+    a *= (1 - 0.25 * np.clip((r - .42) / .3, 0, 1))[..., None]                # vignette
+    if t == 'goldRush':                      # Money talks: one fixed close-up of a real bill, deep green, behind every icon
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'arttiles')); import fetch
+        bill = Image.open(fetch.path('File:US one dollar bill, obverse, series 2009.jpg')).convert('RGB')
+        w, h = bill.size; c = bill.crop((int(w * 0.40), int(h * 0.18), int(w * 0.40) + int(h * 0.64), int(h * 0.82))).resize((W, W), Image.LANCZOS)
+        b = np.array(ImageEnhance.Color(c).enhance(1.3), np.float32) * 0.42
+        a = a * 0.35 + b * 0.65
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def tile(back, app, kind='white', acc=(255, 255, 255)):
+    bg = back.convert('RGBA')
     g = int(W * 0.50); m = glyph_src(app).resize((g, g), Image.LANCZOS)
     gm = Image.new('L', (W, W), 0); gm.paste(m, ((W - g) // 2, (W - g) // 2))
     sh = gm.filter(ImageFilter.GaussianBlur(9)).point(lambda v: int(v * 0.75))
@@ -243,17 +279,13 @@ def tile(crop, app, kind='white', acc=(255, 255, 255)):
 
 
 def build(t):
-    ims = pool(t)
-    if not ims: return 0
-    seed = zlib.crc32(t.encode())
-    per = -(-len(APPS) // len(ims))
-    windows = [c for i, im in enumerate(ims) for c in crops(im, per, seed + i)]
-    order = np.random.default_rng(seed).permutation(len(windows))
     out = os.path.join(OUT, t, 'p'); os.makedirs(out, exist_ok=True)
     kind = FINISH.get(t, 'white'); acc = hexrgb(COL.get(t, {}).get('acc', 'FFFFFF'))
-    for i, app in enumerate(APPS):
-        tile(windows[order[i % len(windows)]], app, kind, acc).save(os.path.join(out, app + '.jpg'), quality=78, optimize=True)
-    return len(APPS)
+    back = backdrop(t, kind, acc)
+    apps = sorted(set(APPS) | {f[:-4] for f in os.listdir(out) if f.endswith('.jpg')})
+    for app in apps:
+        tile(back, app, kind, acc).save(os.path.join(out, app + '.jpg'), quality=82, optimize=True)
+    return len(apps)
 
 
 if __name__ == '__main__':

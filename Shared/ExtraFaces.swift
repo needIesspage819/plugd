@@ -20,9 +20,6 @@ struct ClockFace: View {
                         Text(date, format: .dateTime.month(.abbreviated).day())
                             .font(.system(size: s * 0.2, weight: .bold, design: theme.fontDesign))
                             .foregroundStyle(.white)
-                        Text(theme.name.lowercased())
-                            .font(.system(size: s * 0.08, weight: .medium, design: .serif).italic())
-                            .foregroundStyle(.white.opacity(0.7))
                     }
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .shadow(color: .black.opacity(0.5), radius: 4)

@@ -10,6 +10,7 @@ struct MoreWidgets: WidgetBundle {
         ShelfWidget()
         DeskCalendarWidget()
         AlarmClockWidget()
+        CorkBoardWidget()
     }
 }
 
@@ -51,6 +52,19 @@ struct AlarmClockWidget: Widget {
         .configurationDisplayName("Alarm clock")
         .description("A twin-bell desk clock with your theme's photo on the dial. The hands keep time.")
         .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+struct CorkBoardWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdCorkBoard", intent: StickerIntent.self, provider: StickerProvider()) { e in
+            CorkBoardFace(theme: e.theme)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Cork board")
+        .description("A framed cork board with your theme's photos pinned and taped on it.")
+        .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
     }
 }

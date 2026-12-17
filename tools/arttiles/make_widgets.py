@@ -174,11 +174,9 @@ def make_c2(t, W=900, H=420):
                  'FFFFFF' if lum(under) < 0.45 else '111111')
     tx0 = 44 if left else W - int(W * 0.58); tx1 = int(W * 0.58) if left else W - 44
     big = len(lines) == 1
-    tl = text_layer((W, H), lines, fname, textc, (tx0, 64 if big else 54, tx1, H - (104 if big else 90)), 'left' if left else 'right', 0.7)
-    nm = spec_name(t).upper()
-    sub = text_layer((W, H), [nm], 'bebas', 'FFFFFF', (tx0, H - 70, tx1, H - 40) if left else (tx0, H - 70, tx1, H - 40), 'left' if left else 'right', 0.5)
-    if ' '.join(lines).upper().replace('.', '') == nm: return rounded(compose(bg, tl), int(H * 0.16))
-    return rounded(compose(bg, tl, sub), int(H * 0.16))
+    # big text only: no small theme-name caption under it (user, Dec 17)
+    tl = text_layer((W, H), lines, fname, textc, (tx0, 64 if big else 54, tx1, H - (64 if big else 54)), 'left' if left else 'right', 0.7)
+    return rounded(compose(bg, tl), int(H * 0.16))
 
 NAMES = {}
 def spec_name(t):

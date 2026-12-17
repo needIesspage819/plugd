@@ -123,9 +123,6 @@ struct ArtFace: View {
             Spacer()
             Text(date, style: .time)
                 .font(.system(size: 30, weight: .bold, design: theme.fontDesign))
-            Text(theme.name)
-                .font(.system(size: 12, weight: .semibold, design: theme.fontDesign))
-                .opacity(0.85)
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.35), radius: 6)
