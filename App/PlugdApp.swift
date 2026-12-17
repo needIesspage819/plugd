@@ -14,6 +14,7 @@ struct PlugdApp: App {
                 .onOpenURL { url in
                     switch url.host {
                     case "charge": app.showCharging = true
+                    case "wallset": NotificationCenter.default.post(name: .plugdWallpaperSet, object: nil)
                     case "theme":
                         if let t = PlugdTheme.fromShareURL(url) {
                             app.saveCustomTheme(t); app.apply(t); app.tab = .themes
@@ -26,7 +27,7 @@ struct PlugdApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .plugdShowCharging)) { _ in app.showCharging = true }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { syncCharging(opening: true); ProfileServer.shared.resumeIfNeeded() }
+                    if phase == .active { syncCharging(opening: true); ProfileServer.shared.resumeIfNeeded(); InstalledApps.refresh() }
                 }
                 .onChange(of: battery.isCharging) { _, _ in syncCharging(opening: false) }
                 .onChange(of: battery.level) { _, _ in updateActivity() }

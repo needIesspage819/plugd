@@ -151,7 +151,12 @@ struct ThemedIcon: View {
 
     var body: some View {
         let s = style ?? theme.iconStyle
-        if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {
+        if app.id == "plugd", custom == nil, let logo = UIImage(named: "PlugdAppIcon") {
+            // Plugd always keeps its own logo, in every theme.
+            Image(uiImage: logo).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+        } else if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {
             Image(uiImage: packed).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
@@ -426,7 +431,15 @@ final class IconStore: ObservableObject {
 
     func app(_ id: String) -> CatalogApp? { allApps.first { $0.id == id } }
 
-    var selectedApps: [CatalogApp] { saved.selected.compactMap { app($0) } }
+    /// Picked apps that are on this phone. Apps iOS says are missing are skipped, so no dead icons.
+    var selectedApps: [CatalogApp] {
+        saved.selected.compactMap { app($0) }.filter { Snapshot.isOn || !InstalledApps.isMissing($0) }
+    }
+
+    /// Picked apps that aren't on this phone (left out of the icon pack).
+    var missingApps: [CatalogApp] {
+        Snapshot.isOn ? [] : saved.selected.compactMap { app($0) }.filter { InstalledApps.isMissing($0) }
+    }
 
     func isSelected(_ id: String) -> Bool { saved.selected.contains(id) }
 

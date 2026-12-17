@@ -16,6 +16,11 @@ struct ApplyAllSheet: View {
     @State private var progress = 0.0
     @State private var note = ""
     @State private var error: String?
+    @State private var guide: Guide?
+    @State private var autoWall = AutoSetup.shortcutReady
+    @State private var waitingForWall = false
+
+    enum Guide: String, Identifiable { case wallpaper, icons, widgets; var id: String { rawValue } }
 
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
@@ -34,12 +39,18 @@ struct ApplyAllSheet: View {
 
                         VStack(alignment: .leading, spacing: 12) {
                             row(done: stage > 0, "Theme set in Plugd", "Charging screen, widgets and app colors.")
-                            row(done: stage == 2, "Wallpaper saved to Photos", hasObject ? "Plus the floating object Lock Screen and a Live Photo if on." : "Plus a Live Photo version if on.")
+                            row(done: stage == 2, autoWall ? "Wallpaper set by your shortcut" : "Wallpaper saved to Photos",
+                                autoWall ? "Home and Lock Screen, no taps." : (hasObject ? "Plus the floating object Lock Screen and a Live Photo if on." : "Plus a Live Photo version if on."))
                             row(done: stage == 2, "\(apps.count) icons ready to install", "Opens Apple's installer in Safari.")
                         }
                         .padding(16)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
 
+                        Toggle(isOn: $autoWall) {
+                            Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays")
+                        }
+                        .tint(t.accent)
+                        .onChange(of: autoWall) { _, v in if v && !AutoSetup.shortcutReady { guide = .wallpaper; autoWall = false } }
                         Toggle(isOn: $includeLive) {
                             Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto")
                         }
@@ -67,6 +78,17 @@ struct ApplyAllSheet: View {
                         .buttonStyle(PrimaryButtonStyle(theme: t))
                         .disabled(stage == 1)
 
+                        HStack(spacing: 10) {
+                            guideButton("Auto wallpaper", "wand.and.rays", .wallpaper, t)
+                            guideButton("No-prompt icons", "app.badge.checkmark", .icons, t)
+                            guideButton("Widgets", "square.grid.2x2", .widgets, t)
+                        }
+
+                        if !store.missingApps.isEmpty {
+                            Text("Skipped \(store.missingApps.count) apps that aren't on this phone: \(store.missingApps.prefix(4).map { $0.name }.joined(separator: ", "))\(store.missingApps.count > 4 ? "…" : "").")
+                                .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                        }
+
                         promptsCard(t)
                     }
                     .foregroundStyle(.white)
@@ -74,8 +96,33 @@ struct ApplyAllSheet: View {
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .sheet(item: $guide, onDismiss: { autoWall = AutoSetup.shortcutReady }) { g in
+                switch g {
+                case .wallpaper: WallpaperShortcutSheet(theme: theme)
+                case .icons: ShortcutIconsSheet(theme: theme)
+                case .widgets: WidgetGuideSheet(theme: theme)
+                }
+            }
         }
         .preferredColorScheme(.dark)
+        .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { _ in
+            guard waitingForWall else { return }
+            waitingForWall = false
+            note = "Wallpaper set. Opening icon installer…"
+            openInstaller()
+        }
+    }
+
+    private func guideButton(_ title: String, _ symbol: String, _ g: Guide, _ t: PlugdTheme) -> some View {
+        Button { guide = g } label: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.09)))
+        }
+        .buttonStyle(PressStyle())
     }
 
     private func row(done: Bool, _ title: String, _ sub: String) -> some View {
@@ -124,9 +171,10 @@ struct ApplyAllSheet: View {
         app.apply(theme)
         if photoIcons, IconPack.hasPhotos(theme) { store.saved.style = .photo }
         if store.selectedApps.isEmpty { for a in apps { store.toggle(a.id) } }
+        AutoSetup.target(theme)
         Task {
             note = "Saving wallpaper…"
-            _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+            if !autoWall { _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
             if objectLock, hasObject {
                 note = "Saving floating object Lock Screen…"
                 _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
@@ -139,10 +187,18 @@ struct ApplyAllSheet: View {
                     try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto, object: objectLock && hasObject) { p in progress = 0.2 + p * 0.7 }
                 } catch { self.error = error.localizedDescription }
             }
-            progress = 1; note = "Opening icon installer…"
+            progress = 1
             stage = 2
             Haptics.success()
-            openInstaller()
+            if autoWall {
+                // The shortcut sets the wallpaper, brings you back, then the icon installer opens.
+                note = "Setting wallpaper…"
+                waitingForWall = true
+                openURL(AutoSetup.runURL)
+            } else {
+                note = "Opening icon installer…"
+                openInstaller()
+            }
         }
     }
 

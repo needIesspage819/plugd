@@ -112,6 +112,10 @@ struct IconsView: View {
             Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
             Spacer()
             Menu {
+                Button("Pick apps on this phone") {
+                    InstalledApps.refresh()
+                    store.saved.selected = store.allApps.filter { InstalledApps.check($0) == true }.map { $0.id }
+                }
                 Button("Pick popular apps") {
                     store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id }
                 }
@@ -169,13 +173,14 @@ struct IconsView: View {
         return LazyVGrid(columns: columns, spacing: 18) {
             ForEach(apps) { app in
                 let picked = store.isSelected(app.id)
+                let missing = InstalledApps.isMissing(app)
                 Button {
                     Haptics.select()
                     withAnimation(.spring(duration: 0.25)) { store.toggle(app.id) }
                 } label: {
                     VStack(spacing: 6) {
                         ThemedIcon(app: app, theme: theme, style: style, size: 62, custom: store.photos[app.id], monogram: store.saved.monogram)
-                            .opacity(picked ? 1 : 0.55)
+                            .opacity(missing ? 0.3 : (picked ? 1 : 0.55))
                             .overlay(alignment: .topTrailing) {
                                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 20, weight: .bold))
@@ -183,9 +188,9 @@ struct IconsView: View {
                                     .background(Circle().fill(theme.c0).padding(2))
                                     .offset(x: 6, y: -6)
                             }
-                        Text(store.label(for: app))
+                        Text(missing ? "Not on phone" : store.label(for: app))
                             .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
-                            .foregroundStyle(theme.ink.opacity(picked ? 0.95 : 0.6))
+                            .foregroundStyle(theme.ink.opacity(missing ? 0.4 : (picked ? 0.95 : 0.6)))
                             .lineLimit(1)
                     }
                 }
@@ -244,6 +249,8 @@ struct IconExportSheet: View {
     @State private var building = false
     @State private var fullScreen = false
     @State private var error: String?
+    @State private var showShortcutIcons = false
+    @State private var showWidgets = false
 
     private var theme: PlugdTheme { state.theme }
 
@@ -296,6 +303,22 @@ struct IconExportSheet: View {
                             .buttonStyle(SecondaryButtonStyle(theme: theme))
                         }
 
+                        if !store.missingApps.isEmpty {
+                            Text("Left out \(store.missingApps.count) apps that aren't on this phone.")
+                                .font(.footnote).foregroundStyle(theme.inkSoft)
+                        }
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Hate the \"Open this app?\" box?").font(.headline).foregroundStyle(theme.ink)
+                            Text("iOS always asks for profile icons. Shortcuts icons open the app straight away, but each one is added by hand.")
+                                .font(.footnote).foregroundStyle(theme.inkSoft)
+                            Button { showShortcutIcons = true } label: { Label("Make no-prompt icons", systemImage: "app.badge.checkmark") }
+                                .buttonStyle(SecondaryButtonStyle(theme: theme))
+                            Button { showWidgets = true } label: { Label("How to add the widgets", systemImage: "square.grid.2x2") }
+                                .buttonStyle(SecondaryButtonStyle(theme: theme))
+                        }
+                        .card(theme)
+
                         Text("To remove these icons later: Settings > General > VPN & Device Management > Plugd profile > Remove. Your real apps stay.")
                             .font(.footnote)
                             .foregroundStyle(theme.inkSoft)
@@ -310,6 +333,8 @@ struct IconExportSheet: View {
         .tint(theme.accent)
         .presentationDragIndicator(.visible)
         .onAppear { prepare() }
+        .sheet(isPresented: $showShortcutIcons) { ShortcutIconsSheet(theme: theme) }
+        .sheet(isPresented: $showWidgets) { WidgetGuideSheet(theme: theme) }
     }
 
     private func step(_ n: Int, _ text: String) -> some View {

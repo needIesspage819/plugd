@@ -540,7 +540,12 @@ def build(theme, apps=None):
     out = os.path.join(OUT, theme); os.makedirs(out, exist_ok=True)
     apps = apps or APPS
     for a in apps:
+        if a == 'plugd':  # always keep the real Plugd logo
+            Image.open(LOGO).convert('RGB').resize((180, 180), Image.LANCZOS).save(os.path.join(out, 'plugd.jpg'), quality=92)
+            continue
         fn(a, p).save(os.path.join(out, a + '.jpg'), quality=86, optimize=True)
+
+LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'App', 'Assets.xcassets', 'AppIcon.appiconset', 'icon-1024.png')
 
 # Starter and popular apps; the rest fall back to the in-app engine.
 APPS = sorted(set(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apps.txt')).read().split()))

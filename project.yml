@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.6.84"
+    MARKETING_VERSION: "0.6.85"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -55,6 +55,57 @@ targets:
         NSPhotoLibraryAddUsageDescription: Plugd saves wallpapers to your Photos.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        LSApplicationQueriesSchemes:
+          - instagram
+          - snssdk1233
+          - snapchat
+          - twitter
+          - reddit
+          - pinterest
+          - twitch
+          - whatsapp
+          - discord
+          - youtube
+          - nflx
+          - spotify
+          - uber
+          - venmo
+          - googlechrome
+          - googlegmail
+          - roblox
+          - duolingo
+          - fb
+          - fb-messenger
+          - com.amazon.mobile.shopping
+          - doordash
+          - ubereats
+          - starbucks
+          - squarecash
+          - notion
+          - chatgpt
+          - claude
+          - google
+          - comgooglemaps
+          - minecraft
+          - capcut
+          - barcelona
+          - linkedin
+          - tumblr
+          - bereal
+          - bluesky
+          - lemon8
+          - tinder
+          - hinge
+          - bumble
+          - tg
+          - sgnl
+          - slack
+          - msteams
+          - zoomus
+          - groupme
+          - line
+          - weixin
+          - viber
         CFBundleURLTypes:
           - CFBundleURLName: com.plugd.app
             CFBundleURLSchemes:

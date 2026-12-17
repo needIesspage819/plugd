@@ -14,57 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  widgets16:
-    # Widgets built with Xcode 16, where the live clock-hand effect still exists. If this fails, the IPA
-    # keeps the Xcode 26 widgets (clocks still tick through the hand fonts, other motion is still).
-    runs-on: macos-15
-    timeout-minutes: 30
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Find an Xcode with the live clock effect
-        run: |
-          probe() {
-            X=$1
-            SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-path 2>/dev/null) || return 1
-            N=$(grep -l -r "clockHandRotationEffect" "$SDK/System/Library/Frameworks/SwiftUI.framework" 2>/dev/null | wc -l | tr -d ' ')
-            if DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK" tools/probe/clock.swift > probe.txt 2>&1; then
-              echo "PROBE $X files=$N : OK"; return 0
-            fi
-            echo "PROBE $X files=$N : FAIL $(grep -m1 error: probe.txt)"; return 1
-          }
-          FOUND=""
-          for X in $(ls -d /Applications/Xcode_1*.app | grep -v beta | sort -V); do
-            probe "$X" && FOUND=$X
-          done
-          [ -n "$FOUND" ] || { echo "::error title=Clock probe::No Xcode 16 here has the clock effect"; exit 1; }
-          echo "X16=$FOUND" >> $GITHUB_ENV
-          echo "::notice title=Clock probe::clock effect OK in $FOUND"
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Make Xcode project
-        run: xcodegen generate
-
-      - name: Build widgets with Xcode 16
-        run: |
-          tools/build_widgets_x16.sh "$X16" ${{ github.run_number }}
-          ditto -c -k --keepParent widgets-x16/PlugdWidgets.appex widgets-x16.zip
-
-      - name: Show errors
-        if: failure()
-        run: |
-          ERRS=$(grep -E "error:" x16.log | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -40)
-          MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\n','%0A'))")
-          echo "::error title=Xcode 16 widget errors::$MSG"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: widgets-x16
-          path: widgets-x16.zip
-
+  # Every Xcode 16.x lacks the clock effect (checked Dec 17), so live hands use the font clock.
   probe15:
     # Report only: does Xcode 15 (iOS 17 SDK) still have the clock effect?
     runs-on: macos-14
@@ -83,8 +33,6 @@ jobs:
           done
 
   build:
-    needs: widgets16
-    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
