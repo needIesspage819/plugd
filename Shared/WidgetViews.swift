@@ -135,46 +135,81 @@ struct ChargeLockFace: View {
     let theme: PlugdTheme
     let state: ChargeAttributes.ContentState
 
+    private var pct: Int { Int((state.level * 100).rounded()) }
+    private var span: ClosedRange<Date> { state.fillStart...max(state.fullAt, state.fillStart.addingTimeInterval(1)) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Label("Plugd", systemImage: "bolt.fill")
-                    .font(.system(size: 13, weight: .bold, design: theme.fontDesign))
+        VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.55), .clear], center: .center, startRadius: 2, endRadius: 40))
+                    if let img = Cutouts.image(theme, 1) ?? Cutouts.image(theme, 3) {
+                        Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                            .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
+                    } else {
+                        Image(systemName: "bolt.fill").font(.system(size: 30, weight: .bold)).foregroundStyle(theme.accent)
+                    }
+                }
+                .frame(width: 68, height: 68)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Image(systemName: state.isCharging ? "bolt.fill" : "bolt.slash.fill")
+                        Text(state.isCharging ? state.speed + " charge" : "Not charging")
+                    }
+                    .font(.system(size: 11, weight: .bold, design: theme.fontDesign))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(theme.accent.opacity(0.22)))
                     .foregroundStyle(theme.accent)
-                Spacer()
-                Text(state.speed + " charge")
-                    .font(.system(size: 12, weight: .semibold, design: theme.fontDesign))
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            HStack(alignment: .lastTextBaseline) {
-                Text("\(Int((state.level * 100).rounded()))%")
-                    .font(.system(size: 40, weight: .bold, design: theme.fontDesign))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text("at \(state.updatedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 12, design: theme.fontDesign))
-                    .foregroundStyle(.white.opacity(0.6))
-                Spacer()
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("Full in")
-                        .font(.system(size: 12, design: theme.fontDesign))
-                        .foregroundStyle(.white.opacity(0.6))
-                    Text(timerInterval: state.updatedAt...max(state.fullAt, state.updatedAt.addingTimeInterval(1)), countsDown: true)
-                        .font(.system(size: 22, weight: .bold, design: theme.fontDesign))
-                        .monospacedDigit()
-                        .foregroundStyle(theme.accent)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 110, alignment: .trailing)
+                    Text("\(pct)%")
+                        .font(.system(size: 42, weight: .heavy, design: theme.fontDesign))
+                        .monospacedDigit().foregroundStyle(.white)
+                        .shadow(color: theme.accent.opacity(0.6), radius: 8)
+                    if state.isCharging {
+                        (Text("Full at ") + Text(state.fullAt, style: .time))
+                            .font(.system(size: 12, weight: .medium, design: theme.fontDesign))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                Spacer(minLength: 0)
+                if state.isCharging {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("Full in")
+                            .font(.system(size: 11, weight: .semibold, design: theme.fontDesign))
+                            .foregroundStyle(.white.opacity(0.6))
+                        Text(timerInterval: state.updatedAt...max(state.fullAt, state.updatedAt.addingTimeInterval(1)), countsDown: true)
+                            .font(.system(size: 24, weight: .bold, design: theme.fontDesign))
+                            .monospacedDigit()
+                            .foregroundStyle(theme.accent)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 110, alignment: .trailing)
+                    }
                 }
             }
-            ProgressView(timerInterval: state.fillStart...max(state.fullAt, state.fillStart.addingTimeInterval(1)), countsDown: false) {
+            ProgressView(timerInterval: span, countsDown: false) {
                 EmptyView()
             } currentValueLabel: {
                 EmptyView()
             }
             .progressViewStyle(.linear)
-            .tint(theme.accent)
+            .tint(LinearGradient(colors: [Color(hex: theme.palette.last ?? theme.accentHex), theme.accent], startPoint: .leading, endPoint: .trailing))
+            .scaleEffect(x: 1, y: 1.6, anchor: .center)
         }
-        .padding(16)
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .background(
+            LinearGradient(colors: [Color(hex: theme.palette.first ?? "000000").opacity(0.55), .black.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(theme.accent.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// Small theme object for the Dynamic Island.
+struct ChargeIslandIcon: View {
+    let theme: PlugdTheme
+    var body: some View {
+        if let img = Cutouts.image(theme, 1) {
+            Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+        } else {
+            Image(systemName: "bolt.fill").foregroundStyle(theme.accent)
+        }
     }
 }
