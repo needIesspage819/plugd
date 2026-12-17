@@ -67,9 +67,6 @@ def turntable(t):
     g = np.array(sleeve, np.float32); yy = np.linspace(0, 1, sl)[:, None]
     g[..., :3] *= (1 - 0.35 * np.clip((yy - 0.62) / 0.38, 0, 1))[..., None]
     sleeve = Image.fromarray(g.clip(0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(sleeve); f = font('bebas', 40); name = spec_name(t).upper()
-    d.text((22, sl - 58), name, font=f, fill=(255, 255, 255, 235))
-    d.rectangle((22, sl - 14, 22 + min(sl - 44, 18 * len(name)), sl - 11), fill=tuple(acc) + (255,))
     edge = Image.new('L', (sl, sl), 0); ImageDraw.Draw(edge).rectangle((0, 0, sl - 1, sl - 1), outline=90, width=3)
     el = Image.new('RGBA', (sl, sl), (255, 255, 255, 0)); el.putalpha(edge); sleeve.alpha_composite(el)
     sleeve = soft_shadow(sleeve.rotate(-5, Image.BICUBIC, expand=True), op=150, blur=10, off=(8, 12))

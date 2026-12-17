@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cutlib import _plastic, hx, polaroid, drop_shadow
 from tiles import font
 import spec
-from make_widgets import photo, COL, seed, OUT, spec_name, P
+from make_widgets import photo, COL, seed, OUT, spec_name, P, mood
 
 S = 1024
 
@@ -93,7 +93,7 @@ def board(t):
     # note card with the theme name, handwritten
     note = Image.new('RGBA', (300, 150), (255, 246, 170, 255)); nd = ImageDraw.Draw(note)
     na = np.array(note, np.float32); na[..., :3] *= np.linspace(1.0, 0.9, 150)[:, None, None]; note = Image.fromarray(na.astype(np.uint8)); nd = ImageDraw.Draw(note)
-    title = spec_name(t).lower(); f = font('caveat', 64)
+    title = mood(t); f = font('caveat', 64)
     while nd.textlength(title, font=f) > 260 and f.size > 30: f = font('caveat', f.size - 4)
     nd.text((150, 70), title, font=f, fill=(46, 40, 90), anchor='mm')
     nd.line((40, 112, 260, 112), fill=(46, 40, 90), width=3)

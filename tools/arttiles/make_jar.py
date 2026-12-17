@@ -18,7 +18,14 @@ def jar_pair(t):
     full = mason_jar(full_ph, lid=lid, tilt=0, seed=seed(t), sparks=True)
     e = full_ph.convert('RGB').filter(ImageFilter.GaussianBlur(40))
     e = ImageEnhance.Color(e).enhance(0.25); e = ImageEnhance.Brightness(e).enhance(0.42)
-    empty = mason_jar(e, lid=lid, tilt=0, seed=seed(t), sparks=False)
+    empty = mason_jar(Image.new('RGB', (64, 64), (118, 124, 128)), lid=lid, tilt=0, seed=seed(t), sparks=False)
+    # clear glass: let the wallpaper show through the body, keep the streaks, rim and base opaque
+    em = np.array(empty, np.float32); lum = em[..., :3].mean(2)
+    k = 0.30 + 0.70 * np.clip((lum - 128) / 70, 0, 1)
+    rows = np.arange(em.shape[0])[:, None] >= int(em.shape[0] * 0.235)
+    em[..., 3] = np.where(rows, em[..., 3] * k, em[..., 3])
+    em[..., :3] = np.where(rows[..., None], em[..., :3] * 1.08, em[..., :3])
+    empty = Image.fromarray(em.clip(0, 255).astype(np.uint8), 'RGBA')
     return empty, full
 
 

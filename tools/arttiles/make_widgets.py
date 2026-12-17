@@ -49,10 +49,10 @@ def make_c1(t):
             p_, c_, s_ = WINDOW[t]; return window_view(im, paint=p_, curtain=c_, snow=s_, seed=seed(t))
         if t in FRAME:
             m_, w_ = FRAME[t]; return gilt_frame(im, metal=m_, wood=w_, seed=seed(t), tilt=[-3, 2, 0, 3, -2][seed(t) % 5])
-        if t in TAROT: return tarot_card(im, spec_name(t), font('bebas', 40), seed=seed(t), tilt=tilt // 2, num=['XIII', 'XV', 'XVIII'][seed(t) % 3])
+        if t in TAROT: return tarot_card(im, mood(t).upper(), font('bebas', 40), seed=seed(t), tilt=tilt // 2, num=['XIII', 'XV', 'XVIII'][seed(t) % 3])
         if t in LAPTOP: return laptop(im, code=LAPTOP[t], seed=seed(t), shell={'gruvbox': (88, 80, 70), 'solarized': (30, 70, 84), 'catppuccin': (176, 170, 190), 'tokyoNight': (44, 46, 66)}.get(t, (58, 60, 66)), tilt=[-3, 2, 0, -2, 3][seed(t) % 5])
         if t in STAMP:
-            return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
+            return stamp(im, mood(t).upper(), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
         if t in PIN:
             c = COL.get(t, {}); return pin(im, rim=min(c.get('pal', ['1A1A1A']), key=lum))
         if t in GLOBE:
@@ -74,7 +74,7 @@ def make_c1(t):
         if t == 'campfire': return mason_jar(im, seed=seed(t))
         if t in FILM: return film_strip2(im, tilt=tilt)
         if t in CARD:
-            return holo_card(im, spec_name(t), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
+            return holo_card(im, mood(t).upper(), font('bebas', 36), font('bebas', 22), sub=cap, tilt=tilt, seed=seed(t) % 7, num=f'{list(spec.S).index(t) + 1:03d}/{len(spec.S):03d}')
         if t == 'chalkboard': return slate(im, None, None)
         if t == 'sketchbook': return notebook(im, cap, font('caveat', 40))
         if t == 'rosePineDawn': return gift_tag(im, cap, font('caveat', 40), col=(246, 222, 214))
@@ -118,7 +118,7 @@ def alt_look(t, salt='c3', pick_photo=0, skip=()):
     if pick == 'window': return window_view(im, paint=[(244, 242, 236), (40, 36, 34), (120, 80, 50), (70, 90, 80)][seed(t) % 4], seed=seed(t))
     if pick == 'jar': return mason_jar(im, seed=seed(t), sparks=False)
     if pick == 'lantern': return paper_lantern(im, glow=hx(acc), seed=seed(t))
-    if pick == 'stamp': return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
+    if pick == 'stamp': return stamp(im, mood(t).upper(), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
     return polaroid(im, cap, font('caveat', 50), tilt=tilt)
 alt_look.last = None
 
@@ -179,6 +179,13 @@ def make_c2(t, W=900, H=420):
     return rounded(compose(bg, tl), int(H * 0.16))
 
 NAMES = {}
+# Short handwritten mood word per theme, used on objects instead of the theme name (no name labels on widgets).
+MOOD = {'alpine': 'fresh air', 'arcade': 'insert coin', 'arctic': 'stay frosty', 'auraFarm': 'main character', 'blockBuilder': 'build it', 'bloom': 'in bloom', 'borealis': 'look up', 'brainrot': 'no thoughts', 'campfire': 'cozy night', 'candyCane': 'sweet', 'candyPop': 'sugar rush', 'carbon': 'lock in', 'catppuccin': 'soft hours', 'catppuccinLatte': 'slow morning', 'chalkboard': 'class is in', 'cherryBlossom': 'spring', 'citySnow': 'first snow', 'countdown': 'almost', 'crush': 'xoxo', 'cyberRed': 'overdrive', 'deepSpace': 'drift', 'desertNight': 'quiet sky', 'dracula': 'after dark', 'ember': 'warm', 'espresso': 'one more cup', 'everforest': 'wander', 'evergreen': 'deck the halls', 'forest': 'breathe', 'frostbite': 'chill', 'gingerbread': 'bake day', 'goldRush': 'money talks', 'goldenHour': 'glow', 'gruvbox': 'retro', 'handheldGreen': 'press start', 'harvest': 'gather', 'haunt': 'boo', 'heroSplash': 'kapow', 'hotCocoa': 'marshmallows', 'jellyfish': 'float', 'kanagawa': 'the wave', 'koiPond': 'calm', 'lavaLamp': 'groovy', 'lavenderHaze': 'dreamy', 'lightTrails': 'full speed', 'loveLetter': 'with love', 'maple': 'crisp', 'matcha': 'matcha time', 'midnightGlass': 'night shift', 'milkyWay': 'stargaze', 'monoNoir': 'noir', 'neonVolt': 'charged', 'nightOwl': 'up late', 'nord': 'north', 'northPole': 'nice list', 'oceanDeep': 'dive', 'oneDark': 'focus', 'paperWhite': 'simple', 'pixelQuest': 'level up', 'poolDay': 'cannonball', 'popArt': 'pop', 'pumpkinNight': 'trick or treat', 'rainforest': 'wild', 'rainyDay': 'stay in', 'rosePine': 'slow down', 'rosePineDawn': 'soft light', 'sakuraNight': 'hanami', 'silentNight': 'all is calm', 'sketchbook': 'doodle', 'skiLodge': 'apres ski', 'solarized': 'sunny', 'stickerBomb': 'stick it', 'sunsetDrive': 'cruise', 'synthwave84': 'rewind', 'thunder': 'storm', 'tokyoNeon': 'city lights', 'tokyoNight': 'midnight', 'toyBox': 'play', 'tropical': 'island time', 'twinkle': 'twinkle', 'vaporwave': 'aesthetic', 'villainHour': 'villain era', 'volcano': 'heat'}
+
+
+def mood(t): return MOOD.get(t, '')
+
+
 def spec_name(t):
     if not NAMES:
         import re

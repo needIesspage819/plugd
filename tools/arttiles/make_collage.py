@@ -67,7 +67,7 @@ def ticket(t, fname):
     for cx, cy in ((0, 0), (Wt, 0), (0, Ht), (Wt, Ht)): d.ellipse((cx - 26, cy - 26, cx + 26, cy + 26), fill=(0, 0, 0, 0))
     for y in range(14, Ht, 20): d.ellipse((Wt - 120 - 4, y - 4, Wt - 120 + 4, y + 4), fill=(0, 0, 0, 0))
     d.rectangle((18, 18, Wt - 140, Ht - 18), outline=acc + (255,), width=3)
-    name = mw.spec_name(t).upper()
+    name = mw.mood(t).upper()
     f = mw.font(fname, 56)
     while f.getbbox(name)[2] - f.getbbox(name)[0] > Wt - 190 and f.size > 20: f = mw.font(fname, f.size - 4)
     b = f.getbbox(name); d.text(((Wt - 120) / 2 - (b[2] - b[0]) / 2 - b[0], Ht / 2 - (b[3] - b[1]) / 2 - b[1] + 8), name, font=f, fill=acc)
