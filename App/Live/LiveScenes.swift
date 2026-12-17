@@ -6,6 +6,8 @@ struct LiveFrame: View {
     let scene: LiveScene
     let theme: PlugdTheme
     let t: Double
+    /// Float the theme's real object under the clock, bobbing gently (Live Lock Screen with object).
+    var object = false
 
     var body: some View {
         ZStack {
@@ -27,6 +29,20 @@ struct LiveFrame: View {
                     LiveDraw.draw(scene, theme: theme, t: t, ctx: &ctx, size: size)
                 }
             }
+            if object, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                GeometryReader { g in
+                    let w = g.size.width, h = g.size.height
+                    Ellipse().fill(.black.opacity(0.3)).frame(width: w * 0.45, height: w * 0.05).blur(radius: 10)
+                        .scaleEffect(1 - 0.08 * sin(t * 2.1))
+                        .position(x: w / 2, y: h * 0.69)
+                    Image(uiImage: obj).resizable().scaledToFit()
+                        .frame(maxWidth: w * 0.86, maxHeight: h * 0.42)
+                        .shadow(color: .black.opacity(0.4), radius: 16, y: 10)
+                        .rotationEffect(.degrees(2.5 * sin(t * 1.3)))
+                        .offset(y: -h * 0.012 * sin(t * 2.1))
+                        .position(x: w / 2, y: h * 0.46)
+                }
+            }
         }
     }
 }
@@ -37,11 +53,12 @@ struct LiveSceneView: View {
     let theme: PlugdTheme
     var fps: Double = 30
     var paused = false
+    var object = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / fps, paused: paused || phase != .active)) { tl in
-            LiveFrame(scene: scene, theme: theme, t: tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
+            LiveFrame(scene: scene, theme: theme, t: tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600), object: object)
         }
     }
 }

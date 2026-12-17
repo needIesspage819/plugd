@@ -65,13 +65,15 @@ struct LiveDetail: View {
     @State private var working = false
     @State private var progress = 0.0
     @State private var showHow = false
+    @State private var floatObject = true
 
+    private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var theme: PlugdTheme { ThemeLibrary.theme(id: themeID.isEmpty ? state.themeID : themeID, custom: state.customThemes) }
 
     var body: some View {
         let t = theme
         ZStack {
-            LiveSceneView(scene: scene, theme: t).ignoresSafeArea()
+            LiveSceneView(scene: scene, theme: t, object: floatObject && hasObject).ignoresSafeArea()
             if lockMode { LockScreenMock(theme: t) } else { HomeScreenMock(theme: t, showWallpaper: false) }
             VStack {
                 HStack {
@@ -99,6 +101,10 @@ struct LiveDetail: View {
                             }
                         }
                         .padding(.horizontal, 2)
+                    }
+                    if hasObject && !working {
+                        Toggle(isOn: $floatObject) { Label("Float \(t.name)'s object", systemImage: "cube.transparent") }
+                            .tint(t.accent).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                     }
                     if working {
                         VStack(spacing: 6) {
@@ -133,7 +139,7 @@ struct LiveDetail: View {
         working = true; progress = 0
         Task {
             do {
-                try await LiveExporter.export(scene, theme: theme, kind: kind) { p in progress = p }
+                try await LiveExporter.export(scene, theme: theme, kind: kind, object: floatObject && hasObject) { p in progress = p }
                 Haptics.success()
                 state.flash(kind == .livePhoto ? "Live Photo saved to Photos" : "Video saved to Photos")
             } catch {

@@ -15,7 +15,7 @@ enum LiveExporter {
     }
 
     /// Renders frames, writes a .mov (and a still for Live Photos) and saves to Photos.
-    static func export(_ scene: LiveScene, theme: PlugdTheme, kind: Kind, seconds: Double = 3,
+    static func export(_ scene: LiveScene, theme: PlugdTheme, kind: Kind, seconds: Double = 3, object: Bool = false,
                        progress: @escaping (Double) -> Void) async throws {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { throw Failure(message: "Plugd needs permission to add to Photos.") }
@@ -81,7 +81,7 @@ enum LiveExporter {
         let start = 1000.0
         for f in 0..<frames {
             let t = start + Double(f) / Double(fps)
-            let view = LiveFrame(scene: scene, theme: theme, t: t).frame(width: points.width, height: points.height)
+            let view = LiveFrame(scene: scene, theme: theme, t: t, object: object).frame(width: points.width, height: points.height)
             let r = ImageRenderer(content: view)
             r.scale = scale
             guard let cg = r.cgImage else { continue }

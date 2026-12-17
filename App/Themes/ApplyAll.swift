@@ -135,7 +135,7 @@ struct ApplyAllSheet: View {
             if includeLive {
                 note = "Making live Lock Screen…"
                 do {
-                    try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto) { p in progress = 0.2 + p * 0.7 }
+                    try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto, object: objectLock && hasObject) { p in progress = 0.2 + p * 0.7 }
                 } catch { self.error = error.localizedDescription }
             }
             progress = 1; note = "Opening icon installer…"
