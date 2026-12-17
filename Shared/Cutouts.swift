@@ -1385,18 +1385,23 @@ struct AlarmClockFace: View {
         if let img = Cutouts.image(theme, 6) {
             GeometryReader { g in
                 let s = min(g.size.width, g.size.height)
-                let cal = Calendar.current
-                let m = Double(cal.component(.minute, from: date))
-                let h = Double(cal.component(.hour, from: date) % 12) + m / 60
                 let r = s * 0.255
                 ZStack {
                     Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
-                    Group {
-                        hand(len: r * 0.52, w: r * 0.09).rotationEffect(.degrees(h * 30))
-                        hand(len: r * 0.76, w: r * 0.055).rotationEffect(.degrees(m * 6))
+                    ZStack {
+                        // Live hands: the system turns them, so the clock is always right and the second hand sweeps.
+                        hand(len: r * 0.52, w: r * 0.09).liveRotation(.hourHand)
+                        hand(len: r * 0.76, w: r * 0.055).liveRotation(.minuteHand)
+                        ZStack {
+                            Capsule().fill(theme.accent).frame(width: r * 0.025, height: r * 1.08).offset(y: -r * 0.3)
+                            Circle().fill(theme.accent).frame(width: r * 0.07).offset(y: -r * 0.62)
+                        }
+                        .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+                        .liveRotation(.secondHand)
                         Circle().fill(theme.accent).frame(width: r * 0.13)
                             .overlay(Circle().fill(.white).frame(width: r * 0.05))
                     }
+                    .frame(width: r * 2, height: r * 2)
                     .position(x: s / 2, y: s * 0.57)
                 }
                 .frame(width: s, height: s)
@@ -1431,13 +1436,41 @@ struct CorkBoardFace: View {
 /// Photo garland (medium widget): baked `_c8`, the theme's photos as instant prints pegged to a string of tiny lights.
 struct GarlandFace: View {
     let theme: PlugdTheme
+    /// The bulbs baked into `_c8`, as fractions of the 1024 x 480 picture (same sag curve as make_garland.py).
+    static let bulbs: [CGPoint] = [0.07, 0.29, 0.39, 0.61, 0.71, 0.93].map { x in
+        let u = x * 2 - 1
+        return CGPoint(x: x, y: (44 + 56 * (1 - u * u) + 10) / 480)
+    }
     var body: some View {
         if let img = Cutouts.image(theme, 8) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
+                .overlay {
+                    // Live twinkle: a little star of light turns on each bulb, each at its own pace.
+                    GeometryReader { g in
+                        ForEach(Array(Self.bulbs.enumerated()), id: \.offset) { i, b in
+                            glint(g.size.height, i).position(x: g.size.width * b.x, y: g.size.height * b.y)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             PhotoStackFace(theme: theme, date: .now)
         }
+    }
+}
+
+extension GarlandFace {
+    fileprivate func glint(_ h: CGFloat, _ i: Int) -> some View {
+        let arm = h * (i % 2 == 0 ? 0.11 : 0.085)
+        let ray = LinearGradient(colors: [.clear, .white.opacity(0.95), .clear], startPoint: .top, endPoint: .bottom)
+        return ZStack {
+            Capsule().fill(ray).frame(width: h * 0.007, height: arm)
+            Capsule().fill(ray).frame(width: h * 0.005, height: arm * 0.55).rotationEffect(.degrees(90))
+            Capsule().fill(ray).frame(width: h * 0.004, height: arm * 0.4).rotationEffect(.degrees(45)).opacity(0.7)
+        }
+        .shadow(color: theme.accent.opacity(0.8), radius: h * 0.01)
+        .liveRotation(.seconds([3.2, 4.6, 2.7, 5.1, 3.8, 4.1][i % 6]))
     }
 }
 
