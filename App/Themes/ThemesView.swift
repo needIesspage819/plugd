@@ -254,20 +254,25 @@ struct ThemeDetailView: View {
 
                     Color.clear.frame(height: 1).id("sections")
                     section("Icons", action: "See all") { app.apply(t, withChargeStyle: false); app.tab = .icons; dismiss() } content: {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
-                                ForEach(PreviewApps.list.prefix(16)) { a in
-                                    VStack(spacing: 5) {
-                                        ThemedIcon(app: a, theme: t, size: 56)
-                                        Text(a.name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).frame(width: 62)
-                                    }
-                                }
+                        VStack(alignment: .leading, spacing: 10) {
+                            iconRow(t, style: nil)
+                            if IconPack.hasPhotos(t) {
+                                Text("Or photo icons").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+                                iconRow(t, style: .photo)
                             }
                         }
                     }
                     section("Widgets", action: nil, run: {}) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
+                                if Cutouts.image(t, 1) != nil {
+                                    StickerFace(theme: t).frame(width: 130, height: 130)
+                                    if Cutouts.image(t, 3) != nil { StickerFace(theme: t, variant: 3).frame(width: 130, height: 130) }
+                                    if let tile = Cutouts.image(t, 2) {
+                                        Image(uiImage: tile).resizable().scaledToFill().frame(width: 276, height: 130)
+                                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    }
+                                }
                                 ThemeWidgetView(theme: t, kind: .art).frame(width: 130, height: 130)
                                 ThemeWidgetView(theme: t, kind: .wide).frame(width: 276, height: 130)
                                 ThemeWidgetView(theme: t, kind: .battery).frame(width: 130, height: 130)
@@ -333,6 +338,19 @@ struct ThemeDetailView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func iconRow(_ t: PlugdTheme, style: IconStyle?) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(PreviewApps.list.prefix(16)) { a in
+                    VStack(spacing: 5) {
+                        ThemedIcon(app: a, theme: t, style: style, size: 56)
+                        Text(a.name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).frame(width: 62)
+                    }
+                }
+            }
+        }
     }
 
     private func wallThumb<C: View>(_ label: String, @ViewBuilder _ art: () -> C) -> some View {
