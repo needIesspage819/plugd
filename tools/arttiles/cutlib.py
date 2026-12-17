@@ -313,6 +313,21 @@ def film_strip(photo, size=512, tilt=-8, frames=3):
     strip = strip.rotate(tilt, Image.BICUBIC, expand=True)
     return drop_shadow(strip, blur=0.03, off=0.025, op=0.55, size=size)
 
+def _bokeh(size, px, seed=0):
+    rng = np.random.default_rng(seed); W, H = size
+    c = px.mean(0) if len(px) else np.array([120, 120, 130.])
+    c = c * (150 / max(c.max(), 1)) if c.max() < 150 else c
+    yy = np.linspace(0, 1, H)[:, None, None]
+    img = (c * 0.25) * (1 - yy) + (c * 0.6) * yy + np.zeros((H, W, 3))
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
+    lay = Image.new('RGBA', size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    for _ in range(14):
+        r = int(rng.uniform(.04, .12) * W); x, y = rng.uniform(0, W), rng.uniform(H * .3, H)
+        col = tuple(int(min(255, v * 1.3 + 60)) for v in c) + (int(rng.uniform(40, 110)),)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=col)
+    im.alpha_composite(lay.filter(ImageFilter.GaussianBlur(6)))
+    return im.convert('RGB')
+
 def pop_out(photo, cut, border=6, radius=18, size=512, top_at=0.42, tilt=0, frame_col=(250, 250, 248), backdrop=None):
     """Pop-out frame: the real photo sits in a rounded frame and its subject breaks out over the top edge."""
     from PIL import ImageDraw
@@ -329,8 +344,10 @@ def pop_out(photo, cut, border=6, radius=18, size=512, top_at=0.42, tilt=0, fram
     m = Image.new('L', (CW, CH), 0); ImageDraw.Draw(m).rounded_rectangle((pad + fx0, pad + ft, pad + fx1, pad + fy1), radius, fill=255)
     ph = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
     bgpx = np.array(photo.convert('L'), np.float32)[ft:, fx0:fx1][al[ft:, fx0:fx1] < 40]
-    if backdrop is not None and bgpx.size and bgpx.std() < 32:   # flat studio backdrop: put a real scene behind instead
+    if backdrop is not None and bgpx.size and (bgpx.std() < 32):   # flat studio backdrop: put a real scene behind instead
         bd = ImageOps.fit(backdrop.convert('RGB'), photo.size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))
+        if np.array(bd.convert('L'), np.float32)[ft:, fx0:fx1].std() < 32:   # backdrop flat too: soft bokeh in the subject's colours
+            bd = _bokeh(photo.size, np.array(photo.convert('RGB'))[al > 200], seed=int(al.sum()) % 997)
         ph.paste(bd, (pad, pad))
     else:
         ph.paste(photo.convert('RGB'), (pad, pad))

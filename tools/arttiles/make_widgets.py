@@ -62,9 +62,27 @@ def wall_hero(name):
     al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)
     return sticker(Image.fromarray(np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8), 'RGBA'), border=12)
 
+def alt_look(t):
+    """A different object from the theme's other photo, in a style the first look doesn't use."""
+    src, m, cap, tile, *_ = spec.S[t]
+    others = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f[:-4] not in (src, tile)]
+    if not others: others = [f[:-4] for f in sorted(os.listdir(P)) if f.startswith(t + '_w') and f[:-4] != src]
+    if not others: return None
+    others.sort(key=lambda o: -np.array(photo(o).convert('L'), np.float32).std())
+    im = photo(others[0])
+    if np.array(im.convert('L'), np.float32).std() < 30: return None   # only plain photos left: keep the first look
+    tilt = [6, -5, 8, -7][seed(t) % 4]
+    first = 'stamp' if t in STAMP else 'pin' if t in PIN else 'globe' if t in GLOBE else 'card' if t in CARD else 'other'
+    pal = COL.get(t, {}).get('pal', ['1A1A1A'])
+    if first == 'stamp': return pin(im, rim=min(pal, key=lum))
+    if first in ('pin', 'card'): return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt)
+    if first == 'globe': return polaroid(im, cap, font('caveat', 50), tilt=tilt)
+    return stamp(im, spec_name(t), '26', font('bebas', 30), font('serif', 40), tilt=tilt) if seed(t) % 2 else pin(im, rim=min(pal, key=lum))
+
 def make_c3(t):
     """Second look. Pop-out: the real photo in a frame, its subject breaking out over the top."""
     if t == 'heroSplash': return wall_hero('heroSplash')
+    if spec.S[t][1] not in ('grab', 'grabr', 'stk', 'ink'): return alt_look(t)
     src, m, *_ = spec.S[t]; big = up(photo(src), 1.7)
     c = grab_cut(big, rect=(0.08, 0.08, 0.92, 0.92)) if m == 'grabr' else (ink_cut(big) if m == 'ink' else grab_cut(big))
     pal = COL.get(t, {}).get('pal', ['111111', 'FFFFFF']); fc = hx(max(pal, key=lum)) if lum(max(pal, key=lum)) > 0.7 else (246, 244, 238)
@@ -178,7 +196,7 @@ if __name__ == '__main__':
     for t in ids:
         make_c1(t).save(os.path.join(OUT, t + '_c1.webp'), 'WEBP', quality=84, method=5)
         pick_layout(t)(t).save(os.path.join(OUT, t + '_c2.webp'), 'WEBP', quality=84, method=5)
-        if spec.S[t][1] in ('grab', 'grabr', 'stk', 'ink'):
+        if True:
             c3 = make_c3(t)
             if c3 is not None: c3.save(os.path.join(OUT, t + '_c3.webp'), 'WEBP', quality=84, method=5)
         print(t, flush=True)
