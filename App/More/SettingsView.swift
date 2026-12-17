@@ -37,6 +37,7 @@ struct SettingsView: View {
                     row("Open Plugd on plug-in", "bolt.badge.automatic") { guide = .charging }
                     row("Charging wallpaper", "photo.on.rectangle.angled") { guide = .wallpaper }
                     row("Change theme on a schedule", "calendar.badge.clock") { guide = .theme }
+                    row("New wallpaper every day", "shuffle") { guide = .shuffle }
                 }
 
                 Section("Feel") {

@@ -41,6 +41,63 @@ struct SetThemeIntent: AppIntent {
     }
 }
 
+enum ShuffleLook: String, AppEnum {
+    case any, photo, scrapbook, object
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Look" }
+    static var caseDisplayRepresentations: [ShuffleLook: DisplayRepresentation] {
+        [.any: "Any", .photo: "Photo", .scrapbook: "Scrapbook", .object: "Floating object"]
+    }
+}
+
+enum ShufflePool: String, AppEnum {
+    case current, favorites, all
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Themes" }
+    static var caseDisplayRepresentations: [ShufflePool: DisplayRepresentation] {
+        [.current: "Current theme", .favorites: "My favorites", .all: "All themes"]
+    }
+}
+
+/// A fresh real-photo wallpaper each time, for a daily Shortcuts automation with Set Wallpaper.
+struct ShuffleWallpaperIntent: AppIntent {
+    static var title: LocalizedStringResource = "Shuffle Wallpaper"
+    static var description = IntentDescription("Gives back a different Plugd wallpaper each time: a theme photo, its scrapbook or its floating object.")
+
+    @Parameter(title: "Themes", default: .favorites) var pool: ShufflePool
+    @Parameter(title: "Look", default: .any) var look: ShuffleLook
+    @Parameter(title: "Also switch Plugd to that theme", default: false) var switchTheme: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let app = AppState.shared
+        var themes: [PlugdTheme]
+        switch pool {
+        case .current: themes = [app.theme]
+        case .favorites: themes = app.favorites.map { ThemeLibrary.theme(id: $0, custom: app.customThemes) }
+        case .all: themes = ThemeLibrary.all
+        }
+        if themes.isEmpty { themes = ThemeLibrary.all }
+        // every wallpaper each theme can make in the chosen look
+        var specs: [WallSpec] = []
+        for t in themes {
+            let walls = t.wallPhotos.count
+            let hasObject = Cutouts.image(t, 1) != nil
+            if look == .any || look == .photo { specs.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0)) }
+            if (look == .any || look == .scrapbook) && walls > 1 { specs.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1)) }
+            if (look == .any || look == .object) && hasObject { specs.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectDepth)) }
+        }
+        if specs.isEmpty { specs = [WallSpec(themeID: app.theme.id, style: app.theme.wallStyle, variant: 0)] }
+        // don't repeat the last pick
+        let lastKey = "plugd.shuffle.last"
+        let last = UserDefaults.standard.string(forKey: lastKey)
+        let choices = specs.count > 1 ? specs.filter { $0.id != last } : specs
+        let pick = choices.randomElement()!
+        UserDefaults.standard.set(pick.id, forKey: lastKey)
+        if switchTheme { app.themeID = pick.themeID }
+        guard let img = WallpaperMaker.image(pick), let data = img.pngData() else { throw PlugdIntentError.noImage }
+        return .result(value: IntentFile(data: data, filename: "plugd-shuffle.png", type: .png))
+    }
+}
+
 enum PlugdIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noImage
     var localizedStringResource: LocalizedStringResource { "Plugd couldn't draw the wallpaper." }
@@ -52,6 +109,8 @@ struct PlugdShortcuts: AppShortcutsProvider {
                     shortTitle: "Charging Screen", systemImageName: "bolt.fill")
         AppShortcut(intent: GetWallpaperIntent(), phrases: ["Get \(.applicationName) wallpaper"],
                     shortTitle: "Get Wallpaper", systemImageName: "photo")
+        AppShortcut(intent: ShuffleWallpaperIntent(), phrases: ["Shuffle \(.applicationName) wallpaper", "New \(.applicationName) wallpaper"],
+                    shortTitle: "Shuffle Wallpaper", systemImageName: "shuffle")
         AppShortcut(intent: SetThemeIntent(), phrases: ["Change \(.applicationName) theme"],
                     shortTitle: "Set Theme", systemImageName: "paintpalette")
     }

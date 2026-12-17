@@ -251,7 +251,7 @@ struct ChargeView: View {
 
 /// Step-by-step Shortcuts setup.
 struct AutomationGuide: View {
-    enum Kind { case charging, wallpaper, theme }
+    enum Kind { case charging, wallpaper, theme, shuffle }
     let kind: Kind
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
@@ -272,6 +272,11 @@ struct AutomationGuide: View {
             return [("calendar", "Open Shortcuts › Automation › +, pick Time of Day."),
                     ("paintpalette.fill", "Add Plugd › Set Theme and pick a theme."),
                     ("checkmark.seal.fill", "Your theme now changes by itself.")]
+        case .shuffle:
+            return [("sunrise.fill", "Open Shortcuts › Automation › +, pick Time of Day (say 7 AM), Run Immediately."),
+                    ("shuffle", "Add Plugd › Shuffle Wallpaper. Pick My favorites or All themes, and a look: photo, scrapbook or floating object."),
+                    ("iphone", "Add Set Wallpaper, use the result, turn off Show Preview."),
+                    ("checkmark.seal.fill", "You wake up to a new real-photo wallpaper every day, never the same one twice in a row.")]
         }
     }
 
@@ -302,7 +307,7 @@ struct AutomationGuide: View {
                 .padding(20)
             }
             .background(ScreenBackground(theme: t))
-            .navigationTitle(kind == .charging ? "Open on plug-in" : kind == .wallpaper ? "Charging wallpaper" : "Theme schedule")
+            .navigationTitle(kind == .charging ? "Open on plug-in" : kind == .wallpaper ? "Charging wallpaper" : kind == .shuffle ? "New wallpaper every day" : "Theme schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
