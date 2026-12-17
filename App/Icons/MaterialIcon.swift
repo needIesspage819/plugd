@@ -14,7 +14,9 @@ enum GlyphBank {
     static func image(_ app: CatalogApp) -> UIImage? {
         let k = app.id as NSString
         if let c = cache.object(forKey: k) { return c }
-        guard let u = Bundle.main.url(forResource: app.id, withExtension: "png", subdirectory: "Glyphs"),
+        // File names are plain ASCII ("Pokémon GO" -> pokemongo).
+        let file = app.id.folding(options: .diacriticInsensitive, locale: nil)
+        guard let u = Bundle.main.url(forResource: file, withExtension: "png", subdirectory: "Glyphs"),
               let img = UIImage(contentsOfFile: u.path) else { return nil }
         cache.setObject(img, forKey: k)
         return img

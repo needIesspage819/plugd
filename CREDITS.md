@@ -373,3 +373,5 @@ From Wikimedia Commons (found through Openverse). Free licenses: CC0, CC BY, CC 
 
 ## App logos
 App glyphs in Resources/Glyphs come from Simple Icons (https://simpleicons.org), CC0. Logos belong to their owners; used only to label each app's own shortcut.
+
+- Wordmark glyphs (brand names set in Anton, Bebas Neue, DM Serif Display, Pacifico, Righteous: SIL OFL; Liberation Sans: OFL) for apps with no Simple Icons logo. Personal use.
