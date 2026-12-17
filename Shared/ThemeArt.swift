@@ -17,6 +17,8 @@ struct SeededRandom {
 struct ThemeArt: View {
     /// Variant number for the Lock Screen wallpaper with the theme's floating object under the clock.
     static let objectLock = 9
+    /// Object placed high so iOS's Lock Screen depth effect can lift it over the clock.
+    static let objectDepth = 10
     let theme: PlugdTheme
     var style: WallStyle? = nil
     var variant: Int = 0
@@ -25,8 +27,8 @@ struct ThemeArt: View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
             ZStack {
-                if variant == ThemeArt.objectLock, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
-                    ObjectLockArt(theme: theme, object: obj, size: geo.size)
+                if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+                    ObjectLockArt(theme: theme, object: obj, size: geo.size, depth: variant == ThemeArt.objectDepth)
                 } else if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant) {
                     PhotoArt(image: img, theme: theme, variant: theme.wallPhotos.count > variant ? 0 : variant)
                 } else {
@@ -707,8 +709,10 @@ private struct ObjectLockArt: View {
     let theme: PlugdTheme
     let object: UIImage
     let size: CGSize
+    var depth = false
     var body: some View {
         let w = size.width, h = size.height
+        let cy = depth ? 0.45 : 0.63, mh = depth ? 0.44 : 0.4, mw = depth ? 0.92 : 0.8
         ZStack {
             if let bg = theme.wallPhoto(0) {
                 Image(uiImage: bg).resizable().scaledToFill().frame(width: w, height: h).clipped().blur(radius: 22)
@@ -719,14 +723,14 @@ private struct ObjectLockArt: View {
             Ellipse()
                 .fill(RadialGradient(colors: [theme.accent.opacity(0.55), .clear], center: .center, startRadius: 2, endRadius: w * 0.55))
                 .frame(width: w * 1.1, height: w * 0.9)
-                .position(x: w / 2, y: h * 0.63)
+                .position(x: w / 2, y: h * cy)
                 .blur(radius: 30)
             Ellipse().fill(.black.opacity(0.35)).frame(width: w * 0.5, height: w * 0.06).blur(radius: 12)
-                .position(x: w / 2, y: h * 0.63 + min(w * 0.8 * object.size.height / max(object.size.width, 1), h * 0.4) / 2 + h * 0.02)
+                .position(x: w / 2, y: h * cy + min(w * mw * object.size.height / max(object.size.width, 1), h * mh) / 2 + h * 0.02)
             Image(uiImage: object).resizable().scaledToFit()
-                .frame(maxWidth: w * 0.8, maxHeight: h * 0.4)
+                .frame(maxWidth: w * mw, maxHeight: h * mh)
                 .shadow(color: .black.opacity(0.4), radius: 18, y: 12)
-                .position(x: w / 2, y: h * 0.63)
+                .position(x: w / 2, y: h * cy)
         }
         .frame(width: w, height: h)
     }

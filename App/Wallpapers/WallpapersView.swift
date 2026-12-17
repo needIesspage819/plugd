@@ -67,11 +67,13 @@ struct WallpapersView: View {
                 for v in 0..<n { out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: v)) }
                 if !showAllThemes, Cutouts.image(t, 1) != nil {
                     out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectLock))
+                    out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectDepth))
                 }
                 continue
             }
             if style == nil, !showAllThemes, Cutouts.image(t, 1) != nil {
                 out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectLock))
+                    out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectDepth))
             }
             let styles = style.map { [$0] } ?? WallStyle.allCases
             for s in styles {

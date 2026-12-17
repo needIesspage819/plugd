@@ -95,7 +95,7 @@ struct ApplyAllSheet: View {
             prompt(1, "Safari: \"This website is trying to download a configuration profile.\"", "Tap Allow, then Close.")
             prompt(2, "Open Settings. Tap \"Profile Downloaded\" at the top.", "Tap Install, enter your passcode, tap Install again.")
             prompt(3, "Tap Done.", "Your new icons are on the Home Screen.")
-            prompt(4, "Wallpaper: hold the Lock Screen, tap + then Photos.", "Pick the Plugd picture or Live Photo, tap Add.")
+            prompt(4, "Wallpaper: hold the Lock Screen, tap + then Photos.", "Pick a Plugd picture, tap Add. For the high object one, tap ... and turn on Depth Effect so it floats over the clock.")
             prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.", "Search Plugd. Sticker and Power Object float the theme's object on your screen.")
             Text("Remove all icons at once any time: Settings > General > VPN & Device Management.")
                 .font(.caption).foregroundStyle(.white.opacity(0.55))
@@ -129,6 +129,7 @@ struct ApplyAllSheet: View {
             if objectLock, hasObject {
                 note = "Saving floating object Lock Screen…"
                 _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
+                _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectDepth))
             }
             progress = 0.2
             if includeLive {
