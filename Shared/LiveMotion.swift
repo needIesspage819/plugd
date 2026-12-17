@@ -313,7 +313,9 @@ struct LiveAmbient: View {
             return Kind(sprites: LiveParticles.fireflies, direction: .right, crossing: 18, size: 0.06...0.1, opacity: 0.85)
         case "oceanDeep", "jellyfish", "koiPond", "poolDay", "tropical":
             return Kind(sprites: LiveParticles.bubbles, direction: .up, crossing: 9, size: 0.03...0.06, opacity: 0.8)
-        case "twinkle", "goldRush", "milkyWay", "deepSpace", "borealis", "midnightGlass":
+        case "rainyDay", "thunder", "villainHour", "haunt":
+            return Kind(sprites: LiveParticles.rain, direction: .down, crossing: 1.4, size: 0.12...0.18, opacity: 0.6)
+        case "twinkle", "goldRush", "milkyWay", "deepSpace", "borealis", "midnightGlass", "countdown":
             return Kind(sprites: LiveParticles.sparkles, direction: .left, crossing: 24, size: 0.045...0.08, opacity: 0.8)
         case "tokyoNeon", "neonVolt", "synthwave84", "vaporwave", "cyberRed":
             return Kind(sprites: LiveParticles.neon, direction: .up, crossing: 14, size: 0.03...0.05, opacity: 0.7)
