@@ -32,9 +32,6 @@ struct ClockFace: View {
     }
 
     private func dial(side: CGFloat) -> some View {
-        let cal = Calendar.current
-        let m = Double(cal.component(.minute, from: date))
-        let h = Double(cal.component(.hour, from: date) % 12) + m / 60
         return ZStack {
             Group {
                 if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().scaledToFill() }
@@ -52,8 +49,15 @@ struct ClockFace: View {
                     .offset(y: -side * 0.38)
                     .rotationEffect(.degrees(Double(i) * 30))
             }
-            hand(length: side * 0.25, width: side * 0.05, color: .white).rotationEffect(.degrees(h * 30))
-            hand(length: side * 0.36, width: side * 0.03, color: .white).rotationEffect(.degrees(m * 6))
+            // Live hands: the system turns them every frame, so the clock is always right and the second hand sweeps.
+            hand(length: side * 0.25, width: side * 0.05, color: .white).liveRotation(.hourHand)
+            hand(length: side * 0.36, width: side * 0.03, color: .white).liveRotation(.minuteHand)
+            ZStack {
+                Capsule().fill(theme.accent).frame(width: side * 0.012, height: side * 0.46).offset(y: -side * 0.13)
+                Circle().fill(theme.accent).frame(width: side * 0.035).offset(y: -side * 0.3)
+            }
+            .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+            .liveRotation(.secondHand)
             Circle().fill(theme.accent).frame(width: side * 0.09)
                 .overlay(Circle().fill(.white).frame(width: side * 0.03))
         }

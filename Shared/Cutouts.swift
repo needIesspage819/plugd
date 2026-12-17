@@ -300,6 +300,11 @@ struct SnowGlobeFace: View {
                                 .shadow(color: .black.opacity(0.25), radius: 0.5)
                                 .position(x: s * p.x, y: s * p.y)
                         }
+                        // Live: snow keeps falling inside the dome, animated by the system.
+                        LiveDrift(sprites: LiveParticles.snow, direction: .down, crossing: 7, size: 0.035...0.06,
+                                  lanes: [0.15, 0.3, 0.45, 0.6, 0.75, 0.88], perLane: 2, seed: shakes, faceAlong: false)
+                            .frame(width: s * rad * 2, height: s * rad * 2)
+                            .offset(x: s * (cx - rad), y: s * (cy - rad))
                     }
                     .frame(width: s, height: s, alignment: .topLeading)
                     .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
@@ -723,8 +728,18 @@ struct FishTankFace: View {
             if let floor = Cutouts.shared("tankfloor") {
                 Image(uiImage: floor).resizable().frame(width: sz.width * 1.02, height: sz.width * 1.02 * 170 / 600)
             }
-            bubbles(sz, t: t)
-            ForEach(0..<5, id: \.self) { i in fish(i, sz, t: t) }
+            // Live: bubbles rise and fish swim both ways all the time, animated by the system.
+            LiveDrift(sprites: LiveParticles.bubbles, direction: .up, crossing: 5, size: 0.03...0.06,
+                      lanes: [0.1, 0.13], perLane: 2, seed: 2, faceAlong: false)
+                .frame(width: sz.width, height: sz.height)
+            if !Self.sprites.isEmpty {
+                LiveDrift(sprites: Self.sprites, direction: .right, crossing: 11, size: 0.17...0.24,
+                          lanes: fed ? [0.18] : [0.3, 0.66], perLane: 1, seed: 0)
+                    .frame(width: sz.width, height: sz.height)
+                LiveDrift(sprites: Array(Self.sprites.reversed()), direction: .left, crossing: 15, size: 0.15...0.21,
+                          lanes: fed ? [0.26] : [0.48], perLane: 1, seed: 3)
+                    .frame(width: sz.width, height: sz.height)
+            }
             if fed { flakes(sz) }
             // Water surface just under the hood.
             VStack(spacing: 0) {
