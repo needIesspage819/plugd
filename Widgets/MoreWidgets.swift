@@ -14,6 +14,7 @@ struct MoreWidgets: WidgetBundle {
         GarlandWidget()
         RecordPlayerWidget()
         PowerJarWidget()
+        InstantCameraWidget()
     }
 }
 
@@ -273,6 +274,22 @@ struct PowerJarWidget: Widget {
         }
         .configurationDisplayName("Power jar")
         .description("Your battery as a glass jar that fills up with your theme as you charge.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Instant camera
+
+/// An instant camera that prints a new photo from your theme every hour.
+struct InstantCameraWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdInstantCamera", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+            InstantCameraFace(theme: e.theme, date: e.date)
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Instant camera")
+        .description("A little camera that prints a new photo from your theme every hour.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

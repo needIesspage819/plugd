@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...11 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...12 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -147,6 +147,45 @@ struct PowerJarFace: View {
             }
         } else {
             ObjectBatteryFace(theme: theme, level: level, charging: charging)
+        }
+    }
+}
+
+/// Instant camera (small widget): baked `_c12` camera body; a print of one of the theme's photos slides out of the
+/// slot under it. The photo changes every hour.
+struct InstantCameraFace: View {
+    let theme: PlugdTheme
+    var date: Date = .now
+    var body: some View {
+        if let cam = Cutouts.image(theme, 12) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                let hour = Int(date.timeIntervalSince1970 / 3600)
+                let pw = s * 0.48
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Group {
+                            if let ph = theme.widgetPhoto(hour) {
+                                Image(uiImage: ph).resizable().scaledToFill()
+                            } else { ThemeArt(theme: theme, variant: 1) }
+                        }
+                        .frame(width: pw * 0.9, height: pw * 0.9).clipped()
+                        .padding(.top, pw * 0.05)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: pw, height: pw * 1.2)
+                    .background(Color(red: 0.98, green: 0.97, blue: 0.95))
+                    .shadow(color: .black.opacity(0.35), radius: s * 0.012, y: s * 0.008)
+                    .rotationEffect(.degrees(-3))
+                    .offset(y: s * 0.53)
+                    Image(uiImage: cam).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high)
+                        .frame(width: s, height: s)
+                }
+                .frame(width: s, height: s).clipped()
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            PhotoStackFace(theme: theme, date: date)
         }
     }
 }

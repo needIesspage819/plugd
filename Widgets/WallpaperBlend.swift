@@ -103,6 +103,20 @@ struct MinuteStickerProvider: AppIntentTimelineProvider {
     }
 }
 
+/// Sticker provider with one entry an hour for the next day (instant camera prints).
+struct HourStickerProvider: AppIntentTimelineProvider {
+    typealias Entry = StickerProvider.Entry
+    private let base = StickerProvider()
+    func placeholder(in context: Context) -> Entry { base.placeholder(in: context) }
+    func snapshot(for c: StickerIntent, in context: Context) async -> Entry { base.entry(c) }
+    func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> {
+        let cal = Calendar.current
+        let start = cal.dateInterval(of: .hour, for: .now)?.start ?? .now
+        let entries = [base.entry(c)] + (1..<24).compactMap { cal.date(byAdding: .hour, value: $0, to: start) }.map { base.entry(c, at: $0) }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
 /// See-through background when a spot is picked, else a soft wash of the theme color.
 struct StickerBackground: View {
     let entry: StickerProvider.Entry
