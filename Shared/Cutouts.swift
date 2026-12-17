@@ -930,6 +930,21 @@ struct AdventFace: View {
                             RoundedRectangle(cornerRadius: r.height * 0.06).strokeBorder(Color(hex: "FFD873"), lineWidth: max(1.5, H * 0.012))
                                 .shadow(color: Color(hex: "FFC83D"), radius: 4).shadow(color: Color(hex: "FFC83D").opacity(0.7), radius: 9)
                                 .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+                            // Live: a spark runs round today's door, and a few glints float up from it.
+                            let d = hypot(r.width, r.height)
+                            ZStack {
+                                AngularGradient(colors: [.clear, .clear, .clear, Color(hex: "FFF3C4"), .white, .clear], center: .center)
+                                    .frame(width: d, height: d)
+                                    .liveRotation(.seconds(2.4))
+                                    .frame(width: r.width, height: r.height)
+                                    .mask(RoundedRectangle(cornerRadius: r.height * 0.06).strokeBorder(lineWidth: max(2, H * 0.016)))
+                                    .blendMode(.plusLighter)
+                                LiveDrift(sprites: LiveParticles.sparkles, direction: .up, crossing: 3, size: 0.08...0.13,
+                                          lanes: [0.25, 0.55, 0.8], perLane: 1, seed: n, faceAlong: false, opacity: 0.8)
+                            }
+                            .frame(width: r.width, height: r.height)
+                            .offset(x: r.minX, y: r.minY)
+                            .allowsHitTesting(false)
                         }
                     }
                 }
