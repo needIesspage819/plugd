@@ -50,6 +50,7 @@ jobs:
             build > build.log 2>&1
           code=$?
           tail -5 build.log
+          grep -n -A30 "error:" build.log | grep -v "^[0-9]*-\s*$" | cut -c1-400 | head -120 || true
           ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
           if [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
             [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
