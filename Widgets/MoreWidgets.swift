@@ -25,6 +25,7 @@ struct ExtraWidgets: WidgetBundle {
         StickyNoteWidget()
         RetroTVWidget()
         WeatherWindowWidget()
+        ChecklistWidget()
     }
 }
 
@@ -391,6 +392,78 @@ struct WeatherWindowWidget: Widget {
         }
         .configurationDisplayName("Weather window")
         .description("Look out a window in your theme: rain, snow or sun as it is outside, and the temperature. Long-press to set your city.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Checklist
+
+/// Ticks live in the widget's own storage, keyed by the item's words. With "New every morning", a tick
+/// only counts on the day it was made.
+enum TodoStore {
+    private static func key(_ item: String) -> String { "plugd.todo." + item.lowercased() }
+    static func isDone(_ item: String, daily: Bool) -> Bool {
+        guard let d = UserDefaults.standard.object(forKey: key(item)) as? Date else { return false }
+        return !daily || Calendar.current.isDateInToday(d)
+    }
+    static func toggle(_ item: String, daily: Bool) {
+        if isDone(item, daily: daily) { UserDefaults.standard.removeObject(forKey: key(item)) }
+        else { UserDefaults.standard.set(Date(), forKey: key(item)) }
+    }
+}
+
+struct ToggleTodoIntent: AppIntent {
+    static var title: LocalizedStringResource = "Tick a to-do"
+    static var isDiscoverable = false
+    @Parameter(title: "Item") var item: String
+    @Parameter(title: "Daily") var daily: Bool
+    init() {}
+    init(item: String, daily: Bool) { self.item = item; self.daily = daily }
+    func perform() async throws -> some IntentResult {
+        TodoStore.toggle(item, daily: daily)
+        return .result()
+    }
+}
+
+struct ChecklistIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Checklist"
+    static var description = IntentDescription("Write up to five to-dos, one per line.")
+    @Parameter(title: "To-dos (one per line)", default: "drink water\ngym\ntext mom\nhomework") var list: String
+    @Parameter(title: "New every morning", default: true) var daily: Bool
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
+}
+
+struct ChecklistProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let sticker: StickerProvider.Entry; let items: [String]; let done: Set<String>; let daily: Bool }
+    func placeholder(in context: Context) -> Entry {
+        Entry(date: .now, sticker: StickerProvider().placeholder(in: context), items: ["drink water", "gym", "text mom"], done: [], daily: true)
+    }
+    func snapshot(for c: ChecklistIntent, in context: Context) async -> Entry { entry(c) }
+    func timeline(for c: ChecklistIntent, in context: Context) async -> Timeline<Entry> {
+        let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400))
+        return Timeline(entries: [entry(c)], policy: c.daily ? .after(midnight) : .never)
+    }
+    private func entry(_ c: ChecklistIntent) -> Entry {
+        let items = c.list.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let st = StickerProvider.Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current, spot: c.spot, nudge: .zero)
+        return Entry(date: .now, sticker: st, items: Array(items.prefix(5)),
+                     done: Set(items.filter { TodoStore.isDone($0, daily: c.daily) }), daily: c.daily)
+    }
+}
+
+/// A spiral notepad in your theme with to-dos you tick right on the Home Screen.
+struct ChecklistWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdChecklist", intent: ChecklistIntent.self, provider: ChecklistProvider()) { e in
+            ChecklistFace(theme: e.sticker.theme, items: e.items, done: e.done) { item, view in
+                Button(intent: ToggleTodoIntent(item: item, daily: e.daily)) { view }.buttonStyle(.plain)
+            }
+            .containerBackground(for: .widget) { StickerBackground(entry: e.sticker) }
+        }
+        .configurationDisplayName("Checklist")
+        .description("A notepad in your theme. Tap a to-do to tick it. Long-press to write your list.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

@@ -21,7 +21,7 @@ enum Cutouts {
 
     /// Drop cached objects for a theme whose own objects just changed.
     static func forget(_ id: String) {
-        for n in 1...19 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
+        for n in 1...20 { for s in ["", "_t"] { cache.removeObject(forKey: "\(id)_c\(n)\(s)" as NSString) } }
     }
 
     /// The same art cropped to its visible pixels, for full-size use (charging screen).
@@ -355,6 +355,56 @@ private struct SkyLayer: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Checklist notepad (small widget): baked `_c20` spiral page; up to five to-dos written on its rules, each
+/// with a tick box. `done` says which are ticked; `row` makes each row (the widget wraps it in a tap button).
+struct ChecklistFace<Row: View>: View {
+    let theme: PlugdTheme
+    var items: [String] = ["drink water", "gym", "text mom", "homework"]
+    var done: Set<String> = ["drink water"]
+    var row: (String, AnyView) -> Row
+    var body: some View {
+        if let img = Cutouts.image(theme, 20) {
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                ZStack(alignment: .topLeading) {
+                    Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).frame(width: s, height: s)
+                    ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { i, item in
+                        let ticked = done.contains(item)
+                        row(item, AnyView(
+                            HStack(spacing: s * 0.022) {
+                                Image(systemName: ticked ? "checkmark.square.fill" : "square")
+                                    .font(.system(size: s * 0.06, weight: .semibold))
+                                    .foregroundStyle(ticked ? theme.accent : Color(red: 0.25, green: 0.24, blue: 0.3))
+                                Text(item)
+                                    .font(.custom("Noteworthy-Bold", size: s * 0.066))
+                                    .strikethrough(ticked, color: Color(red: 0.3, green: 0.28, blue: 0.34))
+                                    .foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.24).opacity(ticked ? 0.5 : 1))
+                                    .lineLimit(1).minimumScaleFactor(0.6)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(width: s * 0.66, height: s * 0.1)
+                            .contentShape(Rectangle())
+                        ))
+                        .offset(x: s * 0.228, y: s * ((160 + 62 * Double(i)) / 512 - 0.098))
+                    }
+                }
+                .frame(width: s, height: s)
+                .rotationEffect(.degrees(-2))
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            StickyNoteFace(theme: theme, text: items.joined(separator: "\n"))
+        }
+    }
+}
+
+extension ChecklistFace where Row == AnyView {
+    /// Static preview (app gallery): rows are not tappable.
+    init(theme: PlugdTheme, items: [String] = ["drink water", "gym", "text mom", "homework"], done: Set<String> = ["drink water"]) {
+        self.init(theme: theme, items: items, done: done, row: { _, v in v })
     }
 }
 
