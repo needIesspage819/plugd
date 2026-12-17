@@ -38,7 +38,7 @@ S = {
  'harvest':       ('harvest_w3','pol','pumpkin patch','harvest_w1',['harvest','moon'],'serifi'),
  'haunt':         ('haunt_w3','pol','don\'t go in','haunt_w2',['DON\'T','LOOK BACK'],'creep'),
  'heroSplash':    ('heroSplash_w1','ink','boom','heroSplash_w2',['HERO','MODE'],'bungee'),
- 'hotCocoa':      ('hotCocoa_w1','grab','cozy szn','hotCocoa_w3',['cozy','szn'],'caveat'),
+ 'hotCocoa':      ('hotCocoa_w1','grabr','cozy szn','hotCocoa_w3',['cozy','szn'],'caveat'),
  'jellyfish':     ('jellyfish_w2','grab','drift','jellyfish_w3',['GO WITH','THE FLOW'],'anton'),
  'kanagawa':      ('kanagawa_w1','pol','make waves','kanagawa_w2',['MAKE','WAVES'],'abril'),
  'koiPond':       ('koiPond_w1','pol','koi','koiPond_w3',['still','waters'],'serifi'),
