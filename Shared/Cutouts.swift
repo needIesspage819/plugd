@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Floating widget objects: frameless transparent art per theme (Resources/Cutouts/<theme>_c<n>.webp, made by tools/cutouts).
 enum Cutouts {
@@ -18,7 +19,7 @@ struct StickerFace: View {
     let theme: PlugdTheme
     var body: some View {
         if let img = Cutouts.image(theme, 1) {
-            Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                 .padding(6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

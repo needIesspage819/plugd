@@ -1,0 +1,88 @@
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+/// Where a widget sits on the Home Screen, so its background can be the exact slice of
+/// wallpaper behind it. The widget then looks see-through and its sticker floats.
+enum WidgetSpot: String, AppEnum {
+    case off, topLeft, topRight, middleLeft, middleRight, bottomLeft, bottomRight, top, middle, bottom
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Spot on Home Screen"
+    static var caseDisplayRepresentations: [WidgetSpot: DisplayRepresentation] = [
+        .off: "Off (plain)", .topLeft: "Top left", .topRight: "Top right",
+        .middleLeft: "Middle left", .middleRight: "Middle right",
+        .bottomLeft: "Bottom left", .bottomRight: "Bottom right",
+        .top: "Top row (wide)", .middle: "Middle row (wide)", .bottom: "Bottom row (wide)"
+    ]
+    /// Left and top edge as a share of screen width / height. Same on every tall iPhone (19.5:9).
+    var origin: CGPoint? {
+        let l = 0.0667, r = 0.528, t = 0.0910, m = 0.3235, b = 0.5557
+        switch self {
+        case .off: return nil
+        case .topLeft: return CGPoint(x: l, y: t)
+        case .topRight: return CGPoint(x: r, y: t)
+        case .middleLeft: return CGPoint(x: l, y: m)
+        case .middleRight: return CGPoint(x: r, y: m)
+        case .bottomLeft: return CGPoint(x: l, y: b)
+        case .bottomRight: return CGPoint(x: r, y: b)
+        case .top: return CGPoint(x: l, y: t)
+        case .middle: return CGPoint(x: l, y: m)
+        case .bottom: return CGPoint(x: l, y: b)
+        }
+    }
+}
+
+struct StickerIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Sticker"
+    static var description = IntentDescription("Pick the theme, and where the widget sits to make it see-through.")
+    @Parameter(title: "Theme") var theme: ThemeEntity?
+    @Parameter(title: "Blend with wallpaper", default: .off) var spot: WidgetSpot
+    @Parameter(title: "Nudge right", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeX: Int
+    @Parameter(title: "Nudge down", default: 0, controlStyle: .stepper, inclusiveRange: (-40, 40)) var nudgeY: Int
+}
+
+/// The slice of the theme's wallpaper that sits behind the widget.
+struct WallpaperSlice: View {
+    let image: UIImage
+    let spot: WidgetSpot
+    let family: WidgetFamily
+    let nudge: CGSize
+    var body: some View {
+        GeometryReader { g in
+            if let o = spot.origin {
+                let share = family == .systemSmall ? 0.405 : 0.867       // widget width / screen width
+                let W = g.size.width / share
+                let H = W * image.size.height / max(image.size.width, 1)
+                Image(uiImage: image).resizable()
+                    .widgetAccentedRenderingMode(.fullColor)
+                    .frame(width: W, height: H)
+                    .offset(x: -o.x * W - nudge.width, y: -o.y * H - nudge.height)
+                    .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                    .clipped()
+            }
+        }
+    }
+}
+
+struct StickerProvider: AppIntentTimelineProvider {
+    struct Entry: TimelineEntry { let date: Date; let theme: PlugdTheme; let spot: WidgetSpot; let nudge: CGSize }
+    func placeholder(in context: Context) -> Entry { Entry(date: .now, theme: ThemeLibrary.fallback, spot: .off, nudge: .zero) }
+    func snapshot(for c: StickerIntent, in context: Context) async -> Entry { entry(c) }
+    func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> { Timeline(entries: [entry(c)], policy: .never) }
+    private func entry(_ c: StickerIntent) -> Entry {
+        Entry(date: .now, theme: c.theme?.theme ?? ThemeEntity.current,
+              spot: c.spot, nudge: CGSize(width: c.nudgeX, height: c.nudgeY))
+    }
+}
+
+/// See-through background when a spot is picked, else a soft wash of the theme color.
+struct StickerBackground: View {
+    let entry: StickerProvider.Entry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if entry.spot != .off, let wall = entry.theme.wallPhoto(0) {
+            WallpaperSlice(image: wall, spot: entry.spot, family: family, nudge: entry.nudge)
+        } else {
+            entry.theme.c0.opacity(0.35)
+        }
+    }
+}

@@ -137,13 +137,13 @@ struct ArtWidget: Widget {
 /// In iOS's clear widget style the background drops away and it floats on the wallpaper.
 struct StickerWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "PlugdSticker", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
+        AppIntentConfiguration(kind: "PlugdSticker", intent: StickerIntent.self, provider: StickerProvider()) { e in
             StickerFace(theme: e.theme)
-                .containerBackground(for: .widget) { e.theme.c0.opacity(0.35) }
+                .containerBackground(for: .widget) { StickerBackground(entry: e) }
         }
         .configurationDisplayName("Sticker")
-        .description("A real photo object for your theme.")
-        .supportedFamilies([.systemSmall, .systemLarge])
+        .description("A real photo object for your theme. Pick its spot to blend it into your wallpaper.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }
@@ -151,7 +151,7 @@ struct StickerWidget: Widget {
 struct TileWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdTile", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            Color.clear
+            TileFace(theme: e.theme)
                 .containerBackground(for: .widget) {
                     if let img = Cutouts.image(e.theme, 2) {
                         Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
@@ -164,6 +164,20 @@ struct TileWidget: Widget {
         .description("Your theme's real photo with big type.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
+    }
+}
+
+/// Full color: the tile is the background. Clear/tinted Home Screen drops backgrounds,
+/// so the photo moves into the content and keeps its real colors.
+struct TileFace: View {
+    let theme: PlugdTheme
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        if mode == .fullColor {
+            Color.clear
+        } else if let img = Cutouts.image(theme, 2) {
+            Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFill()
+        }
     }
 }
 
