@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Photos
 
 /// The least-tap paths iOS allows: Shortcuts sets the wallpaper (and swaps it on the charger),
 /// Shortcuts icons open apps with no Safari and no "Open?" prompt, and a widget guide.
@@ -156,6 +157,9 @@ struct ShortcutIconsSheet: View {
     @ObservedObject var store = IconStore.shared
     let theme: PlugdTheme
     @State private var saved = 0
+    @State private var saving = false
+    @State private var saveError: String?
+    @State private var needsPhotos = false
 
     var body: some View {
         let t = theme
@@ -168,10 +172,29 @@ struct ShortcutIconsSheet: View {
                         Text("These open the real app right away. No Safari, no \"Open this app?\" box. iOS only shows a small banner for a second.")
                             .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
-                        Button { saveIcons() } label: {
-                            Label(saved > 0 ? "Saved \(saved) icons to Photos" : "Save \(store.selectedApps.count) icons to Photos", systemImage: "square.and.arrow.down.fill")
+                        if store.selectedApps.isEmpty {
+                            Text("No apps picked yet. Pick your apps in the Icons tab, then come back here.")
+                                .font(.footnote).foregroundStyle(t.ink.opacity(0.75))
+                        } else {
+                            Button { Task { await saveIcons() } } label: {
+                                if saving {
+                                    ProgressView().tint(t.onAccent)
+                                } else {
+                                    Label(saved > 0 ? "Saved \(saved) icons to Photos" : "Save \(store.selectedApps.count) icons to Photos", systemImage: "square.and.arrow.down.fill")
+                                }
+                            }
+                            .buttonStyle(PrimaryButtonStyle(theme: t))
+                            .disabled(saving)
                         }
-                        .buttonStyle(PrimaryButtonStyle(theme: t))
+                        if let saveError {
+                            Text(saveError).font(.footnote).foregroundStyle(.red)
+                        }
+                        if needsPhotos {
+                            Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
+                                Label("Open Settings", systemImage: "gear")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(theme: t))
+                        }
 
                         GuideCard(title: "For each app (about 15 seconds each)") {
                             Step(n: 1, title: "Shortcuts > + > Add Action > Open App.", detail: "Tap App and pick the app.", accent: t.accent, onAccent: t.onAccent)
@@ -194,7 +217,18 @@ struct ShortcutIconsSheet: View {
         .preferredColorScheme(t.scheme)
     }
 
-    private func saveIcons() {
+    private func saveIcons() async {
+        saveError = nil
+        needsPhotos = false
+        var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
+        guard status == .authorized || status == .limited else {
+            needsPhotos = true
+            saveError = "Plugd can't add to Photos. Turn on Photos for Plugd in Settings (Add Photos Only is enough), then try again."
+            return
+        }
+        saving = true
+        defer { saving = false }
         let style = store.saved.style ?? theme.iconStyle
         var n = 0
         for app in store.selectedApps {
@@ -204,7 +238,7 @@ struct ShortcutIconsSheet: View {
             n += 1
         }
         saved = n
-        Haptics.success()
+        if n == 0 { saveError = "Couldn't make the icons. Try again." } else { Haptics.success() }
     }
 }
 
