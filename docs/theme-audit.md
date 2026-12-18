@@ -94,3 +94,36 @@ Not changed:
 - Icon JPGs already q82-86; re-encoding saves only ~4 MB and would add ~120 MB of new blobs to git history, so skipped.
 - Widget mix per theme lives in App/Themes/Mocks.swift (not this area). The quote widget shows a small author line under the big quote, which breaks the "no small subtitle" rule.
 - Cutouts/widget props for the 25 changed themes rebuilt from the new palettes with tools/arttiles (contact sheet: docs/shots/packs/cutouts-check.jpg). Gold Rush c2/c5/c6/c8 not rebuilt: the dollar-bill source is not in the repo cache.
+
+## Round 2 (Dec 18)
+
+How: contact sheets of every wallpaper with its palette, every photo icon pack, and the preview home/lock shots; the preview object picker ported to Python to list what each theme shows; a test clock drawn over each bright wallpaper in white and in a deep palette colour.
+
+Preview home objects (App/Themes/Mocks.swift):
+- 27 themes get hand-picked spots and objects (`ownSpot`/`ownItems`): no fish tank in Thunder or Carbon, no snow window on Volcano or Milky Way, no lava lamp on City Snow (snow globe now), Lava Lamp finally shows a lava lamp.
+- "art" removed from the stationery affinity: it is a category tag, and it put sticky notes and checklists on every game and meme theme.
+- Weather window follows the theme: snow only on winter themes, storm on Thunder and Villain Hour, rain on the rainy city themes, fog on Haunt/Forest/Solarized/Rosé Pine Dawn, 91° clear on Volcano/desert/beach themes, a night sky on space themes.
+
+Lock Screen clock (`LockClock` in Mocks.swift):
+- A deep colour from the theme's palette where the photo is bright behind the clock (17 themes: Paper White, Candy Pop, Nord, Love Letter, Arctic, Lavender Haze, Sunset Drive, Block Builder, Evergreen, Lava Lamp, Catppuccin Mocha, Mono Noir, Matcha, Cherry Blossom, Solarized, Golden Hour, Catppuccin Latte). Alpine and Tropical tested and kept white.
+- Clock weight follows the theme font (serif regular, mono medium, rounded heavy, classic bold), so lock screens stop sharing one bold clock.
+
+Palettes:
+
+| Theme | Change | Why |
+|---|---|---|
+| Evergreen | Dark -> light cream + pine | Photo is a lit tree in a bright room (Round 1 open item) |
+| Tropical | Dark -> light sand + lagoon | Bright beach photo (Round 1 open item) |
+| Synthwave '84 | Pink/cyan -> official coral F97E72 + yellow FEDE5D | Photo is an orange sunset; still the official palette |
+| Ocean Deep | Teal -> navy + violet | Photo is a violet jellyfish in blue water |
+
+Photo icon finishes (tools/iconpacks/make_photo_packs.py, packs rebuilt): Candy Cane white (bulb-dot logos were unreadable), Evergreen gold, Night Owl teal neon (slime sat wrong on owl feathers), Rainforest glass (dark carved logos sank into dark leaves), One Dark blue neon and Midnight Glass frost (flat chrome sank into grey photos), Villain Hour toxic slime (its accent), plus Synthwave '84 and Ocean Deep for their new palettes.
+
+New wallpapers (both CC0, Wikimedia Commons, listed in Resources/Photos/credits.json):
+- Golden Hour: "Golden Hour Beach View" by Peyixev92, https://commons.wikimedia.org/w/index.php?curid=163846034 (old one was a near-flat orange gradient).
+- Catppuccin Latte: "Crema – Nashville" by Kari Shea (Unsplash), https://commons.wikimedia.org/w/index.php?curid=61714222 (light palette sat on a dark cafe photo; Round 1 open item).
+- Full-size cache folder bumped to FullPhotos3 so phones drop cached copies of replaced wallpapers.
+
+CI: preview-home adds thunder, goldenHour, evergreen, synthwave84, oceanDeep, villainHour; preview-lock adds goldenHour, catppuccinLatte, nord.
+
+Still open: Borealis photo icons land on the brown ground strip of its aurora photos; Light Trails wallpaper has a muddy brown sky; Rosé Pine Dawn photo is mid-dark for a light theme. Baked cutouts (window frames, lamp and pot colours) for the 4 retuned palettes were not rebuilt.

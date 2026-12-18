@@ -35,6 +35,9 @@ for t in ('loveLetter', 'crush', 'bloom', 'cherryBlossom', 'hotCocoa', 'sunsetDr
 for t in ('forest', 'matcha', 'rainforest', 'everforest', 'gruvbox', 'kanagawa'): FINISH[t] = 'carved'
 for t in ('haunt', 'blockNight', 'dracula', 'nightOwl'): FINISH[t] = 'slime'
 FINISH['thunder'] = 'neon'
+# Round 2 (docs/theme-audit.md): bulb-dot logos were hard to read; flat chrome sank into grey photos; slime sat wrong on owl feathers
+FINISH['candyCane'] = 'white'; FINISH['evergreen'] = 'gold'; FINISH['nightOwl'] = 'neon'; FINISH['rainforest'] = 'glass'
+FINISH['oneDark'] = 'neon'; FINISH['midnightGlass'] = 'frost'; FINISH['villainHour'] = 'slime'
 for t in ('paperWhite', 'solarized', 'rosePineDawn'): FINISH[t] = 'ink'
 
 
