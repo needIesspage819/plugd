@@ -1,4 +1,4 @@
-name: Plugd gallery Lock Screen comparison
+name: Plugd blank-preview retest
 on:
   push:
     branches: [polish/qa-full-catalog-093208]
@@ -29,7 +29,7 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$DEV" sim-app/Plugd.app
-      - name: Capture the alternate wallpaper shown by the gallery Lock Screen picker
+      - name: Retest the four initially blank gallery captures
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -55,12 +55,14 @@ jobs:
           cp devices.json evidence/devices.json
           DEV=$(cat udid)
           printf 'pass\ttheme\tpid\tresult\n' > evidence/results.tsv
-          for screen in preview-lock-alt; do
-            mkdir -p "evidence/$screen"
+          for delay in 6 16; do
+            screen=preview-lock-alt
+            mkdir -p "evidence/$screen-$delay"
             while IFS=$'\t' read -r theme name visibility; do
               xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
               pid=-
               result=launch-failed
+              case "$theme" in lavenderHaze|goldRush|forest|blockNight) ;; *) continue ;; esac
               args=(-snapshot "$screen" -snapTheme "$theme")
               if [ "$screen" = charging ]; then
                 style=$(python3 -c 'import json,sys; print(json.load(open("evidence/charge-styles.json"))[sys.argv[1]])' "$theme")
@@ -68,10 +70,10 @@ jobs:
               fi
               if launched=$(xcrun simctl launch "$DEV" com.plugd.app "${args[@]}" 2>> evidence/errors.log); then
                 pid=${launched##*: }
-                sleep 2
+                sleep "$delay"
                 result=screenshot-failed
                 if xcrun simctl io "$DEV" screenshot /tmp/plugd-shot.png >/dev/null 2>> evidence/errors.log; then
-                  sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen/$theme.jpg" >/dev/null
+                  sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen-$delay/$theme.jpg" >/dev/null
                   if ps -p "$pid" >/dev/null; then result=captured; else result=app-exited; fi
                 fi
               fi
@@ -85,6 +87,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plugd-gallery-lock-fidelity
+          name: plugd-blank-preview-retest
           path: evidence
           if-no-files-found: error
