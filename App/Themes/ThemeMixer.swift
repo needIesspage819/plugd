@@ -4,6 +4,7 @@ import SwiftUI
 struct ThemeMixerSheet: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var wallID: String
     @State private var iconID: String
     @State private var objectID: String
@@ -14,14 +15,6 @@ struct ThemeMixerSheet: View {
     enum Part: String, CaseIterable, Identifiable {
         case wall = "Wallpaper", icons = "Icons", objects = "Objects", charge = "Charging"
         var id: String { rawValue }
-        var symbol: String {
-            switch self {
-            case .wall: "photo"
-            case .icons: "square.grid.2x2.fill"
-            case .objects: "sparkles"
-            case .charge: "bolt.fill"
-            }
-        }
     }
 
     init(start: PlugdTheme) {
@@ -94,7 +87,7 @@ struct ThemeMixerSheet: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 16)
 
-                MixPreview(theme: t, lock: part == .objects)
+                MixPreview(theme: t, part: part)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 40)
 
@@ -104,19 +97,15 @@ struct ThemeMixerSheet: View {
                     .multilineTextAlignment(.center)
                     .submitLabel(.done)
 
-                HStack(spacing: 8) {
-                    ForEach(Part.allCases) { p in
-                        Button { Haptics.select(); withAnimation(.snappy) { part = p } } label: {
-                            Label(p.rawValue, systemImage: p.symbol)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                                .padding(.horizontal, 12).padding(.vertical, 9)
-                                .background(Capsule().fill(part == p ? Color.white : Color.white.opacity(0.14)))
-                                .foregroundStyle(part == p ? Color.black : Color.white)
-                        }
-                        .buttonStyle(.plain)
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        partPicker.pickerStyle(.menu)
+                    } else {
+                        partPicker.pickerStyle(.segmented)
                     }
                 }
+                .padding(.horizontal, 16)
+                .onChange(of: part) { _, _ in Haptics.select() }
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
@@ -145,25 +134,43 @@ struct ThemeMixerSheet: View {
         .tint(t.accent)
         .preferredColorScheme(.dark)
     }
+
+    private var partPicker: some View {
+        Picker("Theme component", selection: $part) {
+            ForEach(Part.allCases) { p in
+                Text(p.rawValue).tag(p)
+            }
+        }
+    }
 }
 
-/// The mix on a phone at real proportions: the home screen, or the Lock Screen with its floating object.
+/// Show the result of editing the current component, without applying the draft.
 private struct MixPreview: View {
     let theme: PlugdTheme
-    var lock = false
+    let part: ThemeMixerSheet.Part
 
     var body: some View {
         GeometryReader { g in
             PhoneFrame(corner: g.size.width * 0.14) {
-                if lock {
-                    ThemeArt(theme: theme, variant: Cutouts.image(theme, 1) != nil ? ThemeArt.objectDepthPreview : 0)
-                } else {
+                switch part {
+                case .wall, .icons:
                     HomeScreenMock(theme: theme)
+                case .objects:
+                    ThemeArt(theme: theme, variant: Cutouts.image(theme, 1) != nil ? ThemeArt.objectDepthPreview : 0)
+                case .charge:
+                    ZStack {
+                        Color.black
+                        ThemeArt(theme: theme.forcedDark).blur(radius: 14).opacity(0.28)
+                        ChargeAnimation(style: theme.chargeStyle, theme: theme.forcedDark, level: 0.64, compact: true)
+                            .padding(.horizontal, g.size.width * 0.15)
+                            .padding(.vertical, g.size.height * 0.23)
+                    }
                 }
             }
         }
         .aspectRatio(393.0 / 852.0, contentMode: .fit)
-        .animation(.smooth, value: lock)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(part == .charge ? "Charging preview: \(theme.chargeStyle.label)" : "\(part.rawValue) preview")
     }
 }
 
@@ -185,6 +192,8 @@ private struct ChargeTile: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(style.label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -223,6 +232,8 @@ private struct MixTile: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(theme.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
