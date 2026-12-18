@@ -64,8 +64,12 @@ struct IconsView: View {
     }
 
     private var subtitle: String {
-        let n = store.selectedApps.count, gone = store.missingApps.count
-        return "\(n) icon\(n == 1 ? "" : "s") · \(style.label) style" + (gone > 0 ? " · \(gone) not on phone" : "")
+        let n: Int = store.selectedApps.count
+        let gone: Int = store.missingApps.count
+        let plural: String = n == 1 ? "" : "s"
+        var out: String = "\(n) icon\(plural) · \(style.label) style"
+        if gone > 0 { out += " · \(gone) not on phone" }
+        return out
     }
 
     /// The apps the grid shows right now (search wins over the category).
