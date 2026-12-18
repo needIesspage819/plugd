@@ -48,7 +48,10 @@ enum PhotoBank {
     /// Sizes snap to 256 px steps so a grid shares a few cache entries; the full copy is reused when it's already in memory.
     static func image(_ name: String, maxPixel: CGFloat) -> UIImage? {
         if let full = cache.object(forKey: name as NSString) { return full }
-        let side = max(256, (maxPixel / 256).rounded(.up) * 256)
+        // SwiftUI can propose non-finite geometry during initial layout. Bound the size
+        // before converting it to an integer cache key or asking ImageIO to decode it.
+        let target = maxPixel.isFinite ? min(4096, max(256, maxPixel)) : 256
+        let side = (target / 256).rounded(.up) * 256
         let key = "\(name)@\(Int(side))" as NSString
         if let i = cache.object(forKey: key) { return i }
         guard let u = url(name), let i = decode(u, maxPixel: side) else { return nil }
