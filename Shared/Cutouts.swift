@@ -1467,8 +1467,7 @@ private struct ShelfObject: View {
     let maxH: CGFloat
     let shadowH: CGFloat
     var body: some View {
-        let pic: Image = Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor)
-        return pic.interpolation(.high).scaledToFit()
+        Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
             .frame(maxWidth: maxW, maxHeight: maxH)
             .background(alignment: .bottom) {
                 Ellipse().fill(.black.opacity(0.45)).frame(height: shadowH).blur(radius: 4).offset(y: shadowH * 0.375)
