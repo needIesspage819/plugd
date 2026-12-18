@@ -1,4 +1,4 @@
-name: Plugd three-pass theme fidelity
+name: Plugd gallery Lock Screen comparison
 on:
   push:
     branches: [polish/qa-full-catalog-093208]
@@ -29,7 +29,7 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$DEV" sim-app/Plugd.app
-      - name: Capture Home, then Lock, then Charging for the complete catalog
+      - name: Capture the alternate wallpaper shown by the gallery Lock Screen picker
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -55,7 +55,7 @@ jobs:
           cp devices.json evidence/devices.json
           DEV=$(cat udid)
           printf 'pass\ttheme\tpid\tresult\n' > evidence/results.tsv
-          for screen in preview-home preview-lock charging; do
+          for screen in preview-lock-alt; do
             mkdir -p "evidence/$screen"
             while IFS=$'\t' read -r theme name visibility; do
               xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
@@ -85,6 +85,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plugd-theme-fidelity
+          name: plugd-gallery-lock-fidelity
           path: evidence
           if-no-files-found: error
