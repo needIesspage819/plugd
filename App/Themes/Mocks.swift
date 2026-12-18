@@ -26,6 +26,17 @@ enum PreviewApps {
     static var dock: [CatalogApp] { named(dockNames) }
 }
 
+/// The time the way iOS shows it on the Home and Lock Screen: no AM/PM, no leading zero on a 12-hour clock.
+enum MockClock {
+    static func time(_ d: Date = Date()) -> String {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("jmm")
+        f.amSymbol = ""
+        f.pmSymbol = ""
+        return f.string(from: d).trimmingCharacters(in: .whitespaces)
+    }
+}
+
 /// Widgets a theme puts on the home screen, drawn at any size.
 struct ThemeWidgetView: View {
     enum Kind { case art, battery, date, wide }
@@ -54,7 +65,7 @@ struct ThemeWidgetView: View {
                         VStack(alignment: .leading, spacing: h * 0.02) {
                             Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
                                 .font(.system(size: h * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(theme.accent)
-                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                            Text(MockClock.time())
                                 .font(.system(size: h * 0.36, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
                                 .minimumScaleFactor(0.5).lineLimit(1)
                             HStack(spacing: h * 0.04) {
@@ -104,22 +115,74 @@ struct HomeLayout {
 
     private static func S(_ w: HomeWidget, _ c: Int, _ r: Int, _ ww: Int = 2, _ hh: Int = 2) -> Slot { Slot(widget: w, col: c, row: r, w: ww, h: hh) }
 
-    /// Real-object accessories, the way people actually build themed home screens.
-    static let accessory: [HomeLayout] = [
-        HomeLayout(slots: [S(.acc(.plant), 0, 0), S(.acc(.window), 2, 2), S(.acc(.candle), 0, 4)]),
-        HomeLayout(slots: [S(.acc(.window), 0, 0), S(.acc(.globe), 2, 0), S(.acc(.jar), 0, 4)]),
-        HomeLayout(slots: [S(.acc(.weatherWide), 0, 0, 4), S(.acc(.checklist), 0, 4), S(.acc(.tv), 2, 4)]),
-        HomeLayout(slots: [S(.acc(.tv), 2, 0), S(.acc(.record), 0, 2, 4), S(.acc(.jar), 0, 4)]),
-        HomeLayout(slots: [S(.acc(.checklist), 0, 0), S(.acc(.window), 2, 2), S(.acc(.globe), 0, 4)]),
-        HomeLayout(slots: [S(.acc(.garland), 0, 0, 4), S(.acc(.camera), 2, 2), S(.acc(.note), 0, 4)]),
-        HomeLayout(slots: [S(.acc(.alarm), 0, 0), S(.acc(.weatherWide), 0, 2, 4), S(.acc(.globe), 2, 4)]),
-        HomeLayout(slots: [S(.object(1), 2, 0), S(.acc(.window), 0, 2), S(.acc(.tv), 2, 4)]),
-        HomeLayout(slots: [S(.acc(.neon), 0, 0, 4), S(.acc(.lava), 0, 4), S(.acc(.globe), 2, 4)]),
-        HomeLayout(slots: [S(.acc(.lava), 2, 0), S(.acc(.checklist), 0, 2), S(.acc(.neon), 0, 4, 4)]),
-        HomeLayout(slots: [S(.acc(.fish), 0, 0), S(.acc(.weatherWide), 0, 2, 4), S(.acc(.lava), 2, 4)]),
-        HomeLayout(slots: [S(.acc(.advent), 0, 0, 4), S(.acc(.globe), 0, 4), S(.acc(.camera), 2, 4)]),
-        HomeLayout(slots: [S(.acc(.handheld), 0, 0), S(.acc(.neon), 0, 2, 4), S(.acc(.lava), 2, 4)]),
+    /// Where accessory widgets can sit, like real iOS home screens: a small widget takes 2 x 2 icon cells, a medium one 4 x 2.
+    /// The widget in each spot is filled in per theme.
+    private static let spots: [[Slot]] = [
+        [S(.tile, 0, 0), S(.tile, 2, 2), S(.tile, 0, 4)],        // zigzag
+        [S(.tile, 2, 0), S(.tile, 0, 2), S(.tile, 2, 4)],        // zigzag, mirrored
+        [S(.tile, 0, 0, 4), S(.tile, 0, 4), S(.tile, 2, 4)],     // wide on top, pair at the bottom
+        [S(.tile, 2, 0), S(.tile, 0, 2, 4), S(.tile, 0, 4)],     // wide in the middle
+        [S(.tile, 0, 0), S(.tile, 2, 0), S(.tile, 0, 4, 4)],     // pair on top, wide at the bottom
+        [S(.tile, 0, 0, 4), S(.tile, 2, 2)],                     // wide on top, icons below
+        [S(.tile, 0, 0), S(.tile, 0, 2), S(.tile, 2, 4)],        // left stack
+        [S(.tile, 2, 0), S(.tile, 2, 2), S(.tile, 0, 4, 4)],     // right stack, wide at the bottom
+        [S(.tile, 0, 2, 4), S(.tile, 0, 4)],                     // icons first, widgets lower down
+        [S(.tile, 0, 0), S(.tile, 2, 4)],                        // light: two small, lots of icons
     ]
+
+    private static let accessories: [Accessory] = [.window, .tv, .globe, .jar, .checklist, .camera, .note, .alarm, .record, .garland,
+                                                   .weatherWide, .neon, .lava, .advent, .handheld, .fish, .plant, .candle]
+    /// These only look right as medium (4 x 2) widgets.
+    private static let wide: Set<Accessory> = [.weatherWide, .garland, .neon, .advent, .record]
+    private static let christmasWords = ["christmas", "xmas", "santa", "advent", "north"]
+    /// Theme words that call for an object, checked as whole words (or the start of the theme id).
+    private static let affinity: [([String], [Accessory])] = [
+        (["ocean", "sea", "beach", "koi", "pond", "water", "lake", "pool", "jellyfish", "aqua"], [.fish]),
+        (["forest", "rainforest", "garden", "bloom", "cherry", "sakura", "evergreen", "pine", "leaves", "matcha", "tulips", "everforest"], [.plant]),
+        (christmasWords, [.advent, .globe, .garland, .candle]),
+        (["winter", "snow", "frost", "frostbite", "ski", "alpine"], [.window, .globe, .weatherWide]),
+        (["gaming", "game", "pixel", "arcade", "block", "brainrot", "memes"], [.handheld, .tv]),
+        (["neon", "city", "tokyo", "synthwave", "trails", "streets"], [.neon, .lava]),
+        (["space", "stars", "galaxy", "milky", "star"], [.alarm, .window]),
+        (["cozy", "cabin", "fire", "campfire", "cocoa", "lodge", "sparks"], [.candle, .record]),
+        (["art", "comic", "sketch", "sketchbook", "doodles", "chalk", "paper"], [.note, .checklist, .camera]),
+    ]
+
+    /// An accessory home screen built from the theme's own words: its spots and objects differ from theme to theme.
+    private static func accessoryLayout(_ t: PlugdTheme, hash h: Int) -> HomeLayout {
+        let key = ([t.name, t.vibe] + t.tags).joined(separator: " ").lowercased()
+        let words = Set(key.split { !$0.isLetter }.map(String.init))
+        let id = t.id.lowercased()
+        func has(_ list: [String]) -> Bool { list.contains { words.contains($0) || id.hasPrefix($0) } }
+        func rot(_ a: [Accessory], _ k: Int) -> [Accessory] {
+            guard !a.isEmpty else { return a }
+            let i = k % a.count
+            return Array(a[i...]) + Array(a[..<i])
+        }
+        var liked: [Accessory] = []
+        for (keys, items) in affinity where has(keys) {
+            for a in items where !liked.contains(a) { liked.append(a) }
+        }
+        let christmas = has(christmasWords)
+        // The advent calendar is a Christmas thing only.
+        let rest = accessories.filter { !liked.contains($0) && (christmas || $0 != .advent) }
+        // Small and medium picks turn on different bits of the hash, so themes that like the same objects still differ.
+        let smalls = rot(liked.filter { !wide.contains($0) }, h >> 1) + rot(rest.filter { !wide.contains($0) }, h >> 5)
+        let mediums = rot(liked.filter { wide.contains($0) }, h >> 2) + rot(rest.filter { wide.contains($0) }, h >> 6)
+        // A theme whose own object is a medium widget (neon sign, advent calendar...) gets a layout with a medium spot.
+        let wantsWide = liked.contains { wide.contains($0) }
+        let shapes = wantsWide ? spots.filter { shape in shape.contains { $0.w == 4 } } : spots
+        var used: [Accessory] = []
+        let slots = shapes[h % shapes.count].map { spot -> Slot in
+            let isWide = spot.w == 4
+            let a: Accessory = (isWide ? mediums : smalls).first { !used.contains($0) } ?? (isWide ? .weatherWide : .window)
+            used.append(a)
+            var s = spot
+            s.widget = .acc(a)
+            return s
+        }
+        return HomeLayout(slots: slots)
+    }
 
     static let all: [HomeLayout] = [
         // 0 zigzag: photo left, photo right, photo left (WallPics style)
@@ -182,23 +245,7 @@ struct HomeLayout {
         // Every theme with the real-object set gets an accessory home screen, a different mix per theme.
         if Cutouts.image(t, 17) != nil, Cutouts.image(t, 21) != nil {
             let h = t.id.unicodeScalars.reduce(11) { ($0 &* 37 &+ Int($1.value)) & 0xffff }
-            let key = (t.id + " " + t.tags.joined(separator: " ") + " " + t.vibe).lowercased()
-            // Some themes have an obvious object: a game console for game themes, the advent calendar at Christmas.
-            if ["game", "pixel", "roblox", "block", "arcade", "brainrot"].contains(where: { key.contains($0) }), h % 2 == 0 {
-                return accessory[accessory.count - 1]
-            }
-            if ["christmas", "xmas", "north", "santa", "advent"].contains(where: { key.contains($0) }), h % 2 == 1 {
-                return accessory[accessory.count - 2]
-            }
-            // Green and garden themes get the plant.
-            if ["forest", "matcha", "rainforest", "bloom", "garden", "cherry", "sakura", "evergreen", "plant"].contains(where: { key.contains($0) }), h % 2 == 0 {
-                return accessory[0]
-            }
-            // Water themes get the fish tank.
-            if ["ocean", "sea", "beach", "koi", "pond", "aqua", "water", "lake"].contains(where: { key.contains($0) }) {
-                return accessory[accessory.count - 3]
-            }
-            return accessory[h % accessory.count]
+            return accessoryLayout(t, hash: h)
         }
         // Themes with real-photo objects show them off: object + art tile, the WallPics way.
         if Cutouts.image(t, 1) != nil, Cutouts.image(t, 2) != nil {
@@ -261,7 +308,7 @@ struct HomeWidgetView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(Date().formatted(.dateTime.weekday(.wide)).uppercased())
                                 .font(.system(size: m * 0.1, weight: .heavy, design: theme.fontDesign)).foregroundStyle(onDark)
-                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                            Text(MockClock.time())
                                 .font(.system(size: m * 0.3, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
                                 .minimumScaleFactor(0.5).lineLimit(1)
                         }
@@ -293,7 +340,7 @@ struct HomeWidgetView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
                                 .font(.system(size: m * 0.055, weight: .semibold, design: theme.fontDesign)).foregroundStyle(.white.opacity(0.85))
-                            Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                            Text(MockClock.time())
                                 .font(.system(size: m * 0.2, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
                         }
                         .padding(m * 0.07)
@@ -382,11 +429,12 @@ struct HomeScreenMock: View {
             let layout = HomeLayout.pick(for: theme)
             let apps = PreviewApps.grid
             let cells = freeCells(layout)
+            let dockY: CGFloat = h - dockH - h * 0.03
             ZStack(alignment: .topLeading) {
                 if showWallpaper { ThemeArt(theme: theme) }
                 ForEach(Array(layout.slots.enumerated()), id: \.offset) { _, s in
                     HomeWidgetView(theme: theme, widget: s.widget, level: level)
-                        .frame(width: CGFloat(s.w) * colW - gapX, height: CGFloat(s.h) * rowH - (rowH - icon) + (showLabels ? 0 : 0))
+                        .frame(width: CGFloat(s.w) * colW - gapX, height: CGFloat(s.h) * rowH - (rowH - icon))
                         .offset(x: pad + CGFloat(s.col) * colW + gapX / 2, y: top + CGFloat(s.row) * rowH)
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
@@ -396,8 +444,15 @@ struct HomeScreenMock: View {
                             .offset(x: pad + CGFloat(c.0) * colW, y: top + CGFloat(c.1) * rowH)
                     }
                 }
-                dock(apps: PreviewApps.dock, icon: icon, width: w - pad * 1.4)
-                    .offset(x: pad * 0.7, y: h - dockH - h * 0.03)
+                // Dock: a glass shelf with its icons on the same four columns as the grid, like iOS.
+                RoundedRectangle(cornerRadius: icon * 0.55, style: .continuous)
+                    .fill(.ultraThinMaterial).opacity(0.7)
+                    .frame(width: w - pad * 1.4, height: icon * 1.36)
+                    .offset(x: pad * 0.7, y: dockY)
+                ForEach(Array(PreviewApps.dock.prefix(4).enumerated()), id: \.offset) { i, app in
+                    ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
+                        .offset(x: pad + CGFloat(i) * colW + gapX / 2, y: dockY + icon * 0.18)
+                }
             }
             .frame(width: w, height: h, alignment: .topLeading)
         }
@@ -413,57 +468,127 @@ struct HomeScreenMock: View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
+                // Plain white label with a soft shadow, like iOS: no pill behind it.
                 Text(app.name)
-                    .font(.system(size: max(5, icon * 0.17), weight: .semibold))
+                    .font(.system(size: max(5, icon * 0.18), weight: .medium))
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.9), radius: 0.8, y: 0.5)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                    .padding(.horizontal, icon * 0.07)
-                    .padding(.vertical, icon * 0.015)
-                    .background(Capsule().fill(.black.opacity(0.42)))
+                    .shadow(color: .black.opacity(0.75), radius: icon * 0.04, y: icon * 0.01)
+                    .shadow(color: .black.opacity(0.35), radius: icon * 0.1)
+                    .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
             }
         }
     }
-
-    private func dock(apps: [CatalogApp], icon: CGFloat, width: CGFloat) -> some View {
-        HStack(spacing: (width - icon * 4) / 5) {
-            ForEach(apps) { app in ThemedIcon(app: app, theme: theme, size: icon) }
-        }
-        .frame(width: width, height: icon * 1.36)
-        .background(RoundedRectangle(cornerRadius: icon * 0.55, style: .continuous).fill(.ultraThinMaterial).opacity(0.7))
-    }
 }
 
-/// Fake Lock Screen with big clock and the charge Live Activity.
+/// Fake Lock Screen laid out like iOS 26: date and big clock up top, Lock Screen widgets under the clock,
+/// the charge Live Activity above the flashlight and camera buttons.
 struct LockScreenMock: View {
     let theme: PlugdTheme
     var showActivity = true
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width
-            VStack(spacing: 0) {
-                Spacer().frame(height: g.size.height * 0.08)
-                Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
-                    .foregroundStyle(.white.opacity(0.9))
-                Text(Date().formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
-                    .font(.system(size: w * 0.26, weight: .bold, design: theme.fontDesign))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.2), radius: 10)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                Spacer()
+            let w = g.size.width, h = g.size.height
+            // The Live Activity is drawn at real phone size (393 pt wide) and scaled, so small previews match a real phone.
+            let scale: CGFloat = w / 393
+            let activityY: CGFloat = h * 0.83 - 58 * scale
+            ZStack(alignment: .top) {
+                // Date and clock: keep in step with DepthGuide in WallpapersView.
+                VStack(spacing: 0) {
+                    Spacer().frame(height: h * 0.08)
+                    Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                        .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
+                        .foregroundStyle(.white.opacity(0.9))
+                    Text(MockClock.time())
+                        .font(.system(size: w * 0.26, weight: .bold, design: theme.fontDesign))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.2), radius: 10)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    if showActivity { widgets(w).padding(.top, w * 0.01) }
+                    Spacer()
+                }
+                .frame(width: w, height: h)
                 if showActivity {
                     ChargeLockFace(theme: theme, state: ChargeMath.state(level: 0.64, rate: 0.011, charging: true))
-                        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.black.opacity(0.55)))
-                        .padding(.horizontal, w * 0.035)
-                        .padding(.bottom, g.size.height * 0.2)
+                        .background(Color.black.opacity(0.4))
+                        // The face's frosted photo is larger than the face; iOS clips a Live Activity to its card.
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .frame(width: 365)
+                        .scaleEffect(scale)
+                        .position(x: w / 2, y: activityY)
+                }
+                bottomControls(w)
+                    .frame(width: w, height: h, alignment: .bottom)
+            }
+            .frame(width: w, height: h)
+        }
+    }
+
+    private var daysToChristmas: Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        var c = DateComponents()
+        c.month = 12
+        c.day = 25
+        guard let next = cal.nextDate(after: today.addingTimeInterval(-1), matching: c, matchingPolicy: .nextTime) else { return 0 }
+        return max(0, cal.dateComponents([.day], from: today, to: next).day ?? 0)
+    }
+
+    /// Plugd's own Lock Screen widgets: the battery ring, and the Christmas countdown near the holidays.
+    private func widgets(_ w: CGFloat) -> some View {
+        let d: CGFloat = w * 0.15
+        let gap: CGFloat = w * 0.03
+        return HStack(spacing: gap) {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.16))
+                Circle().trim(from: 0, to: 0.64)
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: d * 0.08, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(d * 0.1)
+                VStack(spacing: 0) {
+                    Image(systemName: "bolt.fill").font(.system(size: d * 0.17, weight: .bold))
+                    Text("64").font(.system(size: d * 0.3, weight: .bold, design: .rounded))
                 }
             }
-            .frame(width: g.size.width, height: g.size.height)
+            .frame(width: d, height: d)
+            if (1...45).contains(daysToChristmas) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("days until Christmas").font(.system(size: d * 0.17, weight: .semibold)).lineLimit(1).opacity(0.85)
+                    Text("\(daysToChristmas)").font(.system(size: d * 0.42, weight: .bold, design: .rounded))
+                }
+                .padding(.horizontal, d * 0.14)
+                .frame(width: d * 2 + gap, height: d, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: d * 0.25, style: .continuous).fill(Color.white.opacity(0.16)))
+            }
         }
+        .foregroundStyle(.white)
+    }
+
+    /// Flashlight and camera buttons in the bottom corners, and the home bar.
+    private func bottomControls(_ w: CGFloat) -> some View {
+        let d: CGFloat = w * 0.13
+        return VStack(spacing: w * 0.06) {
+            HStack {
+                lockButton("flashlight.off.fill", d)
+                Spacer()
+                lockButton("camera.fill", d)
+            }
+            .padding(.horizontal, w * 0.12)
+            Capsule().fill(Color.white.opacity(0.85))
+                .frame(width: w * 0.35, height: max(2, w * 0.012))
+                .padding(.bottom, w * 0.02)
+        }
+    }
+
+    private func lockButton(_ symbol: String, _ d: CGFloat) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: d * 0.38, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: d, height: d)
+            .background(Circle().fill(Color.black.opacity(0.32)))
+            .background(Circle().fill(.ultraThinMaterial))
     }
 }
 
