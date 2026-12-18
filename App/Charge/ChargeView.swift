@@ -24,8 +24,10 @@ struct ChargingScreenView: View {
             // Nightstand screen: drift everything a few points each minute so nothing burns in.
             TimelineView(.everyMinute) { minute in
                 let m = minute.date.timeIntervalSinceReferenceDate / 60
+                let dx = CGFloat(sin(m * 0.7) * 6)
+                let dy = CGFloat(cos(m * 0.5) * 8)
                 content(t, style)
-                    .offset(x: sin(m * 0.7) * 6, y: cos(m * 0.5) * 8)
+                    .offset(x: dx, y: dy)
             }
             .animation(.smooth, value: battery.level)
             .animation(.smooth(duration: 0.8), value: battery.isCharging)

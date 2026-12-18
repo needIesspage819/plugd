@@ -161,7 +161,7 @@ enum LiveDraw {
     static func draw(_ scene: LiveScene, theme th: PlugdTheme, t: Double, ctx: inout GraphicsContext, size: CGSize) {
         let w = size.width, h = size.height
         // Sizes and speeds are tuned for a 393pt-wide phone; small tiles scale down so they match the full screen.
-        let k = max(0.2, w / 393)
+        let k: CGFloat = max(0.2, w / 393)
         let photo = th.hasPhotos
         switch scene {
         case .liquid:
@@ -289,14 +289,17 @@ enum LiveDraw {
                 l.blendMode = .plusLighter
                 let step: Double = 4 * k
                 for (bi, c) in bands.enumerated() {
-                    let base = h * (0.3 + 0.09 * Double(bi))
+                    let base: CGFloat = h * CGFloat(0.3 + 0.09 * Double(bi))
                     var x = 0.0
                     while x <= w {
-                        let u = x / w
-                        let y = base + sin(u * 4.5 + t * (0.3 + 0.08 * Double(bi)) + Double(bi)) * h * 0.05 + sin(u * 11 - t * 0.5) * h * 0.012
-                        let height = h * (0.14 + 0.08 * sin(u * 7 + t * 0.45 + Double(bi) * 2))
+                        // Explicit types: mixed Double/CGFloat sums like these are slow to type-check.
+                        let u: Double = x / Double(w)
+                        let fb = Double(bi)
+                        let wave: Double = sin(u * 4.5 + t * (0.3 + 0.08 * fb) + fb) * 0.05 + sin(u * 11 - t * 0.5) * 0.012
+                        let y: CGFloat = base + CGFloat(wave) * h
+                        let height: CGFloat = h * CGFloat(0.14 + 0.08 * sin(u * 7 + t * 0.45 + fb * 2))
                         // Rays shimmer along the curtain; the lower edge is brightest, like real aurora.
-                        let ray = 0.55 + 0.45 * sin(u * 70 + t * 1.6 + Double(bi) * 4) * sin(u * 23 - t * 0.7)
+                        let ray: Double = 0.55 + 0.45 * sin(u * 70 + t * 1.6 + fb * 4) * sin(u * 23 - t * 0.7)
                         let rect = CGRect(x: x, y: y - height, width: step + 1, height: height * 1.08)
                         l.fill(Path(rect), with: .linearGradient(Gradient(stops: [
                             .init(color: c.opacity(0), location: 0), .init(color: c.opacity(strength * 0.5 * ray), location: 0.6),
@@ -400,7 +403,8 @@ enum LiveDraw {
                 for i in 0..<80 {
                     let life = 3 + r(i, 1) * 4
                     let p = wrap((t + r(i, 2) * life) / life, 1)
-                    let x = r(i, 3) * w + sin(t * 1.1 + r(i, 4) * 6) * 16 * k + p * (r(i, 5) - 0.5) * 70 * k
+                    let jitter: Double = sin(t * 1.1 + r(i, 4) * 6) * 16 + p * (r(i, 5) - 0.5) * 70
+                    let x: CGFloat = CGFloat(r(i, 3)) * w + CGFloat(jitter) * k
                     let y = h * (1.02 - p * (0.55 + 0.4 * r(i, 6)))
                     let c = [th.accent, th.c3, Color(hex: "FFB45A")][i % 3]
                     let fade = (1 - p) * min(1, p * 8) * (0.65 + 0.35 * sin(t * 7 + Double(i)))
@@ -489,7 +493,8 @@ enum LiveDraw {
                     let speed = (18 + depth * 38) * k
                     let travel = wrap(r(i, 2) * (h + 80) + t * speed, h + 80)
                     let y = h + 40 - travel
-                    let x = r(i, 3) * w + sin(t * (0.4 + depth * 0.4) + r(i, 4) * 6) * (14 + depth * 22) * k
+                    let sway: Double = sin(t * (0.4 + depth * 0.4) + r(i, 4) * 6) * (14 + depth * 22)
+                    let x: CGFloat = CGFloat(r(i, 3)) * w + CGFloat(sway) * k
                     let s = (9 + depth * 22) * k
                     let life = sin(.pi * travel / (h + 80))
                     let c = colors[i % colors.count]

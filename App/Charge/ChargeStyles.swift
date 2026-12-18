@@ -48,15 +48,19 @@ private struct LiquidCharge: View {
             ZStack {
                 tank.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 Canvas { ctx, size in
-                    let calm = lv >= 0.995 ? 0.3 : 1.0
-                    let y0 = size.height * (1 - lv)
+                    let calm: Double = lv >= 0.995 ? 0.3 : 1.0
+                    let y0: CGFloat = size.height * CGFloat(1 - lv)
+                    // Explicit CGFloat everywhere: mixed Double/CGFloat maths here is slow to type-check.
                     func surface(_ layer: Int) -> [CGPoint] {
-                        let amp = size.height * (0.014 + Double(layer) * 0.007) * calm
-                        let speed = 1.2 + Double(layer) * 0.45
-                        return stride(from: 0.0, through: size.width + 3, by: 3).map { x in
-                            let u = x / size.width
-                            let y = y0 + sin(u * .pi * 2 * 1.2 + t * speed + Double(layer) * 1.7) * amp
-                                + sin(u * .pi * 2 * 2.7 - t * speed * 0.6) * amp * 0.35
+                        let fl = CGFloat(layer)
+                        let tt = CGFloat(t)
+                        let amp: CGFloat = size.height * (0.014 + fl * 0.007) * CGFloat(calm)
+                        let speed: CGFloat = 1.2 + fl * 0.45
+                        return stride(from: CGFloat(0), through: size.width + 3, by: 3).map { (x: CGFloat) -> CGPoint in
+                            let u: CGFloat = x / size.width
+                            let a1: CGFloat = u * .pi * 2.4 + tt * speed + fl * 1.7
+                            let a2: CGFloat = u * .pi * 5.4 - tt * speed * 0.6
+                            let y: CGFloat = y0 + sin(a1) * amp + sin(a2) * amp * 0.35
                             return CGPoint(x: x, y: y)
                         }
                     }
@@ -82,9 +86,9 @@ private struct LiquidCharge: View {
                     light.clip(to: fillPath(front))
                     light.blendMode = .plusLighter
                     for k in 0..<4 {
-                        let phase = (t * 0.035 + Double(k) * 0.27).truncatingRemainder(dividingBy: 1)
-                        let x = -size.width * 0.4 + phase * size.width * 1.8
-                        let bw = size.width * (0.1 + 0.05 * Double(k % 2))
+                        let phase = CGFloat((t * 0.035 + Double(k) * 0.27).truncatingRemainder(dividingBy: 1))
+                        let x: CGFloat = -size.width * 0.4 + phase * size.width * 1.8
+                        let bw: CGFloat = size.width * (0.1 + 0.05 * CGFloat(k % 2))
                         var band = Path()
                         band.move(to: CGPoint(x: x, y: y0 - 10))
                         band.addLine(to: CGPoint(x: x + bw, y: y0 - 10))
@@ -107,12 +111,12 @@ private struct LiquidCharge: View {
                     // Bubbles wobbling up from the floor, fading out as they reach the surface.
                     for i in 0..<16 {
                         let seed = Double(i) * 12.9898
-                        let speed = 0.06 + (cos(seed) * 0.5 + 0.5) * 0.1
-                        let phase = (t * speed * calm + Double(i) * 0.137).truncatingRemainder(dividingBy: 1)
-                        let x = (sin(seed) * 0.45 + 0.5) * size.width + sin(t * 2 + seed) * 4
-                        let y = size.height - phase * (size.height - y0)
-                        let r = 1.5 + (sin(seed * 3) * 0.5 + 0.5) * 3.5
-                        let a = 0.35 * sin(phase * .pi)
+                        let speed: Double = 0.06 + (cos(seed) * 0.5 + 0.5) * 0.1
+                        let phase: Double = (t * speed * calm + Double(i) * 0.137).truncatingRemainder(dividingBy: 1)
+                        let x: CGFloat = CGFloat(sin(seed) * 0.45 + 0.5) * size.width + CGFloat(sin(t * 2 + seed) * 4)
+                        let y: CGFloat = size.height - CGFloat(phase) * (size.height - y0)
+                        let r = CGFloat(1.5 + (sin(seed * 3) * 0.5 + 0.5) * 3.5)
+                        let a: Double = 0.35 * sin(phase * .pi)
                         let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
                         ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(a)), lineWidth: 1)
                         ctx.fill(Path(ellipseIn: rect.insetBy(dx: r * 0.55, dy: r * 0.55).offsetBy(dx: -r * 0.3, dy: -r * 0.3)),
@@ -757,17 +761,19 @@ private struct AuroraCharge: View {
             for r in 0..<4 {
                 let k = Double(r)
                 // Lower edge of the curtain, and how tall it hangs: both follow the level.
-                let base = h * (0.92 - 0.12 * k)
-                let tall = h * (0.18 + 0.55 * lv) * (1 - 0.15 * k)
+                let base: CGFloat = h * CGFloat(0.92 - 0.12 * k)
+                let tall: CGFloat = h * CGFloat((0.18 + 0.55 * lv) * (1 - 0.15 * k))
                 var top: [CGPoint] = []
                 var bottom: [CGPoint] = []
-                for x in stride(from: -10.0, through: w + 10, by: 5) {
-                    let u = x / w
-                    let sway = sin(u * 5.2 + t * (0.35 + 0.1 * k) + k * 1.9) * 0.5 + sin(u * 11 - t * 0.5 + k) * 0.18
-                    let fold = 0.65 + 0.35 * sin(u * 7 + t * 0.8 + k * 2.4)
-                    let yb = base + sway * h * 0.06
+                for x in stride(from: CGFloat(-10), through: w + 10, by: 5) {
+                    let u = Double(x / w)
+                    let a1: Double = u * 5.2 + t * (0.35 + 0.1 * k) + k * 1.9
+                    let a2: Double = u * 11 - t * 0.5 + k
+                    let sway: Double = sin(a1) * 0.5 + sin(a2) * 0.18
+                    let fold: Double = 0.65 + 0.35 * sin(u * 7 + t * 0.8 + k * 2.4)
+                    let yb: CGFloat = base + CGFloat(sway) * h * 0.06
                     bottom.append(CGPoint(x: x, y: yb))
-                    top.append(CGPoint(x: x, y: yb - tall * fold))
+                    top.append(CGPoint(x: x, y: yb - tall * CGFloat(fold)))
                 }
                 var curtain = Path()
                 curtain.addLines(bottom)
