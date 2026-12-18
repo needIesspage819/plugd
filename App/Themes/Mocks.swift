@@ -688,6 +688,7 @@ struct LockScreenMock: View {
 /// get a deep colour from their own palette (picked by eye over each wallpaper, docs/theme-audit.md Round 2).
 enum LockClock {
     private static let ink: [String: String] = [
+        "kilnCourt": "4A302B",
         "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
         "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
         "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
