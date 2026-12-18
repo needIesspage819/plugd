@@ -145,11 +145,98 @@ struct HomeLayout {
         (["neon", "city", "tokyo", "synthwave", "trails", "streets"], [.neon, .lava]),
         (["space", "stars", "galaxy", "milky", "star"], [.alarm, .window]),
         (["cozy", "cabin", "fire", "campfire", "cocoa", "lodge", "sparks"], [.candle, .record]),
-        (["art", "comic", "sketch", "sketchbook", "doodles", "chalk", "paper"], [.note, .checklist, .camera]),
+        // Not "art": it is a category tag on every game and meme theme, and pulled stationery into all of them.
+        (["comic", "sketch", "sketchbook", "doodles", "chalk", "paper"], [.note, .checklist, .camera]),
     ]
+
+    /// Hand-picked spots (index into `spots`) and objects, in slot order, for themes the word match got wrong
+    /// (a fish tank in a thunderstorm, a snow window on a volcano). docs/theme-audit.md, Round 2.
+    private static let ownSpot: [String: Int] = [
+        "thunder": 4,
+        "carbon": 3,
+        "catppuccin": 9,
+        "gruvbox": 2,
+        "volcano": 9,
+        "milkyWay": 8,
+        "citySnow": 5,
+        "monoNoir": 8,
+        "cherryBlossom": 7,
+        "lavenderHaze": 4,
+        "lavaLamp": 2,
+        "oceanDeep": 1,
+        "ember": 0,
+        "goldRush": 7,
+        "borealis": 4,
+        "sunsetDrive": 3,
+        "tropical": 5,
+        "goldenHour": 0,
+        "haunt": 4,
+        "dracula": 3,
+        "villainHour": 2,
+        "auraFarm": 4,
+        "rainyDay": 2,
+        "rosePineDawn": 2,
+        "synthwave84": 7,
+        "lightTrails": 4,
+        "heroSplash": 4,
+    ]
+    private static let ownItems: [String: [Accessory]] = [
+        "thunder": [.alarm, .tv, .weatherWide],
+        "carbon": [.alarm, .record, .jar],
+        "catppuccin": [.candle, .lava],
+        "gruvbox": [.record, .candle, .plant],
+        "volcano": [.lava, .tv],
+        "milkyWay": [.garland, .alarm],
+        "citySnow": [.garland, .globe],
+        "monoNoir": [.record, .camera],
+        "cherryBlossom": [.plant, .camera, .garland],
+        "lavenderHaze": [.plant, .camera, .garland],
+        "lavaLamp": [.record, .lava, .candle],
+        "oceanDeep": [.fish, .jar, .camera],
+        "ember": [.candle, .jar, .alarm],
+        "goldRush": [.jar, .alarm, .weatherWide],
+        "borealis": [.globe, .alarm, .weatherWide],
+        "sunsetDrive": [.camera, .weatherWide, .jar],
+        "tropical": [.garland, .fish],
+        "goldenHour": [.camera, .candle, .alarm],
+        "haunt": [.candle, .tv, .weatherWide],
+        "dracula": [.candle, .neon, .alarm],
+        "villainHour": [.weatherWide, .tv, .lava],
+        "auraFarm": [.alarm, .jar, .neon],
+        "rainyDay": [.weatherWide, .candle, .alarm],
+        "rosePineDawn": [.weatherWide, .plant, .camera],
+        "synthwave84": [.lava, .tv, .neon],
+        "lightTrails": [.camera, .tv, .neon],
+        "heroSplash": [.tv, .camera, .neon],
+    ]
+
+    /// What the weather window shows in a theme: snow only on winter themes, storms and fog where the photo has them,
+    /// heat on desert and lava themes, a night sky on space themes.
+    static func weather(_ t: PlugdTheme, winter: Bool) -> (temp: Int, sky: Sky, day: Bool) {
+        let night = t.wallStyle == .stars || t.tags.contains("Space")
+        switch t.id {
+        case "thunder", "villainHour": return (58, .storm, true)
+        case "rainyDay", "rainforest", "tokyoNeon", "tokyoNight", "lightTrails": return (54, .rain, !t.isDark)
+        case "haunt", "forest", "solarized", "rosePineDawn": return (49, .fog, true)
+        case "volcano", "desertNight", "goldRush", "tropical", "poolDay": return (91, .clear, !night)
+        default: break
+        }
+        let wintry = t.wallStyle == .snow || t.tags.contains("Winter") || t.tags.contains("Christmas")
+        if wintry { return winter ? (31, .snow, !night) : (38, .cloudy, !night) }
+        return (winter ? 44 : 72, winter ? .cloudy : .clear, !night)
+    }
 
     /// An accessory home screen built from the theme's own words: its spots and objects differ from theme to theme.
     private static func accessoryLayout(_ t: PlugdTheme, hash h: Int) -> HomeLayout {
+        if let k = ownSpot[t.id], let items = ownItems[t.id], k < spots.count, spots[k].count == items.count {
+            var slots: [Slot] = []
+            for (spot, a) in zip(spots[k], items) {
+                var s = spot
+                s.widget = .acc(a)
+                slots.append(s)
+            }
+            return HomeLayout(slots: slots)
+        }
         let key = ([t.name, t.vibe] + t.tags).joined(separator: " ").lowercased()
         let words = Set(key.split { !$0.isLetter }.map(String.init))
         let id = t.id.lowercased()
@@ -376,8 +463,12 @@ struct HomeWidgetView: View {
 
     @ViewBuilder private func accessory(_ a: Accessory) -> some View {
         switch a {
-        case .window: WeatherWindowFace(theme: theme, temp: winter ? 31 : 72, sky: winter ? .snow : .clear)
-        case .weatherWide: WeatherWindowWideFace(theme: theme, temp: winter ? 31 : 72, sky: winter ? .snow : .clear)
+        case .window:
+            let wx = HomeLayout.weather(theme, winter: winter)
+            WeatherWindowFace(theme: theme, temp: wx.temp, sky: wx.sky, isDay: wx.day)
+        case .weatherWide:
+            let wx = HomeLayout.weather(theme, winter: winter)
+            WeatherWindowWideFace(theme: theme, temp: wx.temp, sky: wx.sky, isDay: wx.day)
         case .tv: RetroTVFace(theme: theme)
         case .globe: SnowGlobeFace(theme: theme)
         case .jar: PowerJarFace(theme: theme, level: level, charging: true)
@@ -486,6 +577,7 @@ struct HomeScreenMock: View {
 struct LockScreenMock: View {
     let theme: PlugdTheme
     var showActivity = true
+    private var clock: Color { LockClock.color(theme) }
 
     var body: some View {
         GeometryReader { g in
@@ -499,11 +591,11 @@ struct LockScreenMock: View {
                     Spacer().frame(height: h * 0.08)
                     Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
                         .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(clock.opacity(0.9))
                     Text(MockClock.time())
-                        .font(.system(size: w * 0.26, weight: .bold, design: theme.fontDesign))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.2), radius: 10)
+                        .font(.system(size: w * 0.26, weight: LockClock.weight(theme), design: theme.fontDesign))
+                        .foregroundStyle(clock)
+                        .shadow(color: LockClock.tinted(theme) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if showActivity { widgets(w).padding(.top, w * 0.01) }
@@ -563,7 +655,7 @@ struct LockScreenMock: View {
                 .background(RoundedRectangle(cornerRadius: d * 0.25, style: .continuous).fill(Color.white.opacity(0.16)))
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(clock)
     }
 
     /// Flashlight and camera buttons in the bottom corners, and the home bar.
@@ -589,6 +681,28 @@ struct LockScreenMock: View {
             .frame(width: d, height: d)
             .background(Circle().fill(Color.black.opacity(0.32)))
             .background(Circle().fill(.ultraThinMaterial))
+    }
+}
+
+/// Lock Screen clock per theme. A white clock vanishes where the photo is bright behind it, so those themes
+/// get a deep colour from their own palette (picked by eye over each wallpaper, docs/theme-audit.md Round 2).
+enum LockClock {
+    private static let ink: [String: String] = [
+        "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
+        "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
+        "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
+        "cherryBlossom": "6E1F3E", "solarized": "073642", "goldenHour": "5A2633", "tropical": "0B4F46",
+    ]
+    static func tinted(_ t: PlugdTheme) -> Bool { ink[t.id] != nil }
+    static func color(_ t: PlugdTheme) -> Color { ink[t.id].map { Color(hex: $0) } ?? .white }
+    /// Each font gets its own clock weight, so themes don't all share one bold clock.
+    static func weight(_ t: PlugdTheme) -> Font.Weight {
+        switch t.font {
+        case .serif: return .regular
+        case .mono: return .medium
+        case .rounded: return .heavy
+        case .standard: return .bold
+        }
     }
 }
 
