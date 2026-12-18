@@ -1,0 +1,57 @@
+name: Last Tram visual QA
+on:
+  push:
+    branches: [qa/last-tram-20261218]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: macos-26
+    timeout-minutes: 29
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Xcode and exact iPhone 12 mini simulator
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-26")][-1])')
+          DEV=$(xcrun simctl create LastTramMini com.apple.CoreSimulator.SimDeviceType.iPhone-12-mini "$RUNTIME")
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          printf '%s\n' "$RUNTIME" "com.apple.CoreSimulator.SimDeviceType.iPhone-12-mini" > device.txt
+          xcrun simctl boot "$DEV" || true
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+      - name: Build theme on iOS simulator
+        run: |
+          set -euo pipefail
+          python3 tools/pack_iconpacks.py
+          xcodegen generate
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > sim.log 2>&1 || { tail -80 sim.log; exit 1; }
+      - name: Capture gallery, home, lock, charging and widget views
+        run: |
+          set -euo pipefail
+          APP=simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+          for asset in lastTram lastTram_1 lastTram_w1 lastTram_w2 lastTram_w3; do
+            test -s "$APP/Photos/$asset.jpg"
+          done
+          for asset in lastTram_c1 lastTram_c2; do
+            test -s "$APP/Cutouts/$asset.webp"
+          done
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time '9:41' --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$DEV" "$APP"
+          mkdir shots
+          for view in theme-detail preview-home preview-lock-alt charging widget-wall-1 theme-sections; do
+            xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+            xcrun simctl launch "$DEV" com.plugd.app -snapshot "$view" -snapTheme lastTram -plugd.chargeStyle glass
+            sleep 7
+            xcrun simctl io "$DEV" screenshot "shots/$view.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: last-tram-mini
+          path: |
+            shots
+            sim.log
+            device.txt
