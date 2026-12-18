@@ -44,11 +44,9 @@ struct PlugdProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ThemeWidgetIntent, in context: Context) async -> Timeline<PlugdEntry> {
-        let now = Date()
-        // One entry a minute so clock faces stay right (hands move each minute).
-        let start = Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now
-        let entries = (0..<60).map { i in entry(configuration, date: start.addingTimeInterval(Double(i) * 60), preview: false) }
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600)))
+        // One entry a minute so the time stays right; a fresh battery read every half hour.
+        let entries = minuteMarks(30).map { entry(configuration, date: $0, preview: false) }
+        return Timeline(entries: entries, policy: .atEnd)
     }
 
     private func entry(_ c: ThemeWidgetIntent, date: Date, preview: Bool) -> PlugdEntry {
@@ -140,21 +138,44 @@ struct DateWidget: Widget {
 struct ArtWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            ZStack {
-                LiveAmbient(theme: e.theme)
-                ArtFace(theme: e.theme, date: e.date).padding()
+            Button(intent: TapIntent(kind: "art")) {
+                ZStack {
+                    ArtPhotoWhenBare(theme: e.theme, n: Calendar.current.component(.hour, from: e.date) + TapStore.count("art"))
+                    LiveAmbient(theme: e.theme)
+                    ArtFace(theme: e.theme, date: e.date).padding()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
                 .containerBackground(for: .widget) {
                     // A widget photo, never the wallpaper itself, so it doesn't vanish into the home screen.
-                    let n = Calendar.current.component(.hour, from: e.date)
+                    let n = Calendar.current.component(.hour, from: e.date) + TapStore.count("art")
                     if let img = e.theme.widgetPhoto(n) { PhotoArt(image: img, theme: e.theme, variant: 0) }
                     else { ThemeArt(theme: e.theme, variant: 2) }
                 }
         }
         .configurationDisplayName("Theme art")
-        .description("Your theme's art with the time.")
+        .description("Your theme's art with the time. Tap it for the next photo.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// StandBy and the tinted/clear Home Screen drop widget backgrounds; then the photo moves into the content
+/// so Theme art isn't just a time on black.
+struct ArtPhotoWhenBare: View {
+    let theme: PlugdTheme
+    let n: Int
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    var body: some View {
+        if !showsBackground, let img = theme.widgetPhoto(n) {
+            // In an overlay so the filled photo can't push the widget's layout wider than the widget.
+            Color.clear
+                .overlay { Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() }
+                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom))
+                .clipped()
+        }
     }
 }
 
@@ -162,14 +183,17 @@ struct ArtWidget: Widget {
 struct PhotoStackWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdPhotoStack", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            PhotoStackFace(theme: e.theme, date: e.date)
+            Button(intent: TapIntent(kind: "pile")) {
+                PhotoStackFace(theme: e.theme, date: e.date, taps: TapStore.count("pile"))
+            }
+            .buttonStyle(.plain)
                 .containerBackground(for: .widget) {
                     if let img = e.theme.wallPhoto(0) { Image(uiImage: img).resizable().scaledToFill().blur(radius: 14).overlay(Color.black.opacity(0.35)) }
                     else { e.theme.c0 }
                 }
         }
         .configurationDisplayName("Photo pile")
-        .description("Your theme's real photos as a pile of instant photos. The top one changes through the day.")
+        .description("Your theme's real photos as a pile of instant photos. The top one changes through the day; tap for the next.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -241,8 +265,9 @@ struct TileWidget: Widget {
 struct TileFace: View {
     let theme: PlugdTheme
     @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     var body: some View {
-        if mode == .fullColor {
+        if mode == .fullColor && showsBackground {
             Color.clear
         } else if let img = Cutouts.image(theme, 2) {
             Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFill()

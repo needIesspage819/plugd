@@ -34,7 +34,7 @@ struct ClockFace: View {
     private func dial(side: CGFloat) -> some View {
         return ZStack {
             Group {
-                if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().scaledToFill() }
+                if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() }
                 else { ThemeArt(theme: theme, variant: 2) }
             }
             .frame(width: side, height: side)
@@ -85,6 +85,8 @@ struct CountdownBig: View {
     let days: Int
     let label: String
     var object = false
+    /// The day before, the big number turns into a live hours:minutes:seconds countdown to this moment.
+    var target: Date? = nil
     var body: some View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
@@ -96,15 +98,25 @@ struct CountdownBig: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                         .padding(.trailing, s * 0.06)
                 }
-                VStack(alignment: .leading, spacing: -s * 0.02) {
-                    Text(days == 0 ? "Today" : "\(days)")
-                        .font(.system(size: s * 0.44, weight: .heavy, design: theme.fontDesign))
-                        .foregroundStyle(.white)
-                        .minimumScaleFactor(0.5)
+                // The label rides above the big number, never as a small line under it.
+                VStack(alignment: .leading, spacing: 0) {
                     Text(label)
                         .font(.system(size: s * 0.09, weight: .semibold, design: theme.fontDesign))
                         .foregroundStyle(theme.accent)
                         .lineLimit(2).minimumScaleFactor(0.7)
+                    if days == 1, let target {
+                        // Live: the system counts this down every second, no timeline reloads.
+                        Text(target, style: .timer)
+                            .font(.system(size: s * 0.17, weight: .heavy, design: theme.fontDesign))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    } else {
+                        Text(days == 0 ? "Today" : "\(days)")
+                            .font(.system(size: s * 0.44, weight: .heavy, design: theme.fontDesign))
+                            .foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                    }
                 }
                 .shadow(color: .black.opacity(0.6), radius: 5)
                 .padding(s * 0.1)
@@ -118,8 +130,10 @@ struct CountdownBig: View {
 struct PhotoStackFace: View {
     let theme: PlugdTheme
     let date: Date
+    /// Taps on the widget; each one deals the next photo onto the pile.
+    var taps = 0
     @Environment(\.widgetFamily) private var family
-    private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 }
+    private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 + taps }
 
     var body: some View {
         GeometryReader { g in
@@ -150,7 +164,7 @@ private struct Polaroid: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let image { Image(uiImage: image).resizable().scaledToFill() } else { ink.opacity(0.4) }
+                if let image { Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() } else { ink.opacity(0.4) }
             }
             .frame(width: side * 0.86, height: side * 0.86)
             .clipped()

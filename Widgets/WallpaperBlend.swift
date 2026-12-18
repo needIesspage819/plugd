@@ -89,16 +89,21 @@ struct DayStickerProvider: AppIntentTimelineProvider {
     }
 }
 
-/// Sticker provider with one entry a minute for the next hour (alarm clock hands).
+/// The start of this minute and each minute after it, for `count` minutes. Clock faces draw their hands
+/// from the entry date, so every entry has to sit exactly on a minute (bySetting: .second can land in the future).
+func minuteMarks(_ count: Int = 60, from now: Date = .now) -> [Date] {
+    let start = Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now
+    return (0..<count).map { start.addingTimeInterval(Double($0) * 60) }
+}
+
+/// Sticker provider with one entry a minute for the next hour (alarm clock hands, neon clock).
 struct MinuteStickerProvider: AppIntentTimelineProvider {
     typealias Entry = StickerProvider.Entry
     private let base = StickerProvider()
     func placeholder(in context: Context) -> Entry { base.placeholder(in: context) }
     func snapshot(for c: StickerIntent, in context: Context) async -> Entry { base.entry(c) }
     func timeline(for c: StickerIntent, in context: Context) async -> Timeline<Entry> {
-        let cal = Calendar.current
-        let start = cal.date(bySetting: .second, value: 0, of: .now) ?? .now
-        let entries = (0..<60).compactMap { cal.date(byAdding: .minute, value: $0, to: start) }.map { base.entry(c, at: $0) }
+        let entries = minuteMarks().map { base.entry(c, at: $0) }
         return Timeline(entries: entries, policy: .atEnd)
     }
 }

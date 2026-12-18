@@ -23,6 +23,7 @@ struct MoreWidgets: WidgetBundle {
 struct ExtraWidgets: WidgetBundle {
     var body: some Widget {
         InstantCameraWidget()
+        PopOutWidget()
         StickyNoteWidget()
         RetroTVWidget()
         WeatherWindowWidget()
@@ -133,10 +134,7 @@ struct ClockProvider: AppIntentTimelineProvider {
     }
     func timeline(for c: ThemeWidgetIntent, in context: Context) async -> Timeline<ClockEntry> {
         let t = c.theme?.theme ?? ThemeEntity.current
-        let cal = Calendar.current
-        let start = cal.date(bySetting: .second, value: 0, of: .now) ?? .now
-        let minute0 = start > .now ? start.addingTimeInterval(-60) : start
-        let entries = (0..<60).map { ClockEntry(date: minute0.addingTimeInterval(Double($0) * 60), theme: t) }
+        let entries = minuteMarks().map { ClockEntry(date: $0, theme: t) }
         return Timeline(entries: entries, policy: .atEnd)
     }
 }
@@ -144,7 +142,7 @@ struct ClockProvider: AppIntentTimelineProvider {
 struct ClockWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdClock", intent: ThemeWidgetIntent.self, provider: ClockProvider()) { e in
-            ClockFace(theme: e.theme, date: e.date)
+            ClockWidgetView(entry: e)
                 .containerBackground(for: .widget) {
                     if let img = e.theme.widgetPhoto(1) {
                         Image(uiImage: img).resizable().scaledToFill().blur(radius: 10).overlay(Color.black.opacity(0.4))
@@ -152,9 +150,47 @@ struct ClockWidget: Widget {
                 }
         }
         .configurationDisplayName("Clock")
-        .description("An analog clock with your theme's real photo as the face.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("An analog clock with your theme's real photo as the face. Also on the Lock Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
         .contentMarginsDisabled()
+    }
+}
+
+private struct ClockWidgetView: View {
+    let entry: ClockEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .accessoryCircular {
+            LockClockFace(date: entry.date)
+        } else {
+            ClockFace(theme: entry.theme, date: entry.date)
+        }
+    }
+}
+
+/// Lock Screen analog clock: the system tints it, so it is plain shapes on the frosted round.
+private struct LockClockFace: View {
+    let date: Date
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            ZStack {
+                AccessoryWidgetBackground()
+                ForEach(0..<12, id: \.self) { i in
+                    Capsule()
+                        .fill(.white.opacity(i % 3 == 0 ? 1 : 0.55))
+                        .frame(width: s * (i % 3 == 0 ? 0.045 : 0.028), height: s * (i % 3 == 0 ? 0.11 : 0.06))
+                        .offset(y: -s * 0.39)
+                        .rotationEffect(.degrees(Double(i) * 30))
+                }
+                TickHand(kind: .hour, size: s * 1.05, date: date)
+                TickHand(kind: .minute, size: s * 1.05, date: date)
+                Circle().fill(.white).frame(width: s * 0.09)
+            }
+            .frame(width: s, height: s)
+            .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+        .widgetAccentable()
     }
 }
 
@@ -261,21 +297,25 @@ struct CountdownFace: View {
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: entry.target).day ?? 0)
     }
     private var label: String {
-        days == 0 ? "\(entry.title) is today" : days == 1 ? "day until \(entry.title)" : "days until \(entry.title)"
+        days == 0 ? entry.title : days == 1 ? "\(entry.title) in" : "days until \(entry.title)"
     }
 
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text(days == 0 ? "\(entry.title) today" : "\(days) days to \(entry.title)")
+            Text(days == 0 ? "\(entry.title) today" : days == 1 ? "\(entry.title) tomorrow" : "\(days) days to \(entry.title)")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
-                Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(label).font(.caption).lineLimit(1)
+                Text(label).font(.caption.weight(.semibold)).lineLimit(1)
+                if days == 1 {
+                    Text(entry.target, style: .timer).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                } else {
+                    Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium)
+            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium, target: entry.target)
         }
     }
 }
@@ -318,6 +358,26 @@ struct TapIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         TapStore.add(kind)
         return .result()
+    }
+}
+
+// MARK: - Pop-out
+
+/// The theme's object rising out of a framed photo, like an accessory stuck on the Home Screen.
+/// Tap it for the next photo; the wide one keeps the time.
+struct PopOutWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPopOut", intent: StickerIntent.self, provider: MinuteStickerProvider()) { e in
+            Button(intent: TapIntent(kind: "popout")) {
+                PopOutFace(theme: e.theme, photo: Calendar.current.component(.hour, from: e.date) + TapStore.count("popout"), date: e.date)
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Pop-out")
+        .description("Your theme's object stepping out of a framed photo. Tap it for the next photo. Pick its spot to blend it into your wallpaper.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
@@ -686,7 +746,7 @@ struct ShelfWallWidget: Widget {
 /// A neon tube clock on the theme's own wall. Tap to change the tube colour.
 struct NeonSignWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "PlugdNeonSign", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+        AppIntentConfiguration(kind: "PlugdNeonSign", intent: StickerIntent.self, provider: MinuteStickerProvider()) { e in
             Button(intent: TapIntent(kind: "neon")) {
                 NeonSignFace(theme: e.theme, date: e.date, taps: TapStore.count("neon"))
             }

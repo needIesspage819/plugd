@@ -72,6 +72,59 @@ struct StickerFace: View {
     }
 }
 
+/// Pop-out: a framed photo card with the theme's object standing in it and rising out over its top edge,
+/// like a 3D sticker on the Home Screen. Medium adds the time, big, on the card's left.
+struct PopOutFace: View {
+    let theme: PlugdTheme
+    var photo = 0
+    var date: Date? = nil
+
+    var body: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height, s = min(W, H)
+            let wide = W > H * 1.4
+            let cardW = W * (wide ? 0.9 : 0.82), cardH = H * 0.6
+            let r = s * 0.13
+            ZStack(alignment: .bottom) {
+                Group {
+                    if let ph = theme.widgetPhoto(photo) {
+                        Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
+                    } else {
+                        ThemeArt(theme: theme, variant: 2)
+                    }
+                }
+                .frame(width: cardW, height: cardH)
+                .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.4)], startPoint: .top, endPoint: .bottom))
+                .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(.white.opacity(0.75), lineWidth: max(1.5, s * 0.016)))
+                .shadow(color: .black.opacity(0.4), radius: s * 0.05, y: s * 0.03)
+                .overlay(alignment: .bottomLeading) {
+                    if wide, let date {
+                        Text(date, style: .time)
+                            .font(.system(size: cardH * 0.36, weight: .bold, design: theme.fontDesign))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 4)
+                            .frame(maxWidth: cardW * 0.55, alignment: .leading)
+                            .padding(.leading, r * 0.9).padding(.bottom, r * 0.6)
+                    }
+                }
+                .padding(.bottom, H * 0.07)
+                // The object's feet sit inside the card; the rest rises out over its top edge.
+                if let obj = Cutouts.trimmed(theme, 1) {
+                    Image(uiImage: obj).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                        .frame(maxWidth: wide ? W * 0.4 : W * 0.76, maxHeight: H * 0.86, alignment: .bottom)
+                        .shadow(color: .black.opacity(0.45), radius: s * 0.035, y: s * 0.025)
+                        .frame(maxWidth: .infinity, alignment: wide ? .trailing : .center)
+                        .padding(.trailing, wide ? W * 0.08 : 0)
+                        .padding(.bottom, H * 0.1)
+                }
+            }
+            .frame(width: W, height: H)
+        }
+    }
+}
+
 /// Battery as the theme's real object: grey above the level, full colour below, with the % under it.
 struct ObjectBatteryFace: View {
     let theme: PlugdTheme
@@ -196,7 +249,7 @@ struct InstantCameraFace: View {
                     VStack(spacing: 0) {
                         Group {
                             if let ph = theme.widgetPhoto(hour) {
-                                Image(uiImage: ph).resizable().scaledToFill()
+                                Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                             } else { ThemeArt(theme: theme, variant: 1) }
                         }
                         .frame(width: pw * 0.9, height: pw * 0.9).clipped()
@@ -249,7 +302,7 @@ struct RetroTVFace: View {
                 ZStack(alignment: .topLeading) {
                     Group {
                         if let ph = theme.widgetPhoto(hour) {
-                            Image(uiImage: ph).resizable().scaledToFill()
+                            Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                         } else { ThemeArt(theme: theme, variant: 1) }
                     }
                     .frame(width: s * 0.54, height: s * 0.54)
@@ -323,7 +376,7 @@ struct SnowGlobeFace: View {
                     ZStack(alignment: .topLeading) {
                         Group {
                             if let ph = theme.widgetPhoto(day + shakes) {
-                                Image(uiImage: ph).resizable().scaledToFill()
+                                Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                             } else { ThemeArt(theme: theme, variant: 2) }
                         }
                         .frame(width: s * rad * 2, height: s * rad * 2)
@@ -618,7 +671,7 @@ struct PlantFace: View {
                 let droop = daysDry >= 2
                 ZStack {
                     Image(uiImage: pot).resizable().widgetAccentedRenderingMode(.fullColor)
-                    Image(uiImage: plant).resizable()
+                    Image(uiImage: plant).resizable().widgetAccentedRenderingMode(.fullColor)
                         .saturation(droop ? 0.45 : 1)
                         .brightness(droop ? -0.05 : 0)
                         .scaleEffect(x: droop ? 1.06 : 1, y: droop ? 0.9 : 1, anchor: UnitPoint(x: 0.5, y: 0.6))
@@ -707,7 +760,7 @@ struct CandleFace: View {
                         .frame(width: S, height: S * 0.9)
                         .position(x: S * 0.5, y: top - S * 0.02)
                         .blendMode(.screen)
-                    Image(uiImage: pillar).resizable().frame(width: S, height: S)
+                    Image(uiImage: pillar).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: S, height: S)
                         .mask(alignment: .bottom) { Rectangle().frame(height: max(0, S - top)) }
                     // Melted top with a glowing pool round the wick.
                     Ellipse().fill(wax).frame(width: w, height: eh * 2).position(x: S * 0.5, y: top)
@@ -717,7 +770,7 @@ struct CandleFace: View {
                         .rotationEffect(.degrees(4)).position(x: S * 0.5, y: top - S * 0.014)
                     if let flame = Cutouts.shared("flame") {
                         let fh = S * 0.17 * flick
-                        Image(uiImage: flame).resizable().frame(width: fh * 120 / 260, height: fh)
+                        Image(uiImage: flame).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: fh * 120 / 260, height: fh)
                             .rotationEffect(.degrees(3 * sin(tick * 1.9)), anchor: .bottom)
                             .shadow(color: Color(hex: "FFB040").opacity(0.9), radius: S * 0.04)
                             .position(x: S * 0.5, y: top - S * 0.02 - fh * 0.4)
@@ -793,7 +846,7 @@ struct FishTankFace: View {
         return ZStack(alignment: .bottom) {
             // Back wall: the theme photo, soft and blue as if seen through water.
             if let ph = theme.widgetPhoto(hour) {
-                Image(uiImage: ph).resizable().scaledToFill().frame(width: sz.width, height: sz.height).clipped()
+                Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill().frame(width: sz.width, height: sz.height).clipped()
                     .blur(radius: sz.width * 0.012)
             }
             LinearGradient(colors: [Color(hex: "1FA6C9").opacity(0.45), Color(hex: "0B4D6E").opacity(0.7)], startPoint: .top, endPoint: .bottom)
@@ -807,7 +860,7 @@ struct FishTankFace: View {
             }
             .frame(width: sz.width, height: sz.height * 1.2)
             if let floor = Cutouts.shared("tankfloor") {
-                Image(uiImage: floor).resizable().frame(width: sz.width * 1.02, height: sz.width * 1.02 * 170 / 600)
+                Image(uiImage: floor).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: sz.width * 1.02, height: sz.width * 1.02 * 170 / 600)
             }
             // Live: bubbles rise and fish swim both ways all the time, animated by the system.
             LiveDrift(sprites: LiveParticles.bubbles, direction: .up, crossing: 5, size: 0.03...0.06,
@@ -842,7 +895,7 @@ struct FishTankFace: View {
         let size = sz.width * (0.17 + 0.03 * (k.truncatingRemainder(dividingBy: 2)))
         return Group {
             if !Self.sprites.isEmpty {
-                Image(uiImage: Self.sprites[i % Self.sprites.count]).resizable().scaledToFit()
+                Image(uiImage: Self.sprites[i % Self.sprites.count]).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
                     .frame(width: size)
                     .scaleEffect(x: left ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(4 * sin(ph * 3)))
@@ -975,7 +1028,7 @@ struct AdventFace: View {
             let corner: Alignment = [.center, .topLeading, .bottomTrailing, .topTrailing][pass]
             Group {
                 if let ph = theme.widgetPhoto(n) {
-                    Image(uiImage: ph).resizable().scaledToFill()
+                    Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                         .frame(width: r.width * zoom, height: r.height * zoom).clipped()
                 } else { theme.accent }
             }
@@ -1015,7 +1068,7 @@ struct HandheldFace: View {
                     ZStack(alignment: .topLeading) {
                         Group {
                             if let ph = theme.widgetPhoto(hour + taps), let px = Self.pixelate(ph, 52, 46) {
-                                Image(uiImage: px).resizable().interpolation(.none)
+                                Image(uiImage: px).resizable().interpolation(.none).widgetAccentedRenderingMode(.fullColor)
                             } else { theme.accent }
                         }
                         .frame(width: w, height: h).clipped()
@@ -1168,7 +1221,7 @@ struct WeatherWindowFace: View {
                     ZStack {
                         Group {
                             if let ph = theme.widgetPhoto(Int(date.timeIntervalSince1970 / 10800)) {
-                                Image(uiImage: ph).resizable().scaledToFill()
+                                Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
                             } else { ThemeArt(theme: theme, variant: 1) }
                         }
                         .frame(width: pane.width, height: pane.height).clipped()
@@ -1388,7 +1441,7 @@ struct DrawnShelf: View {
                 }
                 HStack(alignment: .bottom, spacing: w * 0.04) {
                     ForEach(Array(objs.enumerated()), id: \.offset) { i, img in
-                        Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                        Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
                             .frame(maxWidth: w * 0.38, maxHeight: (plankY - h * 0.04) * (i == 0 ? 1 : 0.86))
                             .background(alignment: .bottom) {
                                 Ellipse().fill(.black.opacity(0.45)).frame(height: h * 0.04).blur(radius: 4).offset(y: h * 0.015)
@@ -1435,14 +1488,15 @@ struct DatePadFace: View {
                     .font(.system(size: s * 0.28, weight: .heavy, design: theme.fontDesign))
                     .foregroundStyle(Color(red: 0.15, green: 0.13, blue: 0.12))
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .position(x: s / 2, y: s * 0.60)
+                    .position(x: s / 2, y: s * 0.64)
+                // Weekday sits above the big day, not as a small line under it.
                 Text(date, format: .dateTime.weekday(.wide))
                     .textCase(.uppercase)
                     .font(.system(size: s * 0.05, weight: .bold, design: theme.fontDesign))
                     .tracking(s * 0.004)
                     .foregroundStyle(Color(red: 0.62, green: 0.16, blue: 0.16))
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .position(x: s / 2, y: s * 0.80)
+                    .position(x: s / 2, y: s * 0.43)
             }
             .frame(width: s, height: s)
             .position(x: g.size.width / 2, y: g.size.height / 2)
@@ -1465,7 +1519,7 @@ private struct DrawnPad: View {
             }
             VStack(spacing: 0) {
                 Group {
-                    if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().scaledToFill() }
+                    if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() }
                     else { ThemeArt(theme: theme, variant: 2) }
                 }
                 .frame(width: pw, height: ph * 0.30).clipped()
