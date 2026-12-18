@@ -10,84 +10,127 @@ struct SettingsView: View {
     var body: some View {
         let t = app.theme
         NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        Image("PlugdLogo").resizable().frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Plugd").font(.title3.weight(.bold))
-                            Text("Version \(version)").font(.subheadline).foregroundStyle(.secondary)
-                            if let d = ProvisionInfo.expiry {
-                                Text("Signed until \(d.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+            ZStack {
+                ScreenBackground(theme: t)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 34) {
+                        HStack {
+                            Text("Settings")
+                                .font(.system(size: 34, weight: .bold, design: t.fontDesign))
+                                .foregroundStyle(t.ink)
+                            Spacer()
+                            Button { Haptics.tap(); dismiss() } label: { GlassIcon(symbol: "xmark") }
+                                .buttonStyle(PressStyle())
+                                .accessibilityLabel("Done")
+                        }
+                        header(t)
+
+                        group(t, "Widgets") {
+                            VStack(alignment: .leading, spacing: 18) {
+                                WidgetGallery(theme: t)
+                                    .padding(.horizontal, -20)
+                                    .scrollClipDisabled()
+                                VStack(alignment: .leading, spacing: 14) {
+                                    step(t, 1, "Long-press your Home Screen › Edit › Add Widget › Plugd.")
+                                    step(t, 2, "Pick a theme in each widget's settings.")
+                                    step(t, 3, "Floating Sticker: set the theme's wallpaper, then pick its spot under Blend with wallpaper. Nudge it if the edge shows.")
+                                }
+                                .card(t, padding: 18, radius: 26)
                             }
                         }
-                    }
-                    .padding(.vertical, 4)
-                }
 
-                Section("Widgets") {
-                    WidgetGallery(theme: t)
-                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
-                    Text("Long-press your Home Screen › Edit › Add Widget › Plugd. Pick a theme in each widget's settings. For a floating Sticker: set the theme's wallpaper, then in the Sticker's settings pick its spot under Blend with wallpaper (nudge if the edge shows).")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-
-                Section("Automations") {
-                    row("Open Plugd on plug-in", "bolt.badge.automatic") { guide = .charging }
-                    row("Charging wallpaper", "photo.on.rectangle.angled") { guide = .wallpaper }
-                    row("Change theme on a schedule", "calendar.badge.clock") { guide = .theme }
-                    row("New wallpaper every day", "shuffle") { guide = .shuffle }
-                }
-
-                Section("Feel") {
-                    Toggle("Haptics", isOn: $app.haptics)
-                    Toggle("Charging screen when opened on charger", isOn: $app.autoChargeScreen)
-                    Toggle("Keep screen on while charging", isOn: $app.keepAwake)
-                    Toggle("Show seconds", isOn: $app.showSeconds)
-                }
-
-                Section("Alerts") {
-                    Toggle("Charged to 100%", isOn: $app.notifyFull)
-                    Toggle("Charged to 80%", isOn: $app.notify80)
-                    Button("Remind me before signing runs out") { scheduleExpiryReminder() }
-                }
-
-                Section("Help") {
-                    DisclosureGroup("Icons don't change?") {
-                        Text("iOS can't swap real app icons. Plugd makes themed shortcuts that open your apps. Install the pack, then move the real apps to the App Library.").font(.footnote)
-                    }
-                    DisclosureGroup("A shortcut icon opens Shortcuts first?") {
-                        Text("Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.").font(.footnote)
-                    }
-                    DisclosureGroup("App stops opening after 7 days") {
-                        Text("Free Apple IDs sign apps for 7 days. Plug into your PC and press Start in Sideloadly again. Your themes stay.").font(.footnote)
-                    }
-                }
-
-                Section("Credits") {
-                    NavigationLink("Photo credits (\(StockArt.credits.count))") { PhotoCreditsView() }
-                    DisclosureGroup("Art and licenses") {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Theme photos are from Wikimedia Commons under free licenses (CC0, CC BY, CC BY-SA). Each photographer is listed in Photo credits.")
-                            Text("Some hero wallpapers are AI-made for Plugd. 3D icon art is Microsoft Fluent Emoji (MIT).")
-                            Text("Open-source palettes (MIT): Dracula, Nord, Catppuccin, gruvbox, Tokyo Night, Rosé Pine, Solarized, Everforest, Kanagawa, SynthWave '84, Atom One Dark, Night Owl.")
-                            Text("App names belong to their owners.")
+                        group(t, "Automations") {
+                            SettingsCard(theme: t) {
+                                SettingButton(theme: t, title: "Open Plugd on plug-in", symbol: "bolt.badge.automatic") { guide = .charging }
+                                SettingDivider(theme: t)
+                                SettingButton(theme: t, title: "Charging wallpaper", symbol: "photo.on.rectangle.angled") { guide = .wallpaper }
+                                SettingDivider(theme: t)
+                                SettingButton(theme: t, title: "Change theme on a schedule", symbol: "calendar.badge.clock") { guide = .theme }
+                                SettingDivider(theme: t)
+                                SettingButton(theme: t, title: "New wallpaper every day", symbol: "shuffle") { guide = .shuffle }
+                            }
                         }
-                        .font(.footnote)
-                    }
-                }
 
-                Section {
-                    Button("Show welcome again") { app.onboarded = false; dismiss() }
-                    Button("Reset all settings", role: .destructive) { confirmReset = true }
+                        group(t, "Feel") {
+                            SettingsCard(theme: t) {
+                                SettingToggle(theme: t, title: "Haptics", symbol: "hand.tap.fill", isOn: $app.haptics)
+                                SettingDivider(theme: t)
+                                SettingToggle(theme: t, title: "Charging screen when opened on charger", symbol: "bolt.circle.fill", isOn: $app.autoChargeScreen)
+                                SettingDivider(theme: t)
+                                SettingToggle(theme: t, title: "Keep screen on while charging", symbol: "sun.max.fill", isOn: $app.keepAwake)
+                                SettingDivider(theme: t)
+                                SettingToggle(theme: t, title: "Show seconds", symbol: "clock.fill", isOn: $app.showSeconds)
+                            }
+                        }
+
+                        group(t, "Alerts") {
+                            SettingsCard(theme: t) {
+                                SettingToggle(theme: t, title: "Charged to 100%", symbol: "battery.100.bolt", isOn: $app.notifyFull)
+                                SettingDivider(theme: t)
+                                SettingToggle(theme: t, title: "Charged to 80%", symbol: "leaf.fill", isOn: $app.notify80)
+                                SettingDivider(theme: t)
+                                SettingButton(theme: t, title: "Remind me before signing runs out", symbol: "signature") { scheduleExpiryReminder() }
+                            }
+                        }
+
+                        group(t, "Help") {
+                            SettingsCard(theme: t) {
+                                help(t, "Icons don't change?", "iOS can't swap real app icons. Plugd makes themed shortcuts that open your apps. Install the pack, then move the real apps to the App Library.")
+                                SettingDivider(theme: t)
+                                help(t, "A shortcut icon opens Shortcuts first?", "Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.")
+                                SettingDivider(theme: t)
+                                help(t, "App stops opening after 7 days", "Free Apple IDs sign apps for 7 days. Plug into your PC and press Start in Sideloadly again. Your themes stay.")
+                            }
+                        }
+
+                        group(t, "Credits") {
+                            SettingsCard(theme: t) {
+                                NavigationLink {
+                                    PhotoCreditsView().toolbar(.visible, for: .navigationBar)
+                                } label: {
+                                    SettingRow(theme: t, title: "Photo credits (\(StockArt.credits.count))", symbol: "camera.fill") { SettingChevron(theme: t) }
+                                }
+                                .buttonStyle(PressStyle())
+                                SettingDivider(theme: t)
+                                DisclosureGroup {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("Theme photos are from Wikimedia Commons under free licenses (CC0, CC BY, CC BY-SA). Each photographer is listed in Photo credits.")
+                                        Text("Some hero wallpapers are AI-made for Plugd. 3D icon art is Microsoft Fluent Emoji (MIT).")
+                                        Text("Open-source palettes (MIT): Dracula, Nord, Catppuccin, gruvbox, Tokyo Night, Rosé Pine, Solarized, Everforest, Kanagawa, SynthWave '84, Atom One Dark, Night Owl.")
+                                        Text("App names belong to their owners.")
+                                    }
+                                    .font(.system(size: 15, design: t.fontDesign))
+                                    .foregroundStyle(t.ink.opacity(0.85))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, 8)
+                                } label: {
+                                    SettingLabel(theme: t, title: "Art and licenses", symbol: "doc.text.fill")
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 12)
+                            }
+                        }
+
+                        VStack(spacing: 14) {
+                            Button { Haptics.tap(); app.onboarded = false; dismiss() } label: {
+                                Label("Show welcome again", systemImage: "sparkles")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(theme: t))
+                            Button(role: .destructive) { confirmReset = true } label: {
+                                Text("Reset all settings")
+                                    .font(.system(size: 16, weight: .semibold, design: t.fontDesign))
+                                    .foregroundStyle(.red)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                        }
+                        Spacer(minLength: 30)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
                 }
+                .scrollIndicators(.hidden)
             }
-            .scrollContentBackground(.hidden)
-            .background(ScreenBackground(theme: t))
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: Binding(get: { guide.map(GuideBox.init) }, set: { guide = $0?.kind })) { box in
                 AutomationGuide(kind: box.kind).environmentObject(app)
             }
@@ -98,20 +141,78 @@ struct SettingsView: View {
         .tint(t.accent)
     }
 
+    /// The theme's art with the app name on it, like the onboarding's first page.
+    private func header(_ t: PlugdTheme) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            ThemeArt(theme: t)
+            LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.8), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            HStack(spacing: 16) {
+                Image("PlugdLogo").resizable().frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    Kicker(text: "Version \(version)")
+                    Text("Plugd")
+                        .font(.system(size: 38, weight: .bold, design: t.fontDesign))
+                        .foregroundStyle(.white)
+                }
+            }
+            .padding(20)
+            if let d = ProvisionInfo.expiry {
+                Label("Signed until \(d.formatted(date: .abbreviated, time: .omitted))", systemImage: "signature")
+                    .font(.system(size: 13, weight: .bold, design: t.fontDesign))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .environment(\.colorScheme, .dark)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(16)
+            }
+        }
+        .frame(height: 230)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func group<C: View>(_ t: PlugdTheme, _ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(theme: t, title: title)
+            content()
+        }
+    }
+
+    private func step(_ t: PlugdTheme, _ n: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(n)")
+                .font(.system(size: 14, weight: .heavy, design: t.fontDesign))
+                .foregroundStyle(t.onAccent)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(t.accent))
+            Text(text)
+                .font(.system(size: 16, weight: .medium, design: t.fontDesign))
+                .foregroundStyle(t.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func help(_ t: PlugdTheme, _ q: String, _ a: String) -> some View {
+        DisclosureGroup {
+            Text(a)
+                .font(.system(size: 15, design: t.fontDesign))
+                .foregroundStyle(t.ink.opacity(0.85))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
+        } label: {
+            SettingLabel(theme: t, title: q, symbol: "questionmark")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "\(v) (\(b))"
-    }
-
-    private func row(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            HStack {
-                Label(title, systemImage: symbol).foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-        }
     }
 
     private func reset() {
@@ -144,6 +245,93 @@ struct SettingsView: View {
 private struct GuideBox: Identifiable {
     let kind: AutomationGuide.Kind
     var id: String { "\(kind)" }
+}
+
+// MARK: - Roomy setting rows (also used by the Charge tab)
+
+/// Tinted icon and a big label.
+struct SettingLabel: View {
+    let theme: PlugdTheme
+    let title: String
+    let symbol: String
+    var body: some View {
+        HStack(spacing: 14) {
+            IconBadge(theme: theme, symbol: symbol, size: 36)
+            Text(title)
+                .font(.system(size: 17, weight: .semibold, design: theme.fontDesign))
+                .foregroundStyle(theme.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// One row: icon, label, and whatever sits on the right.
+struct SettingRow<Trailing: View>: View {
+    let theme: PlugdTheme
+    let title: String
+    let symbol: String
+    @ViewBuilder let trailing: Trailing
+    var body: some View {
+        HStack(spacing: 12) {
+            SettingLabel(theme: theme, title: title, symbol: symbol)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+}
+
+struct SettingToggle: View {
+    let theme: PlugdTheme
+    let title: String
+    let symbol: String
+    @Binding var isOn: Bool
+    var body: some View {
+        SettingRow(theme: theme, title: title, symbol: symbol) {
+            Toggle(title, isOn: $isOn).labelsHidden().tint(theme.accent)
+        }
+    }
+}
+
+struct SettingChevron: View {
+    let theme: PlugdTheme
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(theme.ink.opacity(0.35))
+    }
+}
+
+struct SettingButton: View {
+    let theme: PlugdTheme
+    let title: String
+    let symbol: String
+    let action: () -> Void
+    var body: some View {
+        Button { Haptics.tap(); action() } label: {
+            SettingRow(theme: theme, title: title, symbol: symbol) { SettingChevron(theme: theme) }
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+struct SettingDivider: View {
+    let theme: PlugdTheme
+    var body: some View {
+        Rectangle().fill(theme.ink.opacity(0.08)).frame(height: 1).padding(.leading, 64)
+    }
+}
+
+/// A group of rows on one card.
+struct SettingsCard<Content: View>: View {
+    let theme: PlugdTheme
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .card(theme, padding: 4, radius: 26)
+    }
 }
 
 /// Previews of every Plugd widget in the current theme.
@@ -220,7 +408,7 @@ struct WidgetGallery: View {
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.1)))
             .scaleEffect(0.7)
             .frame(width: width * 0.7, height: height * 0.7)
-            Text(name).font(.caption).foregroundStyle(.secondary)
+            Text(name).font(.system(size: 14, weight: .semibold, design: theme.fontDesign)).foregroundStyle(theme.ink.opacity(0.85))
         }
     }
 }
