@@ -47,7 +47,7 @@ final class BatteryMonitor: ObservableObject {
 
     var minutesToFull: Double? {
         guard isCharging, !isFull else { return nil }
-        let r = rate ?? UserDefaults.standard.object(forKey: "plugd.lastRate") as? Double ?? ChargeMath.defaultRate
+        let r = rate ?? SharedStore.object("plugd.lastRate") as? Double ?? ChargeMath.defaultRate
         return ChargeMath.minutesToFull(level: level, rate: r)
     }
 
@@ -89,7 +89,7 @@ final class BatteryMonitor: ObservableObject {
         guard let fit = ChargeMath.fitRate(recent.count >= 3 ? recent : samples) else { return }
         let r = ChargeMath.smooth(old: rate, new: fit)
         rate = r
-        UserDefaults.standard.set(r, forKey: "plugd.lastRate")
+        UserDefaults.standard.set(r, forKey: "plugd.lastRate"); SharedStore.mirror(r, "plugd.lastRate")
     }
 
     private func logPoint() {

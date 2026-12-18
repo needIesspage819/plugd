@@ -10,12 +10,12 @@ import ActivityKit
 struct ChargeLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ChargeAttributes.self) { ctx in
-            let t = ThemeLibrary.theme(id: ctx.attributes.themeName).forcedDark
+            let t = SharedStore.theme(id: ctx.attributes.themeName).forcedDark
             ChargeLockFace(theme: t, state: ctx.state, stale: ctx.isStale)
                 .activityBackgroundTint(Color.black.opacity(0.72))
                 .activitySystemActionForegroundColor(t.accent)
         } dynamicIsland: { ctx in
-            let t = ThemeLibrary.theme(id: ctx.attributes.themeName).forcedDark
+            let t = SharedStore.theme(id: ctx.attributes.themeName).forcedDark
             let s = ctx.state
             let phase = s.phase(stale: ctx.isStale)
             return DynamicIsland {

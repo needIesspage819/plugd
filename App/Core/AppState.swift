@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import WidgetKit
 
 enum AppTab: Hashable { case home, themes, icons, walls, charge }
 
@@ -13,7 +14,9 @@ final class AppState: ObservableObject {
     @Published var showCharging = false
     @Published var toast: String?
 
-    @Published var themeID: String { didSet { d.set(themeID, forKey: "plugd.theme") } }
+    @Published var themeID: String {
+        didSet { d.set(themeID, forKey: "plugd.theme"); SharedStore.mirror(themeID, "plugd.theme"); WidgetCenter.shared.reloadAllTimelines() }
+    }
     @Published var customThemes: [PlugdTheme] { didSet { saveCustom() } }
     @Published var favorites: [String] { didSet { d.set(favorites, forKey: "plugd.favorites") } }
     /// Themes used lately, newest first.
@@ -53,6 +56,9 @@ final class AppState: ObservableObject {
         } else {
             customThemes = []
         }
+        // Existing installs: copy what widgets need into the App Group once per launch.
+        SharedStore.mirror(themeID, "plugd.theme")
+        SharedStore.mirror(d.data(forKey: "plugd.customThemes"), "plugd.customThemes")
         if Snapshot.isOn {
             onboarded = Snapshot.screen != "onboarding"
             themeID = Snapshot.themeID ?? ThemeLibrary.fallback.id
@@ -105,7 +111,10 @@ final class AppState: ObservableObject {
     }
 
     private func saveCustom() {
-        if let data = try? JSONEncoder().encode(customThemes) { d.set(data, forKey: "plugd.customThemes") }
+        guard let data = try? JSONEncoder().encode(customThemes) else { return }
+        d.set(data, forKey: "plugd.customThemes")
+        SharedStore.mirror(data, "plugd.customThemes")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

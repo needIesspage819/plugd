@@ -63,7 +63,7 @@ enum ChargeMath {
     static func state(level: Double, rate: Double?, charging: Bool, now: Date = Date()) -> ChargeAttributes.ContentState {
         let lvl = min(max(level, 0), 1)
         let full = charging && lvl >= 0.995
-        let usedRate = rate ?? UserDefaults.standard.object(forKey: "plugd.lastRate") as? Double ?? defaultRate
+        let usedRate = rate ?? SharedStore.object("plugd.lastRate") as? Double ?? defaultRate
         let minutes = (charging && !full) ? max(minutesToFull(level: lvl, rate: usedRate), 1) : 0
         let fullAt = now.addingTimeInterval(minutes * 60)
         let remaining = fullAt.timeIntervalSince(now)
