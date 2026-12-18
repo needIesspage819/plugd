@@ -356,8 +356,9 @@ struct WallpaperDetail: View {
         ZStack {
             ThemeArt(theme: t, style: spec.style, variant: spec.variant).ignoresSafeArea()
             if lockMode {
-                LockScreenMock(theme: t, showActivity: !depthGuide)
+                // Guide goes under the clock, so the time stays crisp white over the band.
                 if depthGuide { DepthGuide() }
+                LockScreenMock(theme: t, showActivity: !depthGuide)
             } else {
                 HomeScreenMock(theme: t, showWallpaper: false)
             }
@@ -450,8 +451,9 @@ struct DepthGuide: View {
                     .frame(width: w * 0.86, height: clockH)
                     .offset(x: w * 0.07, y: top)
                 // Lower half of the clock: where the subject's top should sit for iOS to lift it over the time.
-                Rectangle().fill(Color.yellow.opacity(0.22))
-                    .overlay(alignment: .top) { Rectangle().fill(Color.yellow).frame(height: 2) }
+                UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18, style: .continuous)
+                    .fill(Color.yellow.opacity(0.16))
+                    .overlay(alignment: .top) { Rectangle().fill(Color.yellow.opacity(0.8)).frame(height: 1.5) }
                     .frame(width: w * 0.86, height: clockH * 0.5)
                     .offset(x: w * 0.07, y: line)
                 Text("Subject's top goes in the yellow band")

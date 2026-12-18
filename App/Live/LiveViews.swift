@@ -76,7 +76,7 @@ struct LiveDetail: View {
         let t = theme
         ZStack {
             LiveSceneView(scene: scene, theme: t, object: floatObject && hasObject, depth: popSubject && !(floatObject && hasObject)).ignoresSafeArea()
-            if lockMode { LockScreenMock(theme: t) } else { HomeScreenMock(theme: t, showWallpaper: false) }
+            if lockMode { LockScreenMock(theme: t, showActivity: false) } else { HomeScreenMock(theme: t, showWallpaper: false) }
             VStack {
                 HStack {
                     Button { dismiss() } label: {
