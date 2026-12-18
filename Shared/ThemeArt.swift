@@ -445,6 +445,7 @@ struct ComicArt: View {
     var body: some View {
         Canvas { ctx, size in
             let w = size.width, h = size.height
+            guard w.isFinite, h.isFinite, w > 0, h > 0 else { return }
             var rng = SeededRandom(seed: variant + 811)
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(theme.c2))
             let center = CGPoint(x: w * rng.range(0.35, 0.65), y: h * rng.range(0.32, 0.45))
@@ -462,8 +463,9 @@ struct ComicArt: View {
             // Halftone dots, bigger toward the bottom
             let step = w / 22
             var y = step / 2
-            while y < h {
-                var x = (Int(y / step) % 2 == 0) ? step / 2 : step
+            var row = 0
+            while step > 0, y < h, row < 600 {
+                var x = (row.isMultiple(of: 2)) ? step / 2 : step
                 let r = step * 0.42 * max(0, (y / h - 0.45) / 0.55)
                 if r > 0.4 {
                     while x < w {
@@ -472,6 +474,7 @@ struct ComicArt: View {
                     }
                 }
                 y += step
+                row += 1
             }
             // Burst
             var burst = Path()
