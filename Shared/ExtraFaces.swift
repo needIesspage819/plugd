@@ -19,13 +19,13 @@ struct ClockFace: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(date, format: .dateTime.weekday(.wide))
                             .font(.system(size: s * 0.11, weight: .semibold, design: theme.fontDesign))
-                            .foregroundStyle(theme.accent)
+                            .foregroundStyle(theme.photoAccent)
                         Text(date, format: .dateTime.month(.abbreviated).day())
                             .font(.system(size: s * 0.2, weight: .bold, design: theme.fontDesign))
                             .foregroundStyle(.white)
                     }
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .shadow(color: .black.opacity(0.5), radius: 4)
+                    .photoLegible()
                     Spacer(minLength: 0)
                 }
             }
@@ -105,7 +105,7 @@ struct CountdownBig: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(label)
                         .font(.system(size: s * 0.09, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(theme.accent)
+                        .foregroundStyle(theme.photoAccent)
                         .lineLimit(2).minimumScaleFactor(0.7)
                     if days == 1, let target {
                         // Live: the system counts this down every second, no timeline reloads.
@@ -121,7 +121,7 @@ struct CountdownBig: View {
                             .lineLimit(1).minimumScaleFactor(0.5)
                     }
                 }
-                .shadow(color: .black.opacity(0.6), radius: 5)
+                .photoLegible()
                 // With the object on the right, the words stay on the left half so "Today" can't run under it.
                 .frame(maxWidth: object ? g.size.width * 0.52 : .infinity, alignment: .leading)
                 .padding(s * 0.1)

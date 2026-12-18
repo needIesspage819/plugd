@@ -133,7 +133,7 @@ struct ArtFace: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.35), radius: 6)
+        .photoLegible()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -247,4 +247,60 @@ struct CountdownLockFace: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
+
+// MARK: - Text over photos
+
+/// Legible words on busy photos: the theme accent lifted toward white until it reads on a darkened
+/// picture (hue kept), plus a crisp + soft shadow and a blurred shadow pool instead of a hard box.
+enum PhotoInk {
+    static func rgb(_ hex: String) -> (Double, Double, Double) {
+        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("#") { s.removeFirst() }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
+    }
+
+    /// WCAG relative luminance, 0 (black) ... 1 (white).
+    static func luminance(_ r: Double, _ g: Double, _ b: Double) -> Double {
+        func lin(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    /// Mix with white in 5% steps until the colour reaches `target` luminance.
+    /// 0.36 on a photo darkened to ~0.06 by the shadow pool is about 4:1 and keeps reds red, not pastel.
+    static func lifted(_ hex: String, target: Double = 0.36) -> Color {
+        let (r, g, b) = rgb(hex)
+        var k = 0.0
+        while k < 1 && luminance(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k) < target { k += 0.05 }
+        k = min(k, 1)
+        return Color(.sRGB, red: r + (1 - r) * k, green: g + (1 - g) * k, blue: b + (1 - b) * k, opacity: 1)
+    }
+}
+
+extension PlugdTheme {
+    /// Accent for captions laid straight on a photo.
+    var photoAccent: Color { PhotoInk.lifted(accentHex) }
+}
+
+struct PhotoLegible: ViewModifier {
+    var pool = true
+    @Environment(\.widgetRenderingMode) private var mode
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: .black.opacity(0.55), radius: 1, y: 1)
+            .shadow(color: .black.opacity(0.35), radius: 6)
+            .background {
+                // Tinted/clear modes turn black into the tint, so the pool only draws in full colour.
+                if pool && mode == .fullColor {
+                    Ellipse().fill(Color.black.opacity(0.34)).blur(radius: 16).padding(-10)
+                }
+            }
+    }
+}
+
+extension View {
+    /// Use on any text that sits directly on a photo.
+    func photoLegible(pool: Bool = true) -> some View { modifier(PhotoLegible(pool: pool)) }
 }
