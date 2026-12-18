@@ -15,12 +15,12 @@ struct LiveFrame: View {
     var body: some View {
         ZStack {
             if let img = theme.photo(0) {
-                // Real wallpaper with a slow drift; the effect plays on top.
+                // Real wallpaper with a slow push-in (visible within a 3 s Live Photo); the effect plays on top.
                 GeometryReader { g in
                     Image(uiImage: img).resizable().scaledToFill()
                         .frame(width: g.size.width, height: g.size.height)
-                        .scaleEffect(1.08 + 0.05 * sin(t * 0.09))
-                        .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
+                        .scaleEffect(1.07 + 0.025 * sin(t * 0.45))
+                        .offset(x: sin(t * 0.3) * g.size.width * 0.012, y: cos(t * 0.37) * g.size.height * 0.006)
                         .frame(width: g.size.width, height: g.size.height)
                         .clipped()
                         .blur(radius: object ? 18 : (depth && DepthLift.cached(theme) != nil ? 5 : 0))
@@ -38,8 +38,8 @@ struct LiveFrame: View {
                 GeometryReader { g in
                     Image(uiImage: lift.image).resizable().scaledToFill()
                         .frame(width: g.size.width, height: g.size.height)
-                        .scaleEffect(1.08 + 0.05 * sin(t * 0.09))
-                        .offset(x: sin(t * 0.05) * g.size.width * 0.02, y: cos(t * 0.07) * g.size.height * 0.01)
+                        .scaleEffect(1.07 + 0.025 * sin(t * 0.45))
+                        .offset(x: sin(t * 0.3) * g.size.width * 0.012, y: cos(t * 0.37) * g.size.height * 0.006)
                         .scaleEffect(1.035 + 0.02 * sin(t * 0.7), anchor: lift.anchor)
                         .offset(y: -g.size.height * 0.006 * (1 + sin(t * 0.7)))
                         .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
@@ -148,8 +148,20 @@ enum LiveDraw {
                  with: .radialGradient(Gradient(colors: [c, c.opacity(0)]), center: p, startRadius: 0, endRadius: r))
     }
 
+    /// Positive remainder, for particles that wrap around the screen.
+    static func wrap(_ v: Double, _ m: Double) -> Double { let x = v.truncatingRemainder(dividingBy: m); return x < 0 ? x + m : x }
+
+    /// Soft round light: bright core fading out, so particles read as light, not flat dots.
+    static func orb(_ ctx: inout GraphicsContext, _ p: CGPoint, _ r: CGFloat, _ c: Color, core: Double = 0.85) {
+        ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                 with: .radialGradient(Gradient(stops: [.init(color: c, location: 0), .init(color: c.opacity(core), location: 0.45), .init(color: c.opacity(0), location: 1)]),
+                                       center: p, startRadius: 0, endRadius: r))
+    }
+
     static func draw(_ scene: LiveScene, theme th: PlugdTheme, t: Double, ctx: inout GraphicsContext, size: CGSize) {
         let w = size.width, h = size.height
+        // Sizes and speeds are tuned for a 393pt-wide phone; small tiles scale down so they match the full screen.
+        let k = max(0.2, w / 393)
         let photo = th.hasPhotos
         switch scene {
         case .liquid:
@@ -157,189 +169,251 @@ enum LiveDraw {
 
         case .snowfall:
             bg(&ctx, size, skip: photo, th.isDark ? [th.c0, th.c1] : [th.c1, th.c0.mix(with: th.c2, by: 0.3)])
-            glow(&ctx, CGPoint(x: w * 0.7, y: h * 0.18), w * 0.45, th.c3.opacity(0.25))
-            for i in 0..<170 {
-                let depth = r(i, 1)
-                let speed = 30 + depth * 90
-                let rad = 0.8 + depth * 3.2
-                let y = (r(i, 2) * (h + 20) + t * speed).truncatingRemainder(dividingBy: h + 20) - 10
-                let x = r(i, 3) * w + sin(t * (0.4 + depth) + r(i, 4) * 6) * (8 + depth * 22)
-                dot(&ctx, CGPoint(x: x, y: y), rad, .white.opacity(0.35 + depth * 0.6))
+            glow(&ctx, CGPoint(x: w * 0.72, y: h * 0.16), w * 0.55, Color.white.opacity(photo ? 0.08 : 0.16))
+            let wind = 14 * k
+            // Three depths: far flakes small and slow, near ones big, soft and out of focus.
+            func flakes(_ l: inout GraphicsContext, _ range: Range<Int>, _ d0: Double, _ d1: Double) {
+                for i in range {
+                    let depth = d0 + (d1 - d0) * r(i, 1)
+                    let speed = (22 + depth * 70) * k
+                    let rad = (0.7 + depth * 3.4) * k
+                    let y = wrap(r(i, 2) * (h + 40) + t * speed, h + 40) - 20
+                    let sway: Double = sin(t * (0.5 + depth * 0.6) + r(i, 4) * 6) * (6 + depth * 16) * k
+                    let gust: Double = t * wind * (0.4 + depth)
+                    let x = wrap(r(i, 3) * (w + 40) + gust + sway, w + 40) - 20
+                    orb(&l, CGPoint(x: x, y: y), rad * 1.6, .white.opacity(0.45 + depth * 0.5), core: 0.7)
+                }
             }
-            // Drift at the bottom
-            var drift = Path()
-            drift.move(to: CGPoint(x: 0, y: h))
-            drift.addLine(to: CGPoint(x: 0, y: h * 0.93))
-            drift.addCurve(to: CGPoint(x: w, y: h * 0.91), control1: CGPoint(x: w * 0.3, y: h * 0.88), control2: CGPoint(x: w * 0.7, y: h * 0.96))
-            drift.addLine(to: CGPoint(x: w, y: h)); drift.closeSubpath()
-            ctx.fill(drift, with: .color(.white.opacity(0.92)))
+            flakes(&ctx, 0..<120, 0, 0.45)
+            flakes(&ctx, 120..<170, 0.45, 0.8)
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: 2.5 * k))
+                flakes(&l, 170..<186, 0.85, 1.6)
+            }
+            // Low mist instead of a drawn snow drift.
+            ctx.fill(Path(CGRect(x: 0, y: h * 0.78, width: w, height: h * 0.22)),
+                     with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(photo ? 0.12 : 0.22)]),
+                                           startPoint: CGPoint(x: 0, y: h * 0.78), endPoint: CGPoint(x: 0, y: h)))
 
         case .holidayLights:
+            // Out-of-focus fairy lights (bokeh), like a photo shot through a string of lights. No wires.
             bg(&ctx, size, skip: photo, [th.c0, th.c1])
-            let palette = [th.c2, th.c3, th.accent, Color(hex: "FFE7A3")]
-            for row in 0..<4 {
-                let y0 = h * (0.1 + 0.22 * Double(row))
-                let sag = h * 0.07
-                let sway = sin(t * 0.8 + Double(row)) * h * 0.008
-                var wire = Path()
-                wire.move(to: CGPoint(x: -10, y: y0))
-                wire.addQuadCurve(to: CGPoint(x: w + 10, y: y0), control: CGPoint(x: w / 2, y: y0 + sag * 2 + sway))
-                ctx.stroke(wire, with: .color(.black.opacity(0.55)), lineWidth: 1.6)
-                let n = 10
-                for k in 0..<n {
-                    let u = (Double(k) + 0.5) / Double(n)
-                    let x = -10 + (w + 20) * u
-                    let y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (y0 + sag * 2 + sway) + u * u * y0
-                    let idx = row * n + k
-                    let on = 0.55 + 0.45 * sin(t * (1.5 + r(idx, 1) * 2.5) + r(idx, 2) * 6)
-                    let c = palette[(k + row) % palette.count]
-                    glow(&ctx, CGPoint(x: x, y: y + w * 0.035), w * 0.11, c.opacity(0.55 * on))
-                    let bulb = CGRect(x: x - w * 0.016, y: y + 3, width: w * 0.032, height: w * 0.05)
-                    ctx.fill(Path(ellipseIn: bulb), with: .color(c.opacity(0.45 + 0.55 * on)))
+            let palette = [th.c2, th.c3, th.accent, Color(hex: "FFD98A")]
+            ctx.drawLayer { l in
+                l.blendMode = .plusLighter
+                l.addFilter(.blur(radius: 1.5 * k))
+                for i in 0..<42 {
+                    let depth = r(i, 1)
+                    // Two loose sagging strands near the top, plus a few strays lower down.
+                    let strand = i % 3 == 2 ? -1 : i % 3
+                    let u = r(i, 2)
+                    let stray: Double = 0.35 + 0.55 * r(i, 3)
+                    let hang: Double = 0.08 + 0.16 * Double(max(0, strand)) + 0.08 * sin(u * .pi)
+                    let baseY: Double = h * (strand < 0 ? stray : hang)
+                    let drift: Double = sin(t * 0.35 + depth * 3) * (4 + 14 * depth) * k
+                    let bob: Double = cos(t * 0.3 + Double(i)) * 3 * k
+                    let px: Double = w * (u * 1.1 - 0.05) + drift
+                    let p = CGPoint(x: px, y: baseY + bob)
+                    let tw = 0.6 + 0.4 * sin(t * (0.9 + r(i, 4) * 1.6) + r(i, 5) * 6)
+                    let c = palette[i % palette.count]
+                    let rad = (8 + 30 * depth) * k
+                    orb(&l, p, rad, c.opacity((0.28 + 0.3 * (1 - depth)) * tw), core: 0.75)
+                }
+            }
+            // A few sharp glints in front.
+            ctx.drawLayer { l in
+                l.blendMode = .plusLighter
+                for i in 50..<64 {
+                    let tw = max(0, sin(t * (1.2 + r(i, 1)) + r(i, 2) * 6))
+                    let p = CGPoint(x: r(i, 3) * w, y: h * (0.06 + 0.34 * r(i, 4)))
+                    orb(&l, p, 5 * k, Color(hex: "FFE7A3").opacity(0.8 * tw))
                 }
             }
 
         case .fireworks:
             bg(&ctx, size, skip: photo, [th.c0, th.c1])
             let period = 2.6
-            for b in 0..<5 {
-                let offset = Double(b) * period / 5 * 2
-                let cycle = floor((t + offset) / period)
-                let local = (t + offset).truncatingRemainder(dividingBy: period)
-                let seed = Int(cycle) * 7 + b * 131
-                let cx = w * (0.15 + 0.7 * r(seed, 1)), cy = h * (0.15 + 0.4 * r(seed, 2))
-                let colors = [th.c2, th.c3, th.accent, .white]
-                let col = colors[Int(r(seed, 3) * 4) % 4]
-                if local < 0.5 {
-                    // Rocket going up
-                    let p = local / 0.5
-                    dot(&ctx, CGPoint(x: cx, y: h - (h - cy) * p), 2.2, col)
-                    glow(&ctx, CGPoint(x: cx, y: h - (h - cy) * p + 10), 8, col.opacity(0.5))
-                } else {
-                    let p = (local - 0.5) / (period - 0.5)
-                    let fade = max(0, 1 - p)
-                    ctx.drawLayer { l in
-                        l.blendMode = .plusLighter
-                        for k in 0..<46 {
-                            let a = Double(k) / 46 * .pi * 2 + r(seed, 4)
-                            let sp = w * (0.22 + 0.08 * r(seed + k, 5))
+            let colors = [th.c2, th.c3, th.accent, Color(hex: "FFF1D6")]
+            ctx.drawLayer { l in
+                l.blendMode = .plusLighter
+                for b in 0..<4 {
+                    let offset = Double(b) * period / 4
+                    let cycle = floor((t + offset) / period)
+                    let local = (t + offset) - cycle * period
+                    let seed = Int(cycle) * 7 + b * 131
+                    let cx = w * (0.18 + 0.64 * r(seed, 1)), cy = h * (0.14 + 0.3 * r(seed, 2))
+                    let col = colors[Int(r(seed, 3) * 4) % 4]
+                    if local < 0.55 {
+                        // Rising shell with a short fading tail.
+                        let p = local / 0.55
+                        let ease = 1 - (1 - p) * (1 - p)
+                        let y = h * 0.98 - (h * 0.98 - cy) * ease
+                        var tail = Path(); tail.move(to: CGPoint(x: cx, y: y)); tail.addLine(to: CGPoint(x: cx, y: y + 26 * k))
+                        l.stroke(tail, with: .linearGradient(Gradient(colors: [col.opacity(0.8), col.opacity(0)]),
+                                                              startPoint: CGPoint(x: cx, y: y), endPoint: CGPoint(x: cx, y: y + 26 * k)), lineWidth: 1.6 * k)
+                        orb(&l, CGPoint(x: cx, y: y), 3 * k, .white)
+                    } else {
+                        let p = (local - 0.55) / (period - 0.55)
+                        let fade = max(0, 1 - p)
+                        glow(&l, CGPoint(x: cx, y: cy), w * 0.32 * (0.4 + p), col.opacity(0.18 * fade * fade))
+                        for s in 0..<54 {
+                            let a = Double(s) / 54 * .pi * 2 + r(seed, 4)
+                            let sp = w * (0.17 + 0.09 * r(seed + s, 5))
                             let d = sp * (1 - pow(1 - p, 3))
-                            let pt = CGPoint(x: cx + cos(a) * d, y: cy + sin(a) * d + h * 0.06 * p * p)
-                            dot(&l, pt, 2.4 * fade + 0.4, col.opacity(fade))
+                            let d0 = sp * (1 - pow(1 - max(0, p - 0.06), 3))
+                            let fall = h * 0.07 * p * p
+                            let p1 = CGPoint(x: cx + cos(a) * d, y: cy + sin(a) * d + fall)
+                            let p0 = CGPoint(x: cx + cos(a) * d0, y: cy + sin(a) * d0 + fall * 0.8)
+                            // Sparks crackle as they die.
+                            let crackle = p > 0.6 ? 0.5 + 0.5 * sin(t * 40 + Double(s) * 2.3) : 1
+                            var streak = Path(); streak.move(to: p0); streak.addLine(to: p1)
+                            l.stroke(streak, with: .color(col.opacity(0.7 * fade * crackle)), lineWidth: 1.4 * k)
+                            orb(&l, p1, 2.6 * k * (0.5 + fade), Color.white.mix(with: col, by: 0.5).opacity(fade * crackle))
                         }
-                        glow(&l, CGPoint(x: cx, y: cy), w * 0.25 * fade, col.opacity(0.25 * fade))
                     }
                 }
             }
 
         case .aurora:
             bg(&ctx, size, skip: photo, [th.c0, th.c0, th.c1])
-            for i in 0..<120 {
-                let tw = 0.5 + 0.5 * sin(t * (1 + r(i, 1) * 2) + r(i, 2) * 9)
-                dot(&ctx, CGPoint(x: r(i, 3) * w, y: r(i, 4) * h * 0.7), 0.6 + r(i, 5) * 1.2, .white.opacity(0.25 + 0.6 * tw))
+            if !photo {
+                for i in 0..<120 {
+                    let tw = 0.5 + 0.5 * sin(t * (1 + r(i, 1) * 2) + r(i, 2) * 9)
+                    dot(&ctx, CGPoint(x: r(i, 3) * w, y: r(i, 4) * h * 0.7), (0.5 + r(i, 5) * 1.1) * k, .white.opacity(0.2 + 0.6 * tw))
+                }
             }
             let bands = [th.c2, th.c3, th.accent]
+            let strength = photo ? 0.32 : 0.6
             ctx.drawLayer { l in
-                l.addFilter(.blur(radius: w * 0.025))
+                l.addFilter(.blur(radius: w * 0.022))
                 l.blendMode = .plusLighter
+                let step: Double = 4 * k
                 for (bi, c) in bands.enumerated() {
-                    let base = h * (0.28 + 0.1 * Double(bi))
+                    let base = h * (0.3 + 0.09 * Double(bi))
                     var x = 0.0
                     while x <= w {
                         let u = x / w
-                        let y = base + sin(u * 5 + t * (0.35 + 0.1 * Double(bi)) + Double(bi)) * h * 0.05 + sin(u * 11 - t * 0.6) * h * 0.015
-                        let height = h * (0.12 + 0.08 * sin(u * 7 + t * 0.5 + Double(bi) * 2))
-                        let rect = CGRect(x: x, y: y - height, width: 5, height: height)
-                        l.fill(Path(rect), with: .linearGradient(Gradient(colors: [c.opacity(0), c.opacity(0.55), c.opacity(0.0)]),
-                                                                  startPoint: CGPoint(x: x, y: rect.minY), endPoint: CGPoint(x: x, y: rect.maxY)))
-                        x += 5
+                        let y = base + sin(u * 4.5 + t * (0.3 + 0.08 * Double(bi)) + Double(bi)) * h * 0.05 + sin(u * 11 - t * 0.5) * h * 0.012
+                        let height = h * (0.14 + 0.08 * sin(u * 7 + t * 0.45 + Double(bi) * 2))
+                        // Rays shimmer along the curtain; the lower edge is brightest, like real aurora.
+                        let ray = 0.55 + 0.45 * sin(u * 70 + t * 1.6 + Double(bi) * 4) * sin(u * 23 - t * 0.7)
+                        let rect = CGRect(x: x, y: y - height, width: step + 1, height: height * 1.08)
+                        l.fill(Path(rect), with: .linearGradient(Gradient(stops: [
+                            .init(color: c.opacity(0), location: 0), .init(color: c.opacity(strength * 0.5 * ray), location: 0.6),
+                            .init(color: c.opacity(strength * ray), location: 0.9), .init(color: c.opacity(0), location: 1)]),
+                            startPoint: CGPoint(x: x, y: rect.minY), endPoint: CGPoint(x: x, y: rect.maxY)))
+                        x += step
                     }
                 }
             }
-            var ground = Path()
-            ground.move(to: CGPoint(x: 0, y: h)); ground.addLine(to: CGPoint(x: 0, y: h * 0.86))
-            ground.addCurve(to: CGPoint(x: w, y: h * 0.84), control1: CGPoint(x: w * 0.35, y: h * 0.8), control2: CGPoint(x: w * 0.6, y: h * 0.9))
-            ground.addLine(to: CGPoint(x: w, y: h)); ground.closeSubpath()
-            ctx.fill(ground, with: .color(th.c0))
+            if !photo {
+                // Dark horizon fade, no drawn hills.
+                ctx.fill(Path(CGRect(x: 0, y: h * 0.72, width: w, height: h * 0.28)),
+                         with: .linearGradient(Gradient(colors: [th.c0.opacity(0), th.c0]), startPoint: CGPoint(x: 0, y: h * 0.72), endPoint: CGPoint(x: 0, y: h * 0.95)))
+            }
 
         case .fireflies:
             bg(&ctx, size, skip: photo, [th.c0, th.c1])
             ctx.drawLayer { l in
                 l.blendMode = .plusLighter
-                for i in 0..<46 {
-                    let x = r(i, 1) * w + sin(t * (0.2 + r(i, 2) * 0.4) + r(i, 3) * 6) * w * 0.12
-                    let y = r(i, 4) * h + cos(t * (0.15 + r(i, 5) * 0.35) + r(i, 6) * 6) * h * 0.06
-                    let pulse = max(0, sin(t * (0.8 + r(i, 7)) + r(i, 8) * 6))
-                    let c = i % 3 == 0 ? th.accent : th.c3
-                    glow(&l, CGPoint(x: x, y: y), 10 + 18 * pulse, c.opacity(0.55 * pulse))
-                    dot(&l, CGPoint(x: x, y: y), 1.6, .white.opacity(0.4 + 0.6 * pulse))
+                for i in 0..<40 {
+                    let depth = r(i, 9)
+                    let x = r(i, 1) * w + sin(t * (0.2 + r(i, 2) * 0.4) + r(i, 3) * 6) * w * 0.1
+                    let y = h * (0.3 + 0.7 * r(i, 4)) + cos(t * (0.15 + r(i, 5) * 0.35) + r(i, 6) * 6) * h * 0.05
+                    let pulse = pow(max(0, sin(t * (0.7 + r(i, 7) * 0.8) + r(i, 8) * 6)), 2)
+                    let c = i % 3 == 0 ? th.accent : th.c3.mix(with: Color(hex: "E8FF9A"), by: 0.35)
+                    glow(&l, CGPoint(x: x, y: y), (9 + 22 * depth) * k * (0.6 + 0.4 * pulse), c.opacity(0.5 * pulse))
+                    orb(&l, CGPoint(x: x, y: y), (1.4 + depth * 1.6) * k, .white.mix(with: c, by: 0.4).opacity(0.25 + 0.75 * pulse))
                 }
             }
 
         case .starfield:
             bg(&ctx, size, skip: photo, [th.c0, th.c1.mix(with: th.c0, by: 0.5)])
             let center = CGPoint(x: w / 2, y: h * 0.42)
-            for i in 0..<220 {
-                let z = 1 - ((r(i, 1) + t * 0.12).truncatingRemainder(dividingBy: 1))
-                let a = r(i, 2) * .pi * 2
-                let spread = max(w, h) * 0.9
-                let d = spread * (0.02 / max(0.02, z))
-                let d2 = spread * (0.02 / max(0.02, z + 0.04))
-                let p1 = CGPoint(x: center.x + cos(a) * d, y: center.y + sin(a) * d)
-                let p2 = CGPoint(x: center.x + cos(a) * d2, y: center.y + sin(a) * d2)
-                var s = Path(); s.move(to: p2); s.addLine(to: p1)
-                let c = i % 5 == 0 ? th.accent : (i % 7 == 0 ? th.c3 : .white)
-                ctx.stroke(s, with: .color(c.opacity(min(1, (1 - z) * 1.6))), lineWidth: 0.6 + (1 - z) * 2.4)
+            // Slower drift over a photo so it stays a background, not the subject.
+            let speed = photo ? 0.06 : 0.12
+            ctx.drawLayer { l in
+                l.blendMode = .plusLighter
+                for i in 0..<200 {
+                    let z = 1 - wrap(r(i, 1) + t * speed, 1)
+                    let a = r(i, 2) * .pi * 2
+                    let spread = max(w, h) * 0.9
+                    let d = spread * (0.02 / max(0.02, z))
+                    let d2 = spread * (0.02 / max(0.02, z + 0.035))
+                    let p1 = CGPoint(x: center.x + cos(a) * d, y: center.y + sin(a) * d)
+                    let p2 = CGPoint(x: center.x + cos(a) * d2, y: center.y + sin(a) * d2)
+                    var s = Path(); s.move(to: p2); s.addLine(to: p1)
+                    let c = i % 5 == 0 ? th.accent : (i % 7 == 0 ? th.c3 : .white)
+                    let near = 1 - z
+                    l.stroke(s, with: .linearGradient(Gradient(colors: [c.opacity(0), c.opacity(min(1, near * 1.5))]), startPoint: p2, endPoint: p1),
+                             style: StrokeStyle(lineWidth: (0.5 + near * 2.2) * k, lineCap: .round))
+                }
             }
 
         case .rain:
             bg(&ctx, size, skip: photo, [th.c0, th.c1])
-            // City lights, out of focus
-            ctx.drawLayer { l in
-                l.addFilter(.blur(radius: w * 0.02))
-                for i in 0..<26 {
-                    let c = [th.c2, th.c3, th.accent][i % 3]
-                    let flick = 0.7 + 0.3 * sin(t * (0.5 + r(i, 9)) + r(i, 8) * 5)
-                    glow(&l, CGPoint(x: r(i, 1) * w, y: h * (0.55 + 0.4 * r(i, 2))), w * (0.05 + 0.07 * r(i, 3)), c.opacity(0.55 * flick))
+            // City lights out of focus; only on plain backgrounds, a photo has its own.
+            if !photo {
+                ctx.drawLayer { l in
+                    l.addFilter(.blur(radius: w * 0.02))
+                    for i in 0..<26 {
+                        let c = [th.c2, th.c3, th.accent][i % 3]
+                        let flick = 0.75 + 0.25 * sin(t * (0.5 + r(i, 9)) + r(i, 8) * 5)
+                        glow(&l, CGPoint(x: r(i, 1) * w, y: h * (0.55 + 0.4 * r(i, 2))), w * (0.05 + 0.07 * r(i, 3)), c.opacity(0.55 * flick))
+                    }
                 }
             }
-            for i in 0..<160 {
-                let speed = 600 + r(i, 1) * 500
-                let len = 14 + r(i, 2) * 26
-                let y = (r(i, 3) * (h + 100) + t * speed).truncatingRemainder(dividingBy: h + 100) - 50
-                let x = r(i, 4) * (w + 60) - 30 + (y / h) * -20
-                var s = Path(); s.move(to: CGPoint(x: x, y: y)); s.addLine(to: CGPoint(x: x - 3, y: y + len))
-                ctx.stroke(s, with: .color(.white.opacity(0.18 + 0.3 * r(i, 5))), lineWidth: 1)
+            let slant = -0.12
+            for i in 0..<150 {
+                let depth = r(i, 1)
+                let speed = (650 + depth * 600) * k
+                let len = (12 + depth * 30) * k
+                let y = wrap(r(i, 3) * (h + 100) + t * speed, h + 100) - 50
+                let x = wrap(r(i, 4) * (w + 60) + y * slant, w + 60) - 30
+                var s = Path(); s.move(to: CGPoint(x: x, y: y)); s.addLine(to: CGPoint(x: x + len * slant, y: y + len))
+                ctx.stroke(s, with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.14 + 0.32 * depth)]),
+                                                    startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x + len * slant, y: y + len)),
+                           lineWidth: (0.6 + 0.8 * depth) * k)
             }
-            // Drops on glass
-            for i in 0..<34 {
-                let slide = (t * (0.02 + r(i, 6) * 0.05) + r(i, 7)).truncatingRemainder(dividingBy: 1)
-                let p = CGPoint(x: r(i, 8) * w, y: slide * h)
-                let rad = 2 + r(i, 9) * 5
-                dot(&ctx, p, rad, .white.opacity(0.14))
-                dot(&ctx, CGPoint(x: p.x - rad * 0.3, y: p.y - rad * 0.3), rad * 0.3, .white.opacity(0.4))
+            // Drops on the glass: dark rim, bright catch light, a few sliding down with a trail.
+            for i in 0..<30 {
+                let slides = i % 4 == 0
+                let yy = slides ? wrap(t * (0.04 + r(i, 6) * 0.06) + r(i, 7), 1) : r(i, 7)
+                let p = CGPoint(x: r(i, 8) * w, y: yy * h)
+                let rad = (2 + r(i, 9) * 4.5) * k
+                if slides {
+                    var trail = Path(); trail.move(to: CGPoint(x: p.x, y: p.y - rad * 9)); trail.addLine(to: p)
+                    ctx.stroke(trail, with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.12)]),
+                                                           startPoint: CGPoint(x: p.x, y: p.y - rad * 9), endPoint: p), lineWidth: rad * 0.6)
+                }
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rad, y: p.y - rad * 1.1, width: rad * 2, height: rad * 2.2)),
+                         with: .radialGradient(Gradient(colors: [.white.opacity(0.04), .white.opacity(0.1), .black.opacity(0.22)]),
+                                               center: CGPoint(x: p.x, y: p.y + rad * 0.2), startRadius: 0, endRadius: rad * 1.1))
+                dot(&ctx, CGPoint(x: p.x - rad * 0.35, y: p.y - rad * 0.45), rad * 0.28, .white.opacity(0.55))
             }
 
         case .embers:
             bg(&ctx, size, skip: photo, [th.c0, th.c0, th.c1])
-            glow(&ctx, CGPoint(x: w / 2, y: h * 1.05), w * 0.9, th.c2.opacity(0.55 + 0.08 * sin(t * 3)))
+            glow(&ctx, CGPoint(x: w / 2, y: h * 1.05), w * 0.9, th.c2.opacity((photo ? 0.3 : 0.5) + 0.07 * sin(t * 2.3) + 0.04 * sin(t * 5.1)))
             ctx.drawLayer { l in
                 l.blendMode = .plusLighter
-                for i in 0..<90 {
+                for i in 0..<80 {
                     let life = 3 + r(i, 1) * 4
-                    let p = ((t + r(i, 2) * life) / life).truncatingRemainder(dividingBy: 1)
-                    let x = r(i, 3) * w + sin(t * 1.3 + r(i, 4) * 6) * 18 + p * (r(i, 5) - 0.5) * 60
-                    let y = h * (1.02 - p * (0.6 + 0.4 * r(i, 6)))
-                    let c = [th.accent, th.c3, th.c2][i % 3]
-                    let fade = (1 - p) * (0.6 + 0.4 * sin(t * 9 + Double(i)))
-                    glow(&l, CGPoint(x: x, y: y), 7, c.opacity(0.5 * fade))
-                    dot(&l, CGPoint(x: x, y: y), 1.4 + r(i, 7) * 1.4, c.opacity(fade))
+                    let p = wrap((t + r(i, 2) * life) / life, 1)
+                    let x = r(i, 3) * w + sin(t * 1.1 + r(i, 4) * 6) * 16 * k + p * (r(i, 5) - 0.5) * 70 * k
+                    let y = h * (1.02 - p * (0.55 + 0.4 * r(i, 6)))
+                    let c = [th.accent, th.c3, Color(hex: "FFB45A")][i % 3]
+                    let fade = (1 - p) * min(1, p * 8) * (0.65 + 0.35 * sin(t * 7 + Double(i)))
+                    glow(&l, CGPoint(x: x, y: y), 7 * k, c.opacity(0.45 * fade))
+                    orb(&l, CGPoint(x: x, y: y), (1.3 + r(i, 7) * 1.5) * k, Color.white.mix(with: c, by: 0.6).opacity(fade))
                 }
             }
 
         case .lava:
             bg(&ctx, size, skip: photo, [th.c0, th.c1])
             ctx.drawLayer { l in
+                // Over a photo the wax goes see-through so the photo still shows.
+                l.opacity = photo ? 0.5 : 1
                 l.addFilter(.alphaThreshold(min: 0.5, color: th.accent))
                 l.addFilter(.blur(radius: w * 0.05))
                 l.drawLayer { b in
@@ -354,38 +428,83 @@ enum LiveDraw {
             ctx.drawLayer { l in
                 l.blendMode = .plusLighter
                 glow(&l, CGPoint(x: w / 2, y: h), w * 0.8, th.c3.opacity(0.25))
+                glow(&l, CGPoint(x: w / 2, y: 0), w * 0.6, th.c2.opacity(0.12))
             }
 
-        case .petals, .leaves, .hearts:
-            bg(&ctx, size, skip: photo, th.isDark ? [th.c0, th.c1] : [th.c0, th.c1])
-            let rising = scene == .hearts
+        case .petals, .leaves:
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
             let colors: [Color] = scene == .leaves ? [th.c2, th.accent, th.c3] : [th.c3, th.accent, th.c2]
-            for i in 0..<48 {
-                let depth = r(i, 1)
-                let speed = 25 + depth * 60
-                let travel = (r(i, 2) * (h + 60) + t * speed).truncatingRemainder(dividingBy: h + 60) - 30
-                let y = rising ? h - travel : travel
-                let x = r(i, 3) * w + sin(t * (0.5 + depth) + r(i, 4) * 6) * (20 + depth * 30)
-                let s = 6 + depth * 12
-                let angle = Angle.radians(t * (0.6 + r(i, 5)) + r(i, 6) * 6)
-                let c = colors[i % colors.count].opacity(0.55 + depth * 0.45)
-                ctx.drawLayer { l in
-                    l.translateBy(x: x, y: y)
-                    l.rotate(by: rising ? .degrees(sin(t + Double(i)) * 12) : angle)
-                    var p = Path()
-                    switch scene {
-                    case .hearts:
+            // Near pieces go in a blurred layer (depth of field), far ones stay sharp.
+            func pieces(_ g: inout GraphicsContext, _ range: Range<Int>, _ d0: Double, _ d1: Double) {
+                for i in range {
+                    let depth = d0 + (d1 - d0) * r(i, 1)
+                    let speed = (22 + depth * 55) * k
+                    let y = wrap(r(i, 2) * (h + 60) + t * speed, h + 60) - 30
+                    let drift: Double = t * 10 * k * (0.5 + depth)
+                    let sway: Double = sin(t * (0.5 + depth * 0.5) + r(i, 4) * 6) * (18 + depth * 30) * k
+                    let x = wrap(r(i, 3) * (w + 40) + drift + sway, w + 40) - 20
+                    let s = (7 + depth * 13) * k
+                    let spin = t * (0.5 + r(i, 5)) + r(i, 6) * 6
+                    let base = colors[i % colors.count]
+                    g.drawLayer { l in
+                        l.translateBy(x: x, y: y)
+                        l.rotate(by: .radians(spin))
+                        // Tumbling in 3D: squash one axis as it turns.
+                        l.scaleBy(x: max(0.15, abs(cos(t * (0.9 + r(i, 7)) + r(i, 8) * 6))), y: 1)
+                        var p = Path()
+                        if scene == .leaves {
+                            p.move(to: CGPoint(x: 0, y: -s * 0.6))
+                            p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.6), control: CGPoint(x: s * 0.62, y: -s * 0.05))
+                            p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.6), control: CGPoint(x: -s * 0.62, y: s * 0.05))
+                        } else {
+                            p.move(to: CGPoint(x: 0, y: s * 0.5))
+                            p.addCurve(to: CGPoint(x: -s * 0.12, y: -s * 0.5), control1: CGPoint(x: -s * 0.5, y: s * 0.2), control2: CGPoint(x: -s * 0.45, y: -s * 0.4))
+                            p.addQuadCurve(to: CGPoint(x: s * 0.12, y: -s * 0.5), control: CGPoint(x: 0, y: -s * 0.36))
+                            p.addCurve(to: CGPoint(x: 0, y: s * 0.5), control1: CGPoint(x: s * 0.45, y: -s * 0.4), control2: CGPoint(x: s * 0.5, y: s * 0.2))
+                        }
+                        let alpha = 0.6 + depth * 0.35
+                        l.fill(p, with: .linearGradient(Gradient(colors: [base.mix(with: .white, by: 0.35).opacity(alpha), base.opacity(alpha)]),
+                                                        startPoint: CGPoint(x: 0, y: -s * 0.6), endPoint: CGPoint(x: 0, y: s * 0.6)))
+                        if scene == .leaves {
+                            var rib = Path(); rib.move(to: CGPoint(x: 0, y: -s * 0.5)); rib.addLine(to: CGPoint(x: 0, y: s * 0.55))
+                            l.stroke(rib, with: .color(.black.opacity(0.18)), lineWidth: max(0.5, s * 0.05))
+                        }
+                    }
+                }
+            }
+            pieces(&ctx, 0..<30, 0, 0.6)
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: 2 * k))
+                pieces(&l, 30..<40, 0.75, 1.4)
+            }
+
+        case .hearts:
+            // Soft glowing hearts that rise and fade, like bokeh, not stickers.
+            bg(&ctx, size, skip: photo, [th.c0, th.c1])
+            let colors: [Color] = [th.c3, th.accent, th.c2]
+            ctx.drawLayer { l in
+                l.blendMode = .plusLighter
+                for i in 0..<26 {
+                    let depth = r(i, 1)
+                    let speed = (18 + depth * 38) * k
+                    let travel = wrap(r(i, 2) * (h + 80) + t * speed, h + 80)
+                    let y = h + 40 - travel
+                    let x = r(i, 3) * w + sin(t * (0.4 + depth * 0.4) + r(i, 4) * 6) * (14 + depth * 22) * k
+                    let s = (9 + depth * 22) * k
+                    let life = sin(.pi * travel / (h + 80))
+                    let c = colors[i % colors.count]
+                    l.drawLayer { g in
+                        if depth > 0.7 { g.addFilter(.blur(radius: 3 * k)) }
+                        g.opacity = (0.25 + 0.45 * (1 - depth * 0.5)) * life
+                        g.translateBy(x: x, y: y)
+                        g.rotate(by: .degrees(sin(t * 0.8 + Double(i)) * 10))
+                        var p = Path()
                         p.move(to: CGPoint(x: 0, y: s * 0.35))
                         p.addCurve(to: CGPoint(x: 0, y: -s * 0.25), control1: CGPoint(x: -s * 0.9, y: -s * 0.2), control2: CGPoint(x: -s * 0.35, y: -s * 0.85))
                         p.addCurve(to: CGPoint(x: 0, y: s * 0.35), control1: CGPoint(x: s * 0.35, y: -s * 0.85), control2: CGPoint(x: s * 0.9, y: -s * 0.2))
-                    case .leaves:
-                        p.move(to: CGPoint(x: 0, y: -s * 0.6))
-                        p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.6), control: CGPoint(x: s * 0.6, y: 0))
-                        p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.6), control: CGPoint(x: -s * 0.6, y: 0))
-                    default:
-                        p.addEllipse(in: CGRect(x: -s * 0.35, y: -s * 0.55, width: s * 0.7, height: s * 1.1))
+                        g.fill(p, with: .radialGradient(Gradient(colors: [Color.white.mix(with: c, by: 0.55), c, c.opacity(0.35)]),
+                                                        center: CGPoint(x: -s * 0.15, y: -s * 0.25), startRadius: 0, endRadius: s * 0.8))
                     }
-                    l.fill(p, with: .color(c))
                 }
             }
         }
