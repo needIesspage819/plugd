@@ -74,8 +74,11 @@ extension ThemeLibrary {
           icon: .soft, wall: .dusk, charge: .bars, font: .serif, dark: true, tags: ["Dark", "Warm"], live: .embers),
     ]
 
-    /// Art themes: comic, blocky game, pixel, meme and sketch looks. All original art drawn in code.
+    /// Illustrated themes, including original bundled art.
     static let art: [PlugdTheme] = [
+        T("signalCoast", "Signal Coast", "Amber lighthouse over slate-blue water", ["08121C", "142A37", "334854", "C58E66"], accent: "FFD182", glyph: "F0D09D",
+          icon: .theme, wall: .waves, charge: .object, font: .serif, dark: true, tags: ["Art", "Nature", "Dark", "Cool", "Minimal"], live: .liquid,
+          credit: "Original Plugd illustration"),
         T("heroSplash", "Hero Splash", "Comic panels, big POW energy", ["0B1F4D", "1D4ED8", "FACC15", "FDE68A"], accent: "EF4444", glyph: "FFFFFF",
           icon: .comic, wall: .comic, charge: .orb, font: .rounded, dark: true, tags: ["Comic", "Art", "Dark", "Warm"], live: .fireworks),
         T("villainHour", "Villain Hour", "Storm-blue menace, toxic green", ["040A1C", "0E2654", "3D6FD6", "CFE3FF"], accent: "84CC16", glyph: "FFFFFF",
