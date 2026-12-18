@@ -392,6 +392,7 @@ struct ThemesView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
