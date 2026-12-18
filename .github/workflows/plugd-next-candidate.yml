@@ -14,11 +14,12 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p evidence
-          git fetch --no-tags --depth=1 origin c44f8e3f04f7dde0c1d170e897eaa1db9c25876f
-          test "$(git diff --name-only c44f8e3f04f7dde0c1d170e897eaa1db9c25876f HEAD)" = ".github/workflows/plugd-next-candidate.yml"
+          git fetch --no-tags --depth=1 origin 395bda14b2bbe787bd2df5dd2e1826c8b9953b2a
+          git checkout --detach 395bda14b2bbe787bd2df5dd2e1826c8b9953b2a
+          test "$(git rev-parse HEAD)" = "395bda14b2bbe787bd2df5dd2e1826c8b9953b2a"
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
-          swiftc -swift-version 6 App/Themes/ApplyPhoto.swift tools/test_apply_photos.swift -o /tmp/test-apply-photos
+          swiftc -swift-version 6 -parse-as-library App/Themes/ApplyPhoto.swift tools/test_apply_photos.swift -o /tmp/test-apply-photos
           /tmp/test-apply-photos | tee evidence/photos-test.log
           HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           python3 tools/pack_iconpacks.py
