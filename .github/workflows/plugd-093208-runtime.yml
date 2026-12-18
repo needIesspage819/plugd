@@ -1,0 +1,119 @@
+name: Plugd released app runtime regression
+on:
+  push:
+    branches: [qa/released-093208-runtime]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - name: Validate exact released source and prepare test harness
+        run: |
+          git merge-base --is-ancestor "fcb1ce366936fc22c3561457d32ff30b9e0d5a20" HEAD
+          test -z "$(git diff --name-only "fcb1ce366936fc22c3561457d32ff30b9e0d5a20" HEAD | grep -Ev '^([.]github/workflows/plugd-093208-runtime[.]yml|QA/ApplyUITests/PlugdRuntimeTests[.]swift|qa-apply[.]yml)$')"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Create true iPhone 12 mini and boot
+        timeout-minutes: 10
+        run: |
+          DEV=$(python3 - <<'PY'
+          import json, subprocess, sys
+          def listing(kind):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"], text=True))[kind]
+          device = next(d for d in listing("devicetypes") if d["name"] == "iPhone 12 mini")
+          runtimes = [r for r in listing("runtimes") if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and int(r["version"].split(".")[0]) >= 26]
+          for runtime in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
+              result = subprocess.run(["xcrun", "simctl", "create", "Plugd Release QA iPhone 12 mini", device["identifier"], runtime["identifier"]], text=True, capture_output=True)
+              if result.returncode == 0:
+                  print("Using true iPhone 12 mini " + runtime["name"], file=sys.stderr)
+                  print(result.stdout.strip())
+                  break
+              print(result.stderr.strip(), file=sys.stderr)
+          else:
+              sys.exit("No installed iOS 26+ runtime can create a true 12 mini.")
+          PY
+          )
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Build test harness and use the actual published simulator app
+        timeout-minutes: 17
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build-for-testing 2>&1 | tee harness.log | tail -100
+          ARCHIVE="$RUNNER_TEMP/Plugd-Simulator.zip"
+          curl -fSL --retry 3 "https://github.com/needIesspage819/plugd/releases/download/v0.6.93.208/Plugd-Simulator.zip" -o "$ARCHIVE"
+          echo "db3b46a7b94c2f532ee4cbb10f3a3330c3bbb441f24118453c2d6f97ba3677a0  $ARCHIVE" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/shipped-plugd"
+          ditto -x -k "$ARCHIVE" "$RUNNER_TEMP/shipped-plugd"
+          SHIPPED="$(find "$RUNNER_TEMP/shipped-plugd" -type d -name Plugd.app -print -quit)"
+          test -n "$SHIPPED"
+          APP="$(find simbuild/Build/Products -type d -name Plugd.app -print -quit)"
+          test -n "$APP"
+          mv "$APP" "$RUNNER_TEMP/reference-from-source.app"
+          ditto "$SHIPPED" "$APP"
+          cmp "$SHIPPED/Plugd" "$APP/Plugd"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          echo "APP=$GITHUB_WORKSPACE/$APP" >> "$GITHUB_ENV"
+          shasum -a 256 "$APP/Plugd"
+      - name: Released Apply opt-out and Photos denial
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl privacy "$DEV" revoke photos-add com.plugd.app
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ReleasedApply.xcresult -only-testing:PlugdApplyUITests/PlugdRuntimeTests/testApplyRemainsLocalAfterPhotosDeniedAndOptionalStepsSkipped CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee released-apply.log | tail -150
+          INSTALLED="$(xcrun simctl get_app_container "$DEV" com.plugd.app app)"
+          cmp "$APP/Plugd" "$INSTALLED/Plugd"
+      - name: Released onboarding gallery mixer and cold relaunch
+        if: "${{ !cancelled() && env.APP != '' }}"
+        timeout-minutes: 18
+        run: |
+          set -o pipefail
+          xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+          xcrun simctl uninstall "$DEV" com.plugd.app
+          xcrun simctl install "$DEV" "$APP"
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ReleasedMixer.xcresult -only-testing:PlugdApplyUITests/PlugdRuntimeTests/testGalleryMixerSaveAndUnseededRelaunch CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee released-mixer.log | tail -170
+          INSTALLED="$(xcrun simctl get_app_container "$DEV" com.plugd.app app)"
+          cmp "$APP/Plugd" "$INSTALLED/Plugd"
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" <<'PY'
+          import json, pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          with (root / 'Library/Preferences/com.plugd.app.plist').open('rb') as handle:
+              preferences = plistlib.load(handle)
+          mix = next(t for t in json.loads(preferences['plugd.customThemes']) if t['name'] == 'QA Coast Mix')
+          assert preferences['plugd.onboarded'] is True
+          assert preferences['plugd.theme'] == mix['id']
+          assert mix['id'].startswith('mix-sunsetDrive-midnightGlass-')
+          assert mix['iconsFrom'] == 'midnightGlass'
+          assert mix['chargeStyle'] == 'rings'
+          print('Released binary restored the actual saved mix, borrowed icons and Rings style.')
+          PY
+      - name: Export runtime evidence
+        if: always()
+        run: |
+          for TEST in ReleasedApply ReleasedMixer; do
+            if [ -d "$TEST.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "$TEST.xcresult" --output-path "$TEST-attachments" || true
+              xcrun xcresulttool get test-results summary --path "$TEST.xcresult" > "$TEST-summary.json" || true
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: released-plugd-runtime-093208
+          path: |
+            *.log
+            *-summary.json
+            *-attachments
