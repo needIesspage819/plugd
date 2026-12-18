@@ -1,0 +1,50 @@
+name: Citrus Hour visual QA
+on:
+  push:
+    branches: [polish/qa-citrus-hour]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Plugd for the simulator
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          mkdir -p evidence
+          xcodebuild -version | tee evidence/xcode.txt
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > evidence/build.log 2>&1 || { grep -n -A7 'error:' evidence/build.log || true; tail -50 evidence/build.log; exit 1; }
+          app=simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+          for f in Photos/citrusHour.jpg Photos/citrusHour_1.jpg Photos/citrusHour_w1.jpg Photos/citrusHour_w2.jpg Photos/citrusHour_w3.jpg Cutouts/citrusHour_c1.webp Cutouts/citrusHour_c2.webp; do
+            cmp "Resources/$f" "$app/$f"
+          done
+      - name: Capture Home, both Lock variants, widget and charging on a true iPhone 12 mini
+        run: |
+          set -euo pipefail
+          type=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; print(next(d["identifier"] for d in json.load(sys.stdin)["devicetypes"] if d["name"]=="iPhone 12 mini"))')
+          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next(x["identifier"] for x in reversed(json.load(sys.stdin)["runtimes"]) if x["isAvailable"] and x["name"].startswith("iOS 26")))')
+          dev=$(xcrun simctl create 'Plugd Citrus QA iPhone 12 mini' "$type" "$runtime")
+          printf '%s\n%s\n%s\n' "$type" "$runtime" "$dev" | tee evidence/device.txt
+          xcrun simctl boot "$dev"
+          xcrun simctl bootstatus "$dev" -b
+          xcrun simctl status_bar "$dev" override --time "9:41" --batteryState charging --batteryLevel 64
+          xcrun simctl install "$dev" simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+          for screen in theme-detail preview-home preview-lock preview-lock-alt widget-wall-1 charging; do
+            xcrun simctl terminate "$dev" com.plugd.app >/dev/null 2>&1 || true
+            xcrun simctl launch "$dev" com.plugd.app -snapshot "$screen" -snapTheme citrusHour -plugd.chargeStyle object
+            sleep 8
+            xcrun simctl io "$dev" screenshot "evidence/$screen.png"
+            sips -g pixelWidth -g pixelHeight "evidence/$screen.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: citrus-hour-mini
+          path: evidence
+          if-no-files-found: error
