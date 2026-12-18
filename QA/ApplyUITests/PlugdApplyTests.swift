@@ -44,8 +44,8 @@ final class PlugdApplyTests: XCTestCase {
         require(app.staticTexts["Put City Neon on your phone"].exists, "The sheet must identify the selected theme.")
         screenshot("01 Apply setup from Theme Detail")
 
-        let close = app.buttons["Close"].firstMatch
-        require(close.isHittable, "Close must be reachable before making changes.")
+        let close = app.navigationBars.buttons["Close"].firstMatch
+        require(close.waitForExistence(timeout: 10) && close.isHittable, "Apply toolbar Close must be reachable before making changes.")
         close.tap()
         let apply = app.buttons["Put on my phone"]
         require(apply.waitForExistence(timeout: 12), "Closing setup returns to Theme Detail.")
