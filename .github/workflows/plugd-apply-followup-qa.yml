@@ -46,7 +46,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ApplyQA.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee apply-test.log | tail -170
-      - name: Confirm the disposable app retained both opt-outs
+      - name: Confirm the disposable app retained the Live Photo opt-out
         run: |
           DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
           python3 - "$DATA" <<'PY'
@@ -56,11 +56,11 @@ jobs:
               progress = json.loads(plistlib.load(file)['plugd.apply.progress'])
           assert progress['themeID'] == 'tokyoNeon'
           assert progress['options']['includeLive'] is False
-          assert progress['options']['photoIcons'] is False
+          assert progress['options']['photoIcons'] is True
           assert 'skipped' in progress['states']['wallpaper']
           icon_settings = json.loads((root / 'Documents/icons/iconstore.json').read_text())
-          assert icon_settings['style'] == 'theme'
-          print('Confirmed saved Live Photo opt-out, saved photo-style opt-out, and skipped wallpaper in the isolated simulator.')
+          assert icon_settings['style'] == 'photo'
+          print('Confirmed saved Live Photo opt-out, unchanged photo-icon default, and skipped wallpaper in the isolated simulator.')
           PY
       - name: Export Apply screenshots and summary
         if: always()

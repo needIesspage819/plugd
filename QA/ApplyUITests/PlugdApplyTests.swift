@@ -71,8 +71,7 @@ final class PlugdApplyTests: XCTestCase {
         apply.tap()
         require(startSetup.waitForExistence(timeout: 12), "The theme's button reopens setup.")
         turnOff("Also save a live Lock Screen")
-        turnOff("Use real photo icons")
-        screenshot("02 Explicit opt-outs before setup")
+        screenshot("02 Live Photo opted out before setup")
         startSetup.tap()
 
         // The isolated runner normally pre-denies add-only access. Handle a fresh permission
