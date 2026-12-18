@@ -335,6 +335,7 @@ struct AutomationsSheet: View {
     private func row(_ item: Item, _ t: PlugdTheme) -> some View {
         let seen = item.track.lastSeen
         let isOpen = open == item.track
+        let caption: String = seen.map { (d: Date) -> String in "Ran " + d.formatted(.relative(presentation: .named)) } ?? item.what
         return VStack(alignment: .leading, spacing: 10) {
             Button {
                 withAnimation(.spring(duration: 0.3)) { open = isOpen ? nil : item.track }
@@ -346,7 +347,7 @@ struct AutomationsSheet: View {
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.system(size: 15, weight: .semibold))
-                        Text(seen.map { "Ran \($0.formatted(.relative(presentation: .named)))" } ?? item.what)
+                        Text(caption)
                             .font(.footnote).foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.leading)
                     }
