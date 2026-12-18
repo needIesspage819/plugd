@@ -79,7 +79,7 @@ struct SettingsView: View {
                                 SettingDivider(theme: t)
                                 help(t, "A shortcut icon opens Shortcuts first?", "Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.")
                                 SettingDivider(theme: t)
-                                help(t, "App stops opening after 7 days", "Free Apple IDs sign apps for 7 days. Plug into your PC and press Start in Sideloadly again. Your themes stay.")
+                                help(t, "App stops opening after signing expires?", "If you used Sideloadly, reinstall over Plugd with the same Apple Account and bundle ID. Don’t delete it just to renew; deleting the app can remove local data.")
                             }
                         }
 
