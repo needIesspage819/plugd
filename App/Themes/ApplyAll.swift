@@ -270,11 +270,11 @@ struct ApplyAllSheet: View {
 
     private func openInstaller() {
         if ProfileServer.isSimulator { error = ProfileServer.simulatorNote; return }
-        guard let data = IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false) else {
-            error = "Couldn't build the icons. Try again from the Icons tab."
-            return
-        }
         Task {
+            guard let data = await IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false) else {
+                error = "Couldn't build the icons. Try again from the Icons tab."
+                return
+            }
             guard let url = await ProfileServer.shared.serve(data) else {
                 error = "Couldn't start the icon installer. Tap again, or use Save in the Icons tab."
                 return

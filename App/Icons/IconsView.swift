@@ -307,6 +307,7 @@ struct IconExportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var fileURL: URL?
+    @State private var pack: Data?
     @State private var building = false
     @State private var fullScreen = false
     @State private var error: String?
@@ -393,7 +394,8 @@ struct IconExportSheet: View {
         }
         .tint(theme.accent)
         .presentationDragIndicator(.visible)
-        .onAppear { prepare() }
+        .onAppear { if pack == nil { prepare() } }
+        .onChange(of: fullScreen) { _, _ in pack = nil; fileURL = nil; prepare() }
         .sheet(isPresented: $showShortcutIcons) { ShortcutIconsSheet(theme: theme) }
         .sheet(isPresented: $showWidgets) { WidgetGuideSheet(theme: theme) }
     }
@@ -412,23 +414,28 @@ struct IconExportSheet: View {
         }
     }
 
+    /// Builds the pack once (Install stays disabled meanwhile); flipping the switch builds it again.
     private func prepare() {
-        guard fileURL == nil, !Snapshot.isOn else { return }
-        if let data = IconPackBuilder.build(apps: store.selectedApps, theme: theme, store: store, fullScreen: fullScreen) {
-            fileURL = IconPackBuilder.saveToTemp(data, themeName: theme.name)
+        guard !building, !Snapshot.isOn else { return }
+        building = true
+        let full = fullScreen
+        Task {
+            let data = await IconPackBuilder.build(apps: store.selectedApps, theme: theme, store: store, fullScreen: full)
+            building = false
+            guard full == fullScreen else { prepare(); return }  // switch flipped while building
+            pack = data
+            fileURL = data.flatMap { IconPackBuilder.saveToTemp($0, themeName: theme.name) }
         }
     }
 
     private func install() {
-        building = true
         error = nil
         Haptics.tap(.medium)
-        guard let data = IconPackBuilder.build(apps: store.selectedApps, theme: theme, store: store, fullScreen: fullScreen) else {
-            building = false
+        guard let data = pack else {
             error = "Couldn't build the icons. Pick at least one app."
             return
         }
-        fileURL = IconPackBuilder.saveToTemp(data, themeName: theme.name)
+        building = true
         if ProfileServer.isSimulator {
             building = false
             error = ProfileServer.simulatorNote

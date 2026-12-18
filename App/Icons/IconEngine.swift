@@ -550,9 +550,9 @@ enum IconPackBuilder {
         return r.uiImage?.pngData()
     }
 
-    /// Builds a .mobileconfig file with one home screen icon per app.
+    /// Builds a .mobileconfig file with one home screen icon per app. Yields after each icon so the UI keeps drawing.
     @MainActor
-    static func build(apps: [CatalogApp], theme: PlugdTheme, store: IconStore, fullScreen: Bool) -> Data? {
+    static func build(apps: [CatalogApp], theme: PlugdTheme, store: IconStore, fullScreen: Bool) async -> Data? {
         let style = store.saved.style ?? theme.iconStyle
         var payloads: [[String: Any]] = []
         for app in apps {
@@ -572,6 +572,7 @@ enum IconPackBuilder {
                 "FullScreen": fullScreen,
                 "Precomposed": true,
             ])
+            await Task.yield()
         }
         guard !payloads.isEmpty else { return nil }
         let uuid = UUID().uuidString
