@@ -100,7 +100,7 @@ struct WallpaperShortcutSheet: View {
 
                         GuideCard(title: "1. Make the shortcut (one time, about a minute)") {
                             Step(n: 1, title: "Tap Open Shortcuts below, then + (new shortcut).", detail: "", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 2, title: "Search Plugd, add Get Wallpaper. Tap Charging and pick Normal.", detail: "", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 2, title: "Search Plugd, add Get Wallpaper. Leave it on Normal.", detail: "", accent: t.accent, onAccent: t.onAccent)
                             Step(n: 3, title: "Search Set Wallpaper and add it. Pick Lock Screen and Home Screen.", detail: "Tap the arrow on it and turn off Show Preview, so it never asks.", accent: t.accent, onAccent: t.onAccent)
                             Step(n: 4, title: "Name it exactly: \(AutoSetup.shortcutName)", detail: "Tap the name at the top. Then tap Done.", accent: t.accent, onAccent: t.onAccent)
                             Button { openURL(AutoSetup.newShortcut) } label: { Label("Open Shortcuts", systemImage: "square.stack.3d.up.fill") }
@@ -109,8 +109,8 @@ struct WallpaperShortcutSheet: View {
 
                         GuideCard(title: "2. Swap on the charger (optional)") {
                             Step(n: 1, title: "Shortcuts > Automation > + > Charger.", detail: "Pick Is Connected, then Run Immediately.", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 2, title: "New blank automation: Get Wallpaper set to Auto, then Set Wallpaper.", detail: "Turn off Show Preview here too. Auto gives the charging one while plugged in.", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 3, title: "Make a second one for Is Disconnected with the same two actions.", detail: "", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 2, title: "Add Plugd Plugged In, then Set Wallpaper.", detail: "Turn off Show Preview here too. It also starts the Lock Screen charge timer.", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 3, title: "Make a second one for Is Disconnected: Plugd Unplugged, then Set Wallpaper.", detail: "", accent: t.accent, onAccent: t.onAccent)
                             Button { openURL(AutoSetup.automations) } label: { Label("Open Automations", systemImage: "bolt.badge.automatic.fill") }
                                 .buttonStyle(SecondaryButtonStyle(theme: t))
                         }
@@ -249,43 +249,53 @@ struct WidgetGuideSheet: View {
     }
 }
 
-/// Every automation worth having. Each row ticks itself the first time iOS runs it,
-/// because iOS gives apps no way to read or make your automations.
+/// Status of every automation: has it really run, and how to make it. iOS gives apps no way
+/// to read or make your automations, so a row ticks itself the first time its Plugd action runs.
 struct AutomationsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     let theme: PlugdTheme
-    @State private var open: AutoTrack? = .wallpaperShortcut
+    @State private var open: AutoTrack?
     @State private var refresh = 0
     @State private var testNote: String?
 
     struct Item {
-        let track: AutoTrack, title: String, what: String, symbol: String, steps: [String]
+        let track: AutoTrack, title: String, what: String, symbol: String, setup: URL, steps: [String]
     }
 
     static let items: [Item] = [
-        Item(track: .wallpaperShortcut, title: "Wallpaper shortcut", what: "Lets Do it all set your Home and Lock Screen with no taps.", symbol: "wand.and.rays",
-             steps: ["Shortcuts > + (new shortcut).",
-                     "Search Plugd, add Get Wallpaper and set it to Normal.",
-                     "Add Set Wallpaper, pick Lock Screen and Home Screen, open its arrow and turn off Show Preview.",
+        Item(track: .wallpaperShortcut, title: "Wallpaper shortcut", what: "Do it all sets your Home and Lock Screen with no taps.",
+             symbol: "wand.and.rays", setup: AutoSetup.newShortcut,
+             steps: ["Tap Open Shortcuts below. It opens a new shortcut.",
+                     "Search Plugd, add Get Wallpaper. Leave it on Normal.",
+                     "Add Set Wallpaper, pick Lock Screen and Home Screen, tap its arrow and turn off Show Preview.",
                      "Name it exactly \(AutoSetup.shortcutName), tap Done."]),
-        Item(track: .chargerOn, title: "Charging wallpaper on plug-in", what: "Swaps to the charging wallpaper when you plug in.", symbol: "bolt.fill",
+        Item(track: .chargerOn, title: "When you plug in", what: "Charging wallpaper, plus charge % and time to full on the Lock Screen.",
+             symbol: "bolt.fill", setup: AutoSetup.automations,
              steps: ["Shortcuts > Automation > + > Charger > Is Connected > Run Immediately.",
-                     "Add Plugd Get Wallpaper and set it to Auto.",
-                     "Add Set Wallpaper (Lock and Home) and turn off Show Preview."]),
-        Item(track: .chargerOff, title: "Normal wallpaper on unplug", what: "Puts the normal wallpaper back when you unplug.", symbol: "bolt.slash.fill",
+                     "Add Plugd Plugged In. Want a different look while charging? Pick a Charging theme.",
+                     "Add Set Wallpaper, pick Lock Screen and Home Screen, turn off Show Preview."]),
+        Item(track: .chargeTimer, title: "Lock Screen charge timer", what: "Battery % and time to full on the Lock Screen and Dynamic Island.",
+             symbol: "lock.iphone", setup: AutoSetup.automations,
+             steps: ["Already in Plugged In above. Leave its Lock Screen charge timer on.",
+                     "Only want the timer? Make the Is Connected automation with just Plugd Start Charge Timer."]),
+        Item(track: .chargerOff, title: "When you unplug", what: "Ends the timer, puts your theme and normal wallpaper back.",
+             symbol: "bolt.slash.fill", setup: AutoSetup.automations,
              steps: ["Shortcuts > Automation > + > Charger > Is Disconnected > Run Immediately.",
-                     "Same two actions: Get Wallpaper (Auto), then Set Wallpaper."]),
-        Item(track: .chargingScreen, title: "Charging screen on plug-in", what: "Opens Plugd's charging show when you plug in.", symbol: "battery.100percent.bolt",
-             steps: ["Open your Is Connected automation (or make one).",
+                     "Add Plugd Unplugged, then Set Wallpaper (Lock and Home, Show Preview off)."]),
+        Item(track: .chargingScreen, title: "Charging animation", what: "Opens Plugd's charging show when you plug in.",
+             symbol: "battery.100percent.bolt", setup: AutoSetup.automations,
+             steps: ["Open your Is Connected automation.",
                      "Add Plugd Show Charging Screen at the end.",
                      "iOS only opens apps while the phone is unlocked, so it shows when you unlock."]),
-        Item(track: .daily, title: "New theme every day", what: "A different favorite each morning, wallpaper included.", symbol: "calendar",
+        Item(track: .daily, title: "Theme of the day", what: "A new favorite each morning, or one per part of the day.",
+             symbol: "calendar", setup: AutoSetup.automations,
              steps: ["Shortcuts > Automation > + > Time of Day > 7:00 AM, Daily > Run Immediately.",
                      "Add Plugd Theme of the Day, then Set Wallpaper (Show Preview off).",
-                     "Want one per part of the day? Use Plugd Theme for Time of Day instead, pick 4 themes, and make one automation for each time."]),
-        Item(track: .setTheme, title: "Theme per Focus", what: "Work, Sleep or Gym each get their own look.", symbol: "moon.fill",
+                     "One per part of the day? Use Plugd Theme for Time of Day instead, pick 4 themes, and make an automation at 5 AM, 12 PM, 5 PM and 9 PM."]),
+        Item(track: .setTheme, title: "Theme per Focus", what: "Work, Sleep or Gym each get their own look.",
+             symbol: "moon.fill", setup: AutoSetup.automations,
              steps: ["Shortcuts > Automation > + > Focus > pick one > When Turning On > Run Immediately.",
                      "Add Set Plugd Theme and pick a theme, then Set Wallpaper (Show Preview off)."]),
     ]
@@ -302,13 +312,13 @@ struct AutomationsSheet: View {
                         Text("\(done) of \(Self.items.count) running")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(done > 0 ? t.accent : t.ink.opacity(0.7))
                         ProgressView(value: Double(done), total: Double(Self.items.count)).tint(t.accent)
+                        Text("iOS doesn't let apps make automations, so you make each one once in Shortcuts. It takes about a minute. Plugd ticks it here the first time it runs.")
+                            .font(.footnote).foregroundStyle(t.ink.opacity(0.65))
+                            .fixedSize(horizontal: false, vertical: true)
 
                         ForEach(Self.items, id: \.track) { item in row(item, t) }
 
-                        Button { openURL(AutoSetup.shortcutsApp) } label: { Label("Open Shortcuts", systemImage: "square.stack.3d.up.fill") }
-                            .buttonStyle(PrimaryButtonStyle(theme: t))
-
-                        Text("Apple doesn't let apps make shortcuts or automations, or see yours, so you build each one once. Every row ticks itself after its first run. In each automation, turn off Notify When Run to hide the banner.")
+                        Text("In each automation, turn off Notify When Run to hide the banner.")
                             .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
                     .id(refresh)
@@ -319,6 +329,7 @@ struct AutomationsSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .preferredColorScheme(t.scheme)
+        .onAppear { seedSnapshot() }
         .onChange(of: phase) { _, p in if p == .active { refresh += 1 } }
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
             switch AutoSetup.callback(n.object as? URL) {
@@ -332,37 +343,89 @@ struct AutomationsSheet: View {
         }
     }
 
+    /// CI shot: show a mix of done and to-do rows.
+    private func seedSnapshot() {
+        if open == nil { open = Self.items.first(where: { $0.track.lastSeen == nil })?.track }
+        guard Snapshot.screen == "automations" else { return }
+        AutoTrack.wallpaperShortcut.mark(Date().addingTimeInterval(-3 * 3600))
+        AutoTrack.chargerOn.mark(Date().addingTimeInterval(-40 * 60))
+        AutoTrack.chargeTimer.mark(Date().addingTimeInterval(-40 * 60))
+        open = .chargerOff
+        refresh += 1
+    }
+
+    /// Plain-word status under the title.
+    private func status(_ item: Item) -> String {
+        guard let seen = item.track.lastSeen else { return item.what }
+        let ago = seen.formatted(.relative(presentation: .named))
+        if item.track == .daily, Date().timeIntervalSince(seen) > 2 * 86_400 {
+            return "Last ran \(ago). Check it's still on in Shortcuts."
+        }
+        return "Ran \(ago)"
+    }
+
+    /// Something on the phone that stops this automation working even when it runs.
+    private func warning(_ item: Item) -> String? {
+        guard item.track == .chargeTimer || item.track == .chargerOn else { return nil }
+        if !LiveActivityManager.enabled { return "Live Activities are off for Plugd. Turn them on in Settings > Plugd." }
+        if !AppState.shared.liveActivity { return "Live Activity timer is off in Plugd's Charge tab." }
+        return nil
+    }
+
     private func row(_ item: Item, _ t: PlugdTheme) -> some View {
         let seen = item.track.lastSeen
         let isOpen = open == item.track
-        let caption: String = seen.map { (d: Date) -> String in "Ran " + d.formatted(.relative(presentation: .named)) } ?? item.what
+        let warn = warning(item)
         return VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(.spring(duration: 0.3)) { open = isOpen ? nil : item.track }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: seen != nil ? "checkmark.circle.fill" : item.symbol)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(seen != nil ? t.accent : t.ink.opacity(0.75))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.system(size: 15, weight: .semibold))
-                        Text(caption)
-                            .font(.footnote).foregroundStyle(t.ink.opacity(0.6))
-                            .multilineTextAlignment(.leading)
+            HStack(spacing: 12) {
+                Button {
+                    withAnimation(.spring(duration: 0.3)) { open = isOpen ? nil : item.track }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: seen != nil ? "checkmark.circle.fill" : item.symbol)
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(seen != nil ? t.accent : t.ink.opacity(0.75))
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.system(size: 15, weight: .semibold))
+                            Text(status(item))
+                                .font(.footnote).foregroundStyle(t.ink.opacity(0.6))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if seen == nil && !isOpen {
+                    Button {
+                        withAnimation(.spring(duration: 0.3)) { open = item.track }
+                    } label: {
+                        Text("Set up").font(.system(size: 13, weight: .bold))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(Capsule().fill(t.accent)).foregroundStyle(t.onAccent)
+                    }
+                    .buttonStyle(PressStyle())
+                } else {
                     Image(systemName: "chevron.down").font(.footnote.weight(.bold))
                         .rotationEffect(.degrees(isOpen ? 180 : 0)).foregroundStyle(t.ink.opacity(0.5))
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+
+            if let warn {
+                Label(warn, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if isOpen {
                 ForEach(Array(item.steps.enumerated()), id: \.offset) { i, step in
                     Step(n: i + 1, title: step, detail: "", accent: t.accent, onAccent: t.onAccent)
                 }
+                Button { openURL(item.setup) } label: { Label("Open Shortcuts", systemImage: "square.stack.3d.up.fill") }
+                    .buttonStyle(PrimaryButtonStyle(theme: t))
                 if item.track == .wallpaperShortcut {
                     Button {
                         AutoSetup.target(theme)

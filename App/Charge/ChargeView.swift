@@ -437,14 +437,14 @@ struct AutomationGuide: View {
             return [("info.circle", "iOS never lets an app open itself when you plug in, so a Shortcuts automation does it for Plugd."),
                     ("bolt.fill", "Open Shortcuts, tap Automation, then +."),
                     ("powerplug.fill", "Pick Charger, choose Is Connected, set Run Immediately."),
-                    ("app.badge", "Add Plugd › Show Charging Screen. Want only the Lock Screen timer? Add Plugd › Start Charge Timer instead; Plugd stays closed."),
-                    ("powerplug", "Make a second automation: Charger › Is Disconnected › Plugd › End Charge Timer."),
+                    ("app.badge", "Add Plugd › Plugged In (Lock Screen timer and charging wallpaper), then Set Wallpaper with Show Preview off. Add Plugd › Show Charging Screen at the end for the animation."),
+                    ("powerplug", "Make a second automation: Charger › Is Disconnected › Plugd › Unplugged, then Set Wallpaper."),
                     ("checkmark.seal.fill", "Done. Plug in to test it. The Lock Screen countdown and bar move on their own; the % refreshes whenever Plugd runs.")]
         case .wallpaper:
             return [("bolt.fill", "Open Shortcuts › Automation › +, pick Charger › Is Connected › Run Immediately."),
-                    ("photo.fill", "Add Plugd › Get Wallpaper, set it to Charging."),
+                    ("photo.fill", "Add Plugd › Plugged In. Pick a Charging theme if you want a different look."),
                     ("iphone", "Add Set Wallpaper, use the result, turn off Show Preview."),
-                    ("arrow.uturn.left", "Make a second automation for Is Disconnected with Normal.")]
+                    ("arrow.uturn.left", "Make a second automation for Is Disconnected: Plugd › Unplugged, then Set Wallpaper. It puts your theme back.")]
         case .theme:
             return [("calendar", "Open Shortcuts › Automation › +, pick Time of Day."),
                     ("paintpalette.fill", "Add Plugd › Set Theme and pick a theme."),

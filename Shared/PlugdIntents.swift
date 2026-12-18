@@ -54,10 +54,9 @@ enum AutoTrack: String, CaseIterable {
     case wallpaperShortcut, chargerOn, chargerOff, chargingScreen, chargeTimer, daily, setTheme
     var key: String { "plugd.auto.seen.\(rawValue)" }
     var lastSeen: Date? { SharedStore.object(key) as? Date }
-    func mark() {
-        let now = Date()
-        UserDefaults.standard.set(now, forKey: key)
-        SharedStore.mirror(now, key)
+    func mark(_ at: Date = Date()) {
+        UserDefaults.standard.set(at, forKey: key)
+        SharedStore.mirror(at, key)
     }
     func reset() {
         UserDefaults.standard.removeObject(forKey: key)
