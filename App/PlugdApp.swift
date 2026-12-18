@@ -32,6 +32,10 @@ struct PlugdApp: App {
                 .onChange(of: battery.isCharging) { _, _ in syncCharging(opening: false) }
                 .onChange(of: battery.level) { _, _ in updateActivity() }
                 .onChange(of: battery.rate) { _, _ in updateActivity() }
+                // Switches apply now, not at the next 1% change (updateActivity re-plans or cancels both).
+                .onChange(of: app.liveActivity) { _, _ in updateActivity() }
+                .onChange(of: app.notifyFull) { _, _ in updateActivity() }
+                .onChange(of: app.notify80) { _, _ in updateActivity() }
         }
     }
 
