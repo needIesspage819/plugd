@@ -564,11 +564,16 @@ struct HomeScreenMock: View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // Top-row labels on these curated bright walls need dark ink in the mock.
-                let wall = theme.wallPhotos.first
-                let lightWallInk: Color? = row < 2
-                    ? (wall == "b:citrusHour" ? Color(hex: "293319") : wall == "b:kilnCourt" ? Color(hex: "3D2926") : nil)
-                    : nil
+                // Dark ink on the rows where the curated mock backgrounds are brightest.
+                let lightWallInk: Color?
+                switch theme.wallPhotos.first {
+                case .some("b:citrusHour") where row < 2 || row == 4:
+                    lightWallInk = Color(hex: "1D2513")
+                case .some("b:kilnCourt") where row < 2:
+                    lightWallInk = Color(hex: "3D2926")
+                default:
+                    lightWallInk = nil
+                }
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
                     .foregroundStyle(lightWallInk ?? .white)
