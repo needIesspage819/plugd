@@ -1,0 +1,72 @@
+name: Plugd next combined candidate QA
+on:
+  push:
+    branches: [dot/qa-next-candidate]
+permissions:
+  contents: read
+jobs:
+  checked-build:
+    runs-on: macos-26
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact combined source and stress the Photos retry logic
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD^)" = c44f8e3f04f7dde0c1d170e897eaa1db9c25876f
+          git diff --name-only HEAD^ HEAD | grep -Fx .github/workflows/plugd-next-candidate.yml
+          mkdir -p evidence
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          swiftc -swift-version 6 App/Themes/ApplyPhoto.swift tools/test_apply_photos.swift -o /tmp/test-apply-photos
+          /tmp/test-apply-photos | tee evidence/photos-test.log
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate
+      - name: Build the iPhone app and its widget extension
+        run: |
+          set -euo pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=209 build > evidence/device.log 2>&1 || { tail -100 evidence/device.log; exit 1; }
+          APP=device-build/Build/Products/Release-iphoneos/Plugd.app
+          for t in lastTram citrusHour; do
+            for n in "$t" "${t}_1" "${t}_w1" "${t}_w2" "${t}_w3"; do cmp "Resources/Photos/$n.jpg" "$APP/Photos/$n.jpg"; done
+            for n in "${t}_c1" "${t}_c2"; do cmp "Resources/Cutouts/$n.webp" "$APP/Cutouts/$n.webp"; done
+          done
+          test -f "$APP/PlugIns/PlugdWidgets.appex/Info.plist"
+          codesign -f -s - --entitlements Widgets/PlugdWidgets.entitlements "$APP/PlugIns/PlugdWidgets.appex"
+          codesign -f -s - --entitlements App/Plugd.entitlements "$APP"
+          mkdir Payload; cp -R "$APP" Payload/
+          zip -qry -1 candidate.ipa Payload
+          unzip -tq candidate.ipa | tee evidence/ipa-integrity.txt
+          shasum -a 256 candidate.ipa | tee evidence/ipa-sha256.txt
+      - name: Build and capture the combined candidate on a true iPhone 12 mini
+        run: |
+          set -euo pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim-build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > evidence/simulator.log 2>&1 || { tail -100 evidence/simulator.log; exit 1; }
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; print(next(x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"]=="iPhone 12 mini"))')
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next(x["identifier"] for x in reversed(json.load(sys.stdin)["runtimes"]) if x["isAvailable"] and x["name"].startswith("iOS 26")))')
+          DEV=$(xcrun simctl create 'Plugd integrated iPhone 12 mini' "$TYPE" "$RUNTIME")
+          printf '%s\n%s\n' "$TYPE" "$RUNTIME" > evidence/device.txt
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" sim-build/Build/Products/Debug-iphonesimulator/Plugd.app
+          xcrun simctl status_bar "$DEV" override --time 9:41 --batteryState charging --batteryLevel 64
+          shoot() {
+            xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" com.plugd.app -snapshot "$1" -snapTheme "$2" -plugd.chargeStyle "$3"
+            sleep 7
+            xcrun simctl io "$DEV" screenshot "evidence/$1-$2.png"
+          }
+          for theme in lastTram citrusHour; do
+            for name in preview-home preview-lock preview-lock-alt theme-detail; do shoot "$name" "$theme" glass; done
+          done
+          shoot charging lastTram glass
+          shoot charging citrusHour object
+          shoot preview-lock-alt matcha liquid
+          shoot preview-lock-alt catppuccinLatte liquid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-next-candidate-evidence
+          path: evidence
+          if-no-files-found: error
