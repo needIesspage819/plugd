@@ -671,8 +671,14 @@ struct ThemeDetailView: View {
     private func phonePreview(_ t: PlugdTheme) -> some View {
         VStack(spacing: 12) {
             TabView(selection: $page) {
-                PhoneFrame { HomeScreenMock(theme: t) }.padding(.horizontal, 60).tag(0)
-                PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }.padding(.horizontal, 60).tag(1)
+                PhoneFrame { HomeScreenMock(theme: t) }
+                    .aspectRatio(1.0 / 2.16, contentMode: .fit)
+                    .padding(.horizontal, 60)
+                    .tag(0)
+                PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }
+                    .aspectRatio(1.0 / 2.16, contentMode: .fit)
+                    .padding(.horizontal, 60)
+                    .tag(1)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: 400)
