@@ -90,10 +90,54 @@ enum StockArt {
     static func dress(_ t: PlugdTheme) -> PlugdTheme {
         var t = t
         // Real-photo icons are the default wherever the theme has a photo pack; the hand-built material pack stays one tap away.
-        let hasPhotoPack = bundle.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(t.id)/p") != nil
+        let hasPhotoPack = hasPack("\(t.id)_p") || bundle.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(t.id)/p") != nil
         t.iconStyle = hasPhotoPack ? .photo : .theme
         if let p = themePhotos[t.id] { t.photos = p }
         return t
+    }
+
+    // MARK: Packed icon packs
+
+    /// One file per icon pack (IconPacks/<theme>.pack and <theme>_p.pack, made by tools/pack_iconpacks.py) instead of
+    /// 244 tiny JPEGs: ~40 MB less on the phone. Layout: UInt32 little-endian JSON length, JSON {app: [offset, length]}, JPEGs.
+    final class Pack {
+        let data: Data
+        let base: Int
+        let index: [String: [Int]]
+
+        init?(url: URL) {
+            guard let d = try? Data(contentsOf: url, options: .alwaysMapped), d.count >= 4 else { return nil }
+            let s = d.startIndex
+            var n = 0
+            for i in 0..<4 { n |= Int(d[s + i]) << (8 * i) }
+            guard n > 0, d.count >= 4 + n,
+                  let idx = try? JSONDecoder().decode([String: [Int]].self, from: d.subdata(in: (s + 4)..<(s + 4 + n))) else { return nil }
+            data = d
+            base = s + 4 + n
+            index = idx
+        }
+
+        /// The app's JPEG, decoded lazily like UIImage(contentsOfFile:). Also finds "pokemongo" for the id "pokémongo".
+        func image(_ name: String) -> UIImage? {
+            guard let r = index[name] ?? index[name.folding(options: .diacriticInsensitive, locale: nil)], r.count == 2 else { return nil }
+            let start = base + r[0]
+            let end = start + r[1]
+            guard r[0] >= 0, r[1] > 0, end <= data.endIndex else { return nil }
+            return UIImage(data: data.subdata(in: start..<end))
+        }
+    }
+
+    private static let packs = NSCache<NSString, Pack>()
+
+    static func pack(_ name: String) -> Pack? {
+        if let p = packs.object(forKey: name as NSString) { return p }
+        guard let u = bundle.url(forResource: name, withExtension: "pack", subdirectory: "IconPacks"), let p = Pack(url: u) else { return nil }
+        packs.setObject(p, forKey: name as NSString)
+        return p
+    }
+
+    static func hasPack(_ name: String) -> Bool {
+        bundle.url(forResource: name, withExtension: "pack", subdirectory: "IconPacks") != nil
     }
 
     // MARK: 3D icon art
