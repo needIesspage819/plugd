@@ -213,7 +213,6 @@ struct HomeView: View {
         let pct = "\(Int((battery.level * 100).rounded()))%"
         let label = batteryLabel
         let power = label == "Battery" ? pct : "\(pct) · \(label)"
-        let sign = days.map { warn ? "Re-sign now" : "\(max($0, 0))d to re-sign" } ?? "No expiry"
         let signTint: Color = warn ? Color.orange : Color.white.opacity(0.8)
         return HStack(spacing: 18) {
             Button { Haptics.tap(); app.tab = .charge } label: {
@@ -221,7 +220,10 @@ struct HomeView: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("Battery \(power)")
-            Label(sign, systemImage: "signature").foregroundStyle(signTint)
+            if let days {
+                Label(warn ? "Re-sign now" : "\(days)d to re-sign", systemImage: "signature")
+                    .foregroundStyle(signTint)
+            }
         }
         .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
         .foregroundStyle(Color.white.opacity(0.8))
