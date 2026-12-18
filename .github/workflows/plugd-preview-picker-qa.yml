@@ -1,0 +1,54 @@
+name: Plugd preview picker QA
+on:
+  push:
+    branches: [polish/qa-theme-preview-picker]
+permissions:
+  contents: read
+jobs:
+  picker:
+    runs-on: macos-26
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare app and test target
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-navigation.yml
+      - name: Boot iPhone 12 mini
+        timeout-minutes: 9
+        run: |
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; print(next(d["identifier"] for d in json.load(sys.stdin)["devicetypes"] if d["name"]=="iPhone 12 mini"))')
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next(r["identifier"] for r in reversed(json.load(sys.stdin)["runtimes"]) if r["isAvailable"] and r["name"].startswith("iOS 26")))')
+          DEV=$(xcrun simctl create "Plugd Picker iPhone 12 mini" "$TYPE" "$RUNTIME")
+          echo "Device: $TYPE, runtime: $RUNTIME, UDID: $DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "10:08" --batteryState charging --batteryLevel 64
+      - name: Switch Kiln Court previews in both directions
+        timeout-minutes: 18
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme NavigationQA -destination "platform=iOS Simulator,id=$DEV" \
+            -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath PickerQA.xcresult \
+            -only-testing:PlugdNavigationUITests/PlugdThemePreviewTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
+            COMPILER_INDEX_STORE_ENABLE=NO test 2>&1 | tee preview-picker.log | tail -155
+      - name: Collect screenshots and test result
+        if: always()
+        run: |
+          if [ -d PickerQA.xcresult ]; then
+            xcrun xcresulttool export attachments --path PickerQA.xcresult --output-path attachments || true
+            xcrun xcresulttool get test-results summary --path PickerQA.xcresult > result-summary.json || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-preview-picker
+          path: |
+            preview-picker.log
+            result-summary.json
+            attachments
+          if-no-files-found: ignore
