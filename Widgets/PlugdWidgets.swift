@@ -140,6 +140,7 @@ struct ArtWidget: Widget {
         AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
             Button(intent: TapIntent(kind: "art")) {
                 ZStack {
+                    ArtPhotoWhenBare(theme: e.theme, n: Calendar.current.component(.hour, from: e.date) + TapStore.count("art"))
                     LiveAmbient(theme: e.theme)
                     ArtFace(theme: e.theme, date: e.date).padding()
                 }
@@ -158,6 +159,23 @@ struct ArtWidget: Widget {
         .description("Your theme's art with the time. Tap it for the next photo.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// StandBy and the tinted/clear Home Screen drop widget backgrounds; then the photo moves into the content
+/// so Theme art isn't just a time on black.
+struct ArtPhotoWhenBare: View {
+    let theme: PlugdTheme
+    let n: Int
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    var body: some View {
+        if !showsBackground, let img = theme.widgetPhoto(n) {
+            // In an overlay so the filled photo can't push the widget's layout wider than the widget.
+            Color.clear
+                .overlay { Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() }
+                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom))
+                .clipped()
+        }
     }
 }
 
@@ -247,8 +265,9 @@ struct TileWidget: Widget {
 struct TileFace: View {
     let theme: PlugdTheme
     @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     var body: some View {
-        if mode == .fullColor {
+        if mode == .fullColor && showsBackground {
             Color.clear
         } else if let img = Cutouts.image(theme, 2) {
             Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFill()
