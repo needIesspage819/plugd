@@ -621,8 +621,12 @@ struct ThemeDetailView: View {
                             wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20, object: Cutouts.image(t, 1) != nil) }
                             if t.wallPhotos.count > 1 {
                                 Button {
-                                    let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1))
-                                    Haptics.success(); app.flash(ok ? "Scrapbook saved to Photos" : "Couldn't save")
+                                    Task {
+                                        do {
+                                            try await WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1))
+                                            Haptics.success(); app.flash("Wallpaper saved to Photos")
+                                        } catch { app.flash(error.localizedDescription) }
+                                    }
                                 } label: { wallThumb("Scrapbook") { ThemeArt(theme: t, variant: 1) } }
                                 .buttonStyle(.plain)
                             }
@@ -635,8 +639,12 @@ struct ThemeDetailView: View {
                         } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
                             .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                         Button {
-                            let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
-                            app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
+                            Task {
+                                do {
+                                    try await WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
+                                    app.flash("Wallpaper saved to Photos")
+                                } catch { app.flash(error.localizedDescription) }
+                            }
                         } label: { Label("Wallpaper", systemImage: "square.and.arrow.down") }
                             .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                     }

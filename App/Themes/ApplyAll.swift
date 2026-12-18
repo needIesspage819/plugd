@@ -67,6 +67,8 @@ struct ApplyProgress: Codable, Equatable {
     var themeID: String
     var states: [String: StepState] = [:]
     var options: ApplyOptions? = nil
+    // Optional so progress saved by older builds still decodes.
+    var confirmedPhotos: Set<ApplyPhoto>? = nil
     var installerOpened = false
     var widgetGuideSeen = false
     var updated = Date()
@@ -339,6 +341,7 @@ struct ApplyAllSheet: View {
                 if s == .icons && flow.installerOpened { link("Open installer again", t) { openInstaller() } }
                 if s == .icons && !flow.installerOpened { link("No-prompt icons instead", t) { openGuide(.icons) } }
                 if s == .wallpaper && !choices.autoWall { link("Set it for me next time", t) { openGuide(.wallpaper) } }
+                if s == .wallpaper && st.isFailed { link("Open Settings", t) { openSettings() } }
                 if s == .widgets && flow.widgetGuideSeen { link("Show me again", t) { openGuide(.widgets) } }
                 if s == .photos && st.isNeedsYou { link("Try again", t) { Task { await savePhotos() } } }
                 link("Skip", t) { skip(s) }
@@ -506,6 +509,7 @@ struct ApplyAllSheet: View {
         case .icons: openInstaller()
         case .wallpaper:
             if choices.autoWall && AutoSetup.shortcutReady { runShortcut() }
+            else if choices.autoWall { wallFallback("The wallpaper shortcut isn't ready.") }
             else { mark(.wallpaper, .needsYou(Self.wallHow(object: choices.objectLock && hasObject))) }
         case .widgets: mark(.widgets, .needsYou(Self.widgetsHow(theme)))
         }
@@ -532,34 +536,38 @@ struct ApplyAllSheet: View {
             mark(.photos, .needsYou("Plugd can't add to Photos. Tap Open Settings, then Photos, pick Add Photos Only, and come back."))
             return
         }
-        var saved: [String] = []
-        if still {
-            mark(.photos, .working("Saving wallpaper…"))
-            if WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) { saved.append("the wallpaper") }
-        }
-        if object {
-            mark(.photos, .working("Saving floating object Lock Screen…"))
-            let a = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
-            let b = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectDepth))
-            if a || b { saved.append("the floating object Lock Screen") }
-        }
-        var liveError: String? = nil
-        if choices.includeLive {
-            mark(.photos, .working("Making live Lock Screen…"))
-            liveProgress = 0
-            do {
+        var requested: [ApplyPhoto] = []
+        if still { requested.append(.wallpaper) }
+        if object { requested.append(.objectLock) }
+        if choices.includeLive { requested.append(.liveLock) }
+
+        let result = await ApplyPhoto.save(requested, confirmed: flow.confirmedPhotos ?? []) { photo in
+            mark(.photos, .working("Saving \(photo.title)…"))
+            switch photo {
+            case .wallpaper:
+                try await WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+            case .objectLock:
+                try await WallpaperMaker.save(
+                    WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock),
+                    WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectDepth)
+                )
+            case .liveLock:
+                liveProgress = 0
                 try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto, object: object) { v in liveProgress = v }
-                saved.append("a live Lock Screen")
-            } catch {
-                liveError = error.localizedDescription
             }
+        } didSave: { confirmed in
+            flow.confirmedPhotos = confirmed
+            flow.save()
         }
-        if saved.isEmpty {
-            mark(.photos, .failed(liveError ?? "Couldn't make the pictures."))
-        } else if let liveError {
-            mark(.photos, .done("Saved \(Self.list(saved)) to Photos. The live one didn't work: \(liveError)"))
+
+        let saved = requested.filter(result.confirmed.contains).map(\.title)
+        let summary = saved.isEmpty ? "" : "Saved \(Self.list(saved)) to Photos."
+        if let failure = result.failures.first {
+            let missing = Self.list(result.failures.map { $0.photo.title })
+            let details = "Couldn't save \(missing). \(failure.message)"
+            mark(.photos, .failed([summary, details].filter { !$0.isEmpty }.joined(separator: " ")))
         } else {
-            mark(.photos, .done("Saved \(Self.list(saved)) to Photos."))
+            mark(.photos, .done(summary))
         }
     }
 
@@ -574,11 +582,16 @@ struct ApplyAllSheet: View {
     private func wallFallback(_ why: String) {
         mark(.wallpaper, .working("Saving the wallpaper to Photos instead…"))
         Task {
-            let allowed = await photosAllowed()
-            var ok = false
-            if allowed { ok = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
-            let saved = ok ? " The wallpaper is in Photos instead." : ""
-            mark(.wallpaper, .needsYou(why + saved + " " + Self.wallHow(object: choices.objectLock && hasObject)))
+            do {
+                if flow.confirmedPhotos?.contains(.wallpaper) != true {
+                    try await WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+                    flow.confirmedPhotos = (flow.confirmedPhotos ?? []).union([.wallpaper])
+                }
+                mark(.wallpaper, .needsYou(why + " The wallpaper is in Photos instead. " + Self.wallHow(object: choices.objectLock && hasObject)))
+            } catch {
+                AutoSetup.shortcutReady = false
+                mark(.wallpaper, .failed(why + " Couldn't save the wallpaper to Photos. " + error.localizedDescription))
+            }
         }
     }
 
