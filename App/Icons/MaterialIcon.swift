@@ -149,6 +149,7 @@ enum IconLooks {
         let c0 = t.c0, c1 = t.c1, c2 = c.count > 2 ? c[2] : t.accent, c3 = c.count > 3 ? c[3] : t.accent
         typealias L = IconLook
         switch t.id {
+        case "kilnCourt": return L(plate: .paper(t.c0), fill: .solid, tints: [t.glyph], edge: .thin(t.accent.opacity(0.44)), corner: 0.27)
         case "signalCoast": return L(plate: .gradient(t.c2, t.c1), fill: .solid, tints: [t.glyph], edge: .thin(t.accent.opacity(0.34)), corner: 0.24)
         // Holiday
         case "northPole": return L(plate: .velvet(Color(hex: "6E0B16")), fill: .lights(fairy), tints: [], edge: .gold, corner: 0.24, scale: 0.7)
