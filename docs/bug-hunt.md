@@ -16,6 +16,27 @@ in files other workers own, so each has a minimal fix to paste.
   bundled", which is no longer true; added a Floating objects section.
 - CI, see the end.
 
+## Fixed on swarm/fixes (Dec 18, after wave 1)
+
+- 2: `PhotoBank.thumbnail(data, maxSide:)` (ImageIO) decodes picks straight to 1600/2000 px. Used in PhotoTheme, Home,
+  Icons (x2), ObjectStudio (x2).
+- 3: `StockArt.inWidget`; in the widget the PhotoBank cache holds 3 and Cutouts 6 (app: 24 / 120). `trimmed` still
+  runs in the widget but now under the cap.
+- 5: full-size download only saves when it is >1.2x taller and the same shape as the bundled photo; otherwise an empty
+  marker file stops re-downloads (HTML page included). Cache folder renamed `FullPhotos2` so old bad copies are ignored.
+- 6: not changed. The charge worker already sets `staleDate = fullAt` and the faces show "Should be full" when stale.
+  A 20-minute stale date would flag every normal background charge, so the unplug-while-asleep case stays.
+- 7: `liveActivity`, `notifyFull`, `notify80` changes call `updateActivity()` right away.
+- 8: `IconPackBuilder.build` is `async` (yields per icon). Export sheet builds once on open (Install disabled meanwhile),
+  rebuilds when Full screen flips, and Install reuses it. ApplyAll awaits it.
+- 9: Shuffle uses `randomElement() ?? specs.first`; deleting a theme removes it from favorites.
+- 10: share links keep only `b:` photo names without `/` or `..`; `iconsFrom`/`objectsFrom` must be built-in ids.
+- 11: profile server binds `127.0.0.1` only; URL is `http://127.0.0.1:<port>/...`.
+- 12: Live Activity restarts in the new theme when the theme changes while charging; LiveExporter repeats the last
+  frame on a render miss and always deletes temp files (`defer`); `Cutouts.forget` clears 1...41; Charge options divider.
+  Not done: ThemeEntityQuery (needs item 1), Home season-row frame rate.
+- Owner rule: quote widget mock (`App/Themes/Mocks.swift`) now puts the author above the quote.
+
 ## 1. HIGH: widgets and Live Activity can't see anything the app saves (no App Group)
 
 - `Shared/PlugdIntents.swift:15` `ThemeEntity.current` reads `UserDefaults.standard` in the widget process, which is
