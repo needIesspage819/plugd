@@ -1,0 +1,75 @@
+name: Plugd 0.6.93.208 iPhone 12 mini Apply layout
+on:
+  push:
+    branches: [polish/qa-093208-12mini-apply]
+permissions:
+  contents: read
+jobs:
+  mini-layout:
+    runs-on: macos-26
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Validate published source and prepare
+        run: |
+          git merge-base --is-ancestor "fcb1ce366936fc22c3561457d32ff30b9e0d5a20" HEAD
+          test -z "$(git diff --name-only "fcb1ce366936fc22c3561457d32ff30b9e0d5a20" HEAD | grep -Ev '^([.]github/workflows/plugd-093208-mini-apply[.]yml|QA/ApplyUITests/PlugdApplyTests[.]swift|qa-apply[.]yml)$')"
+          test "$(git hash-object App/Themes/ApplyAll.swift)" = "060867bf5323a9c2d0e89260d17b00b7491eb3e5"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Create an exact iPhone 12 mini, no fallback
+        timeout-minutes: 9
+        run: |
+          DEV=$(python3 - <<'PY'
+          import json, subprocess, sys
+          def listing(kind):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"], text=True))[kind]
+          model = next((d for d in listing("devicetypes") if d["name"] == "iPhone 12 mini"), None)
+          if not model:
+              sys.exit("Xcode does not expose the iPhone 12 mini device profile.")
+          runtimes = [
+              r for r in listing("runtimes")
+              if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
+              and int(r["version"].split(".")[0]) >= 26
+          ]
+          for runtime in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
+              print("Trying iPhone 12 mini on " + runtime["name"] + " (" + runtime["version"] + ")", file=sys.stderr)
+              create = subprocess.run(["xcrun", "simctl", "create", "Plugd QA iPhone 12 mini", model["identifier"], runtime["identifier"]], text=True, capture_output=True)
+              if create.returncode == 0:
+                  print(create.stdout.strip())
+                  break
+              print(create.stderr.strip(), file=sys.stderr)
+          else:
+              sys.exit("Could not create an iPhone 12 mini on any installed iOS 26+ runtime; no different phone was substituted.")
+          PY
+          )
+          test -n "$DEV"
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Verify the disclosure and Start fit on the mini
+        timeout-minutes: 16
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath MiniApply.xcresult -only-testing:PlugdApplyUITests/PlugdApplyTests test 2>&1 | tee mini-apply.log | tail -160
+      - name: Export mini layout screenshots and test result
+        if: always()
+        run: |
+          if [ -d MiniApply.xcresult ]; then
+            xcrun xcresulttool export attachments --path MiniApply.xcresult --output-path attachments || true
+            xcrun xcresulttool get test-results summary --path MiniApply.xcresult > result-summary.json || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-093208-true-12mini-apply
+          path: |
+            *.log
+            *.json
+            attachments
