@@ -59,6 +59,34 @@ enum Cutouts {
     }
 }
 
+/// The shared framing for the Art tile in WidgetKit and app previews.
+struct ArtTileImage: View {
+    private let image: UIImage
+    private let fitsObject: Bool
+
+    init?(theme: PlugdTheme) {
+        // Kiln Court's c2 is an isolated vessel, not a wide art panel.
+        let fitsObject = theme.objectSource.id == "kilnCourt"
+        let fittedImage = fitsObject ? Cutouts.trimmed(theme, 2) : nil
+        guard let image = fittedImage ?? Cutouts.image(theme, 2) else { return nil }
+        self.image = image
+        self.fitsObject = fitsObject
+    }
+
+    var body: some View {
+        let art = Image(uiImage: image).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor)
+        if fitsObject {
+            GeometryReader { g in
+                art.scaledToFit()
+                    .padding(min(g.size.width, g.size.height) * 0.08)
+                    .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            art.scaledToFill()
+        }
+    }
+}
+
 /// Floating real-photo object for a theme (widget + in-app preview).
 struct StickerFace: View {
     let theme: PlugdTheme

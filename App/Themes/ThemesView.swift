@@ -583,8 +583,8 @@ struct ThemeDetailView: View {
                                             .background(t.wallPhoto(0).map { Image(uiImage: $0).resizable().scaledToFill().blur(radius: 6) }.map { AnyView($0) } ?? AnyView(t.c0))
                                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                     }
-                                    if let tile = Cutouts.image(t, 2) {
-                                        Image(uiImage: tile).resizable().scaledToFill().frame(width: 276, height: 130)
+                                    if let tile = ArtTileImage(theme: t) {
+                                        tile.frame(width: 276, height: 130)
                                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                     }
                                     // Desk accessories: tear-off calendar, alarm clock and cork board, standing on the theme's wallpaper.

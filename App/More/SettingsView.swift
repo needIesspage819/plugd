@@ -378,8 +378,8 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }
-                if let img = Cutouts.image(theme, 2) {
-                    tile("Art tile", 338) { Image(uiImage: img).resizable().scaledToFill().padding(-16) }
+                if let artTile = ArtTileImage(theme: theme) {
+                    tile("Art tile", 338) { artTile.padding(-16) }
                 }
                 tile("Lock Screen", 338, dark: true) { ChargeLockFace(theme: theme.forcedDark, state: state) }
             }

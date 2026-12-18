@@ -385,13 +385,8 @@ struct HomeWidgetView: View {
                 case .acc:
                     pic(0)
                 case .tile:
-                    if theme.objectSource.id == "kilnCourt", let img = Cutouts.trimmed(theme, 2) {
-                        // Keep the whole portrait-shaped vessel inside the wide frame.
-                        Image(uiImage: img).resizable().scaledToFit()
-                            .padding(m * 0.08)
-                            .frame(width: w, height: h)
-                    } else if let img = Cutouts.image(theme, 2) {
-                        Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
+                    if let tile = ArtTileImage(theme: theme) {
+                        tile.frame(width: w, height: h).clipped()
                     } else { pic(0) }
                 case .photoClock(let n):
                     ZStack(alignment: .bottomLeading) {
