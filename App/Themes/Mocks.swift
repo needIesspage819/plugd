@@ -593,8 +593,8 @@ struct HomeScreenMock: View {
 struct LockScreenMock: View {
     let theme: PlugdTheme
     var showActivity = true
-    var wallpaperVariant = 0
-    private var clock: Color { LockClock.color(theme, wallpaperVariant: wallpaperVariant) }
+    var wallpaperVariant: Int? = 0
+    private var clock: Color { LockClock.color(theme, wallpaperVariant: wallpaperVariant ?? 0) }
 
     var body: some View {
         GeometryReader { g in
@@ -608,11 +608,11 @@ struct LockScreenMock: View {
                     Spacer().frame(height: h * 0.08)
                     Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
                         .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(clock.opacity(0.9))
+                        .foregroundStyle(LockClock.dateColor(theme, wallpaperVariant: wallpaperVariant).opacity(0.9))
                     Text(MockClock.time())
                         .font(.system(size: w * 0.26, weight: LockClock.weight(theme), design: theme.fontDesign))
                         .foregroundStyle(clock)
-                        .shadow(color: LockClock.tinted(theme, wallpaperVariant: wallpaperVariant) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
+                        .shadow(color: LockClock.tinted(theme, wallpaperVariant: wallpaperVariant ?? 0) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if showActivity { widgets(w).padding(.top, w * 0.01) }

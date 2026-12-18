@@ -753,6 +753,19 @@ enum LockClock {
         guard tinted(t, wallpaperVariant: wallpaperVariant), let hex = ink[t.id] else { return .white }
         return Color(hex: hex)
     }
+    /// The clock sits lower than the date and can be over very different art. Only change
+    /// the date on primary wallpapers where the original paired ink disappears.
+    static func dateColor(_ t: PlugdTheme, wallpaperVariant: Int? = 0) -> Color {
+        if wallpaperVariant == 0, let photo = t.wallPhotos.first {
+            switch photo {
+            case "b:alpine": return Color(hex: "162A42")
+            case "b:catppuccinLatte", "b:monoNoir": return .white
+            default: break
+            }
+        }
+        return color(t, wallpaperVariant: wallpaperVariant ?? 0)
+    }
+
     /// Each font gets its own clock weight, so themes don't all share one bold clock.
     static func weight(_ t: PlugdTheme) -> Font.Weight {
         switch t.font {
