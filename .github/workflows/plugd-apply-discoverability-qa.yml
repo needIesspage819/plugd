@@ -1,0 +1,79 @@
+name: Plugd Apply options discoverability QA
+on:
+  push:
+    branches: [polish/qa-apply-discoverability]
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: macos-26
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Boot a disposable iPhone simulator
+        timeout-minutes: 7
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [v for k, vs in json.load(sys.stdin)["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")]
+          preferred = [v for n in ["iPhone 12 mini", "iPhone 17 Pro", "iPhone 17"] for v in devices if v["name"] == n]
+          print((preferred or devices)[0]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Build and pre-deny Photos permission
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build-for-testing 2>&1 | tee apply-build.log | tail -95
+          APP="$(find simbuild/Build/Products -type d -name 'Plugd.app' -print -quit)"
+          test -d "$APP"
+          xcrun simctl install "$DEV" "$APP"
+          if ! xcrun simctl privacy "$DEV" revoke photos-add com.plugd.app; then
+            echo "Will decline the permission alert in the test rather than access Photos."
+          fi
+      - name: Verify disclosure, defaults, and sticky action
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ApplyQA.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee apply-test.log | tail -170
+      - name: Confirm the disposable app applied the icon opt-out
+        run: |
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" <<'PY'
+          import json, pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          with (root / 'Library/Preferences/com.plugd.app.plist').open('rb') as file:
+              progress = json.loads(plistlib.load(file)['plugd.apply.progress'])
+          assert progress['themeID'] == 'tokyoNeon'
+          assert progress['options']['includeLive'] is True
+          assert progress['options']['photoIcons'] is False
+          assert 'needsYou' in progress['states']['photos']
+          icon_settings = json.loads((root / 'Documents/icons/iconstore.json').read_text())
+          assert icon_settings['style'] == 'theme'
+          print('Confirmed unchanged Live Photo default, stored photo-icon opt-out, and applied non-photo icon style without Photos access.')
+          PY
+      - name: Export Apply screenshots and summary
+        if: always()
+        run: |
+          if [ -d ApplyQA.xcresult ]; then
+            xcrun xcresulttool export attachments --path ApplyQA.xcresult --output-path attachments || true
+            xcrun xcresulttool get test-results summary --path ApplyQA.xcresult > result-summary.json || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-apply-discoverability-qa
+          path: |
+            *.log
+            *.json
+            attachments
