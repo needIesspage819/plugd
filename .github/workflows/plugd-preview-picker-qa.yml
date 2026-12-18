@@ -1,7 +1,7 @@
-name: Plugd preview picker QA
+name: Plugd compact accessibility QA
 on:
   push:
-    branches: [polish/qa-theme-preview-picker]
+    branches: [polish/qa-accessibility-mini]
 permissions:
   contents: read
 jobs:
@@ -28,7 +28,9 @@ jobs:
           xcrun simctl boot "$DEV"
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "10:08" --batteryState charging --batteryLevel 64
-      - name: Switch Kiln Court previews in both directions
+          xcrun simctl ui "$DEV" content_size accessibility-large
+          xcrun simctl ui "$DEV" content_size
+      - name: Check Home and Theme Detail at accessibility text size
         timeout-minutes: 18
         run: |
           set -o pipefail
@@ -46,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plugd-preview-picker
+          name: plugd-accessibility-mini
           path: |
             preview-picker.log
             result-summary.json
