@@ -564,14 +564,17 @@ struct HomeScreenMock: View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // In this mock only, warm ink stays legible on Kiln Court’s pale plaster.
-                let onPlaster = row < 2 && theme.wallPhotos.first == "b:kilnCourt"
+                // Top-row labels on these curated bright walls need dark ink in the mock.
+                let wall = theme.wallPhotos.first
+                let lightWallInk: Color? = row < 2
+                    ? (wall == "b:citrusHour" ? Color(hex: "344323") : wall == "b:kilnCourt" ? Color(hex: "3D2926") : nil)
+                    : nil
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
-                    .foregroundStyle(onPlaster ? Color(hex: "3D2926") : .white)
-                    .shadow(color: onPlaster ? Color.white.opacity(0.85) : .black.opacity(0.75),
+                    .foregroundStyle(lightWallInk ?? .white)
+                    .shadow(color: lightWallInk != nil ? Color.white.opacity(0.85) : .black.opacity(0.75),
                             radius: icon * 0.04, y: icon * 0.01)
-                    .shadow(color: onPlaster ? Color.white.opacity(0.48) : .black.opacity(0.35),
+                    .shadow(color: lightWallInk != nil ? Color.white.opacity(0.48) : .black.opacity(0.35),
                             radius: icon * 0.1)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
