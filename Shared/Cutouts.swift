@@ -1488,14 +1488,15 @@ struct DatePadFace: View {
                     .font(.system(size: s * 0.28, weight: .heavy, design: theme.fontDesign))
                     .foregroundStyle(Color(red: 0.15, green: 0.13, blue: 0.12))
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .position(x: s / 2, y: s * 0.60)
+                    .position(x: s / 2, y: s * 0.64)
+                // Weekday sits above the big day, not as a small line under it.
                 Text(date, format: .dateTime.weekday(.wide))
                     .textCase(.uppercase)
                     .font(.system(size: s * 0.05, weight: .bold, design: theme.fontDesign))
                     .tracking(s * 0.004)
                     .foregroundStyle(Color(red: 0.62, green: 0.16, blue: 0.16))
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .position(x: s / 2, y: s * 0.80)
+                    .position(x: s / 2, y: s * 0.43)
             }
             .frame(width: s, height: s)
             .position(x: g.size.width / 2, y: g.size.height / 2)
