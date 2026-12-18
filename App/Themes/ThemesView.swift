@@ -538,34 +538,7 @@ struct ThemeDetailView: View {
             ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(spacing: 28) {
-                    // Buttons sit beside the phone, not above it, so the preview starts at the top of the sheet.
-                    TabView(selection: $page) {
-                        PhoneFrame { HomeScreenMock(theme: t) }.padding(.horizontal, 60).tag(0)
-                        PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }.padding(.horizontal, 60).tag(1)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .always))
-                    .frame(height: 520)
-                    .overlay(alignment: .topLeading) {
-                        Button { dismiss() } label: { GlassIcon(symbol: "xmark") }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Close")
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        VStack(spacing: 10) {
-                            if let link = t.shareURL {
-                                ShareLink(item: link, subject: Text("\(t.name) for Plugd"), message: Text("Open this on your iPhone to get my \(t.name) theme in Plugd.")) {
-                                    GlassIcon(symbol: "square.and.arrow.up")
-                                }
-                                .accessibilityLabel("Share theme")
-                            }
-                            Button { Haptics.tap(); app.toggleFavorite(t.id) } label: {
-                                GlassIcon(symbol: app.favorites.contains(t.id) ? "heart.fill" : "heart")
-                                    .contentTransition(.symbolEffect(.replace))
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Save theme")
-                        }
-                    }
+                    phonePreview(t)
 
                     // Swipe the title block left or right to move to the next theme.
                     VStack(spacing: 16) {
@@ -692,6 +665,45 @@ struct ThemeDetailView: View {
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: cur).environmentObject(app) }
         .onAppear { if Snapshot.screen == "apply-all" { applyAll = true } }
+    }
+
+    /// Label both previews explicitly; swiping and tapping share the same selection.
+    private func phonePreview(_ t: PlugdTheme) -> some View {
+        VStack(spacing: 12) {
+            TabView(selection: $page) {
+                PhoneFrame { HomeScreenMock(theme: t) }.padding(.horizontal, 60).tag(0)
+                PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }.padding(.horizontal, 60).tag(1)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 400)
+            .overlay(alignment: .topLeading) {
+                Button { dismiss() } label: { GlassIcon(symbol: "xmark") }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Close")
+            }
+            .overlay(alignment: .topTrailing) {
+                VStack(spacing: 10) {
+                    if let link = t.shareURL {
+                        ShareLink(item: link, subject: Text("\(t.name) for Plugd"), message: Text("Open this on your iPhone to get my \(t.name) theme in Plugd.")) {
+                            GlassIcon(symbol: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Share theme")
+                    }
+                    Button { Haptics.tap(); app.toggleFavorite(t.id) } label: {
+                        GlassIcon(symbol: app.favorites.contains(t.id) ? "heart.fill" : "heart")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel(app.favorites.contains(t.id) ? "Remove saved theme" : "Save theme")
+                }
+            }
+            Picker("Screen preview", selection: $page) {
+                Text("Home Screen").tag(0)
+                Text("Lock Screen").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 300)
+        }
     }
 
     private var canStep: Bool { queue.count > 1 }
