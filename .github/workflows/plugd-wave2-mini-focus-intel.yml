@@ -1,0 +1,86 @@
+name: Wave 2 iPhone 12 mini focus (Intel, tree 4bbbf3f)
+on:
+  push:
+    branches: [qa/wave2-mini-focus-intel-arch-4bbbf3f]
+permissions:
+  contents: read
+
+jobs:
+  mini-focus:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    env:
+      PRODUCT_SHA: "94b3582b831753f11513239bf732ab2c2e45c09e"
+      PRODUCT_TREE: "4bbbf3fe66e6d399922495d364b7a27b79d07f0b"
+      MIRROR_PATH: .github/workflows/plugd-wave2-mini-focus-intel.yml
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Guard the scratch commit and isolate the exact product checkout
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/qa/wave2-mini-focus-intel-arch-4bbbf3f"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$PRODUCT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git log -1 --format=%P)" = "$PRODUCT_SHA"
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = "$PRODUCT_TREE"
+          test -z "$(git status --porcelain)"
+          fixture=(qa-apply.yml QA/ApplyUITests/PlugdAccessibilityTests.swift
+                   QA/ApplyUITests/PlugdThemeSearchRecoveryTests.swift tools/run-qa-12mini-accessibility.sh
+                   tools/plugd-wave2-intel-mini-preflight.sh)
+          expected=$(printf 'A\t%s\n' "$MIRROR_PATH" "${fixture[@]}" | LC_ALL=C sort)
+          actual=$(git diff --name-status --no-renames "$PRODUCT_SHA" "$GITHUB_SHA" | LC_ALL=C sort)
+          test "$actual" = "$expected"
+          git checkout --detach "$PRODUCT_SHA"
+          git checkout "$GITHUB_SHA" -- "${fixture[@]}"
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git rev-parse "HEAD^{tree}")" = "$PRODUCT_TREE"
+          git diff --exit-code "$PRODUCT_SHA" -- App Shared Widgets Resources project.yml .github/workflows
+          mkdir -p evidence
+          printf 'trigger=%s\nproduct=%s\ntree=%s\n' "$GITHUB_SHA" "$PRODUCT_SHA" "$PRODUCT_TREE" | tee evidence/checkout.txt
+
+      - name: Select Xcode and install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: Preflight and run the reviewed unsigned Intel mini fixture
+        run: |
+          PLUGD_INTEL_PREFLIGHT="$PWD/tools/plugd-wave2-intel-mini-preflight.sh" \
+            bash tools/run-qa-12mini-accessibility.sh "$PRODUCT_SHA" "$PWD/evidence"
+
+      - name: Check the expected six screenshot artifacts differ
+        run: |
+          set -euo pipefail
+          captures=()
+          for screen in preview-home preview-lock charging; do
+            for theme in blackIris soundings; do
+              shot="evidence/shots/$screen-$theme.png"
+              test -s "$shot"
+              captures+=("$shot")
+            done
+          done
+          shasum -a 256 "${captures[@]}" | tee evidence/capture-sha256.txt
+          test "$(cut -d ' ' -f1 evidence/capture-sha256.txt | sort -u | wc -l | tr -d ' ')" -eq 6
+
+      - name: Upload simulator-only evidence for visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave2-mini-focus-intel-arch-4bbbf3f
+          path: |
+            evidence/*.log
+            evidence/*.json
+            evidence/*.txt
+            evidence/shots
+            evidence/*-attachments
+          if-no-files-found: warn
