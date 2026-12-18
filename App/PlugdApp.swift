@@ -68,6 +68,15 @@ struct PlugdApp: App {
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var tabMinimization: TabBarMinimizeBehavior {
+        // Keep destinations in place while navigating by focus, scanning, or larger text.
+        (voiceOver || switchControl || reduceMotion || typeSize.isAccessibilitySize) ? .never : .onScrollDown
+    }
 
     var body: some View {
         let t = app.theme
@@ -101,8 +110,7 @@ struct RootView: View {
                     Tab("Charge", systemImage: "bolt.fill", value: AppTab.charge) { ChargeView() }
                 }
                 .tint(t.accent)
-                // Glass tab bar shrinks while you scroll, so the art gets the screen.
-                .tabBarMinimizeBehavior(.onScrollDown)
+                .tabBarMinimizeBehavior(tabMinimization)
                 .onChange(of: app.tab) { _, _ in Haptics.select() }
             } else {
                 OnboardingView().transition(.opacity)
