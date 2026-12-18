@@ -12,12 +12,13 @@ jobs:
     env:
       PRODUCT_SHA: "94b3582b831753f11513239bf732ab2c2e45c09e"
       PRODUCT_TREE: "4bbbf3fe66e6d399922495d364b7a27b79d07f0b"
+      SEED_TRIGGER_SHA: "f39027940a019d141588c5f503536877e08ad2d8"
       MIRROR_PATH: .github/workflows/plugd-wave2-mini-focus-intel.yml
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
 
       - name: Guard the scratch commit and isolate the exact product checkout
@@ -26,7 +27,9 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/qa/wave2-mini-focus-intel-4bbbf3f"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           [[ "$PRODUCT_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git log -1 --format=%P)" = "$PRODUCT_SHA"
+          test "$(git log -1 --format=%P)" = "$SEED_TRIGGER_SHA"
+          test "$(git log -1 --format=%P "$SEED_TRIGGER_SHA")" = "$PRODUCT_SHA"
+          test "$(git diff --name-status --no-renames "$SEED_TRIGGER_SHA" HEAD)" = "$(printf 'M\t%s' "$MIRROR_PATH")"
           test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = "$PRODUCT_TREE"
           test -z "$(git status --porcelain)"
           fixture=(qa-apply.yml QA/ApplyUITests/PlugdAccessibilityTests.swift
