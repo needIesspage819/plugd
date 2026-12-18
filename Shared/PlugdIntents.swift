@@ -35,9 +35,28 @@ struct OpenChargeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        // run while plugged in = most likely the "charger connected" automation (Control Center taps can be unplugged)
+        if AutoTrack.charging { AutoTrack.chargingScreen.mark() }
         UserDefaults.standard.set(true, forKey: "plugd.pendingCharge")
         NotificationCenter.default.post(name: .plugdShowCharging, object: nil)
         return .result()
+    }
+}
+
+/// Which Shortcuts automations have really run, so the app's Automations list can tick them off by itself.
+/// shortcut: iOS has no API to list a user's automations, so "seen running" is the only honest signal.
+enum AutoTrack: String, CaseIterable {
+    case wallpaperShortcut, chargerOn, chargerOff, chargingScreen, daily, setTheme
+    var key: String { "plugd.auto.seen.\(rawValue)" }
+    var lastSeen: Date? { UserDefaults.standard.object(forKey: key) as? Date }
+    func mark() { UserDefaults.standard.set(Date(), forKey: key) }
+    func reset() { UserDefaults.standard.removeObject(forKey: key) }
+
+    /// Plugged in right now (full on the charger counts).
+    @MainActor static var charging: Bool {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let s = UIDevice.current.batteryState
+        return s == .charging || s == .full
     }
 }
 
