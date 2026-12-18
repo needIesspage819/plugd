@@ -1445,11 +1445,7 @@ struct DrawnShelf: View {
                 }
                 HStack(alignment: .bottom, spacing: w * 0.04) {
                     ForEach(Array(objs.enumerated()), id: \.offset) { i, img in
-                        Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).interpolation(.high).scaledToFit()
-                            .frame(maxWidth: w * 0.38, maxHeight: (plankY - h * 0.04) * (i == 0 ? 1 : 0.86))
-                            .background(alignment: .bottom) {
-                                Ellipse().fill(.black.opacity(0.45)).frame(height: h * 0.04).blur(radius: 4).offset(y: h * 0.015)
-                            }
+                        ShelfObject(img: img, maxW: w * 0.38, maxH: (plankY - h * 0.04) * (i == 0 ? 1.0 : 0.86), shadowH: h * 0.04)
                     }
                 }
                 .frame(width: w, height: plankY + h * 0.01, alignment: .bottom)
@@ -1462,6 +1458,21 @@ struct DrawnShelf: View {
                 .frame(width: w * 0.88).position(x: w / 2, y: plankY + plankH * 0.5)
             }
         }
+    }
+}
+
+private struct ShelfObject: View {
+    let img: UIImage
+    let maxW: CGFloat
+    let maxH: CGFloat
+    let shadowH: CGFloat
+    var body: some View {
+        let pic: Image = Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor)
+        return pic.interpolation(.high).scaledToFit()
+            .frame(maxWidth: maxW, maxHeight: maxH)
+            .background(alignment: .bottom) {
+                Ellipse().fill(.black.opacity(0.45)).frame(height: shadowH).blur(radius: 4).offset(y: shadowH * 0.375)
+            }
     }
 }
 
