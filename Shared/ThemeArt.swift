@@ -569,10 +569,14 @@ struct PixelArt: View {
     var body: some View {
         Canvas { ctx, size in
             let w = size.width, h = size.height
+            guard w.isFinite, h.isFinite, w > 0, h > 0 else { return }
             var rng = SeededRandom(seed: variant + 1011)
             let cols = 30
             let px = w / CGFloat(cols)
-            let rows = Int(ceil(h / px))
+            let rowCount = ceil(h / px)
+            // A transient zero-width or extreme proposal must not trap or allocate thousands of rows.
+            guard rowCount.isFinite, (1...600).contains(rowCount) else { return }
+            let rows = Int(rowCount)
             let bands = [theme.c0, theme.c1, theme.c2, theme.accent, theme.c3]
             let horizon = Int(Double(rows) * 0.62)
             let sun = (x: Double(cols) * rng.range(0.35, 0.65), y: Double(horizon) - 2, r: 6.5)
