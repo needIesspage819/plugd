@@ -44,7 +44,7 @@ enum StockArt {
 
     /// The app ships small wallpapers to stay light. The full-size photo downloads once, when a theme is used.
     private static func fullURL(_ name: String) -> URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("FullPhotos/\(name).jpg")
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("FullPhotos2/\(name).jpg")  // 2: ignores old copies saved before the upgrade-only check
     }
 
     static func prefetchFull(_ theme: PlugdTheme) {
@@ -55,7 +55,18 @@ enum StockArt {
             var req = URLRequest(url: url, timeoutInterval: 30)
             req.setValue("Plugd/0.5 (personal iPhone app)", forHTTPHeaderField: "User-Agent")
             URLSession.shared.dataTask(with: req) { data, resp, _ in
-                guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let img = UIImage(data: data) else { return }
+                guard let data, (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
+                try? FileManager.default.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+                // Only ever an upgrade: taller than the bundled portrait and the same shape, so the curated crop stays.
+                let bundled = StockArt.bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos")
+                    .flatMap { UIImage(contentsOfFile: $0.path)?.size } ?? .zero
+                guard let img = UIImage(data: data), bundled.height > 0,
+                      img.size.height * img.scale > bundled.height * 1.2,
+                      abs(img.size.width / img.size.height - bundled.width / bundled.height) < 0.08 else {
+                    // An empty file marks "no better copy" so it isn't downloaded again; photo() then uses the bundled one.
+                    try? Data().write(to: dst, options: .atomic)
+                    return
+                }
                 // Fill a tall phone screen at 3x, keep it under ~1 MB.
                 let target = CGSize(width: 1290, height: 2796)
                 let r = max(target.width / img.size.width, target.height / img.size.height, 0.01)
@@ -64,7 +75,6 @@ enum StockArt {
                 let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1
                 let out = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
                 guard let jpg = out.jpegData(compressionQuality: 0.82) else { return }
-                try? FileManager.default.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? jpg.write(to: dst, options: .atomic)
             }.resume()
         }
