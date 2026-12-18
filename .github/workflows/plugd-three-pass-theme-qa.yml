@@ -16,15 +16,15 @@ jobs:
           curl --fail --location --retry 3 -o simulator.zip https://github.com/needIesspage819/plugd/releases/download/v0.6.93.208/Plugd-Simulator.zip
           echo 'db3b46a7b94c2f532ee4cbb10f3a3330c3bbb441f24118453c2d6f97ba3677a0  simulator.zip' | shasum -a 256 -c -
           ditto -x -k simulator.zip sim-app
+          mkdir -p evidence
+          xcrun simctl list devicetypes -j > evidence/devicetypes.json
+          xcrun simctl list runtimes -j > evidence/runtimes.json
+          TYPE=$(python3 -c 'import json; print(next(d["identifier"] for d in json.load(open("evidence/devicetypes.json"))["devicetypes"] if d["name"]=="iPhone 12 mini"))')
+          RUNTIME=$(python3 -c 'import json; print(next(r["identifier"] for r in reversed(json.load(open("evidence/runtimes.json"))["runtimes"]) if r["isAvailable"] and r["name"].startswith("iOS 26")))')
+          DEV=$(xcrun simctl create "Plugd QA iPhone 12 mini" "$TYPE" "$RUNTIME")
+          printf '%s\n%s\n%s\n' "$TYPE" "$RUNTIME" "$DEV" | tee evidence/device.txt
+          echo "$DEV" > udid
           xcrun simctl list devices available -j > devices.json
-          python3 - <<'PY' > udid
-          import json
-          d=json.load(open('devices.json'))['devices']
-          dev=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name']=='iPhone 12 mini']
-          assert dev, 'No iOS 26 iPhone 12 mini available; refusing fallback'
-          print(dev[-1][1]['udid'])
-          PY
-          DEV=$(cat udid)
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
@@ -44,6 +44,13 @@ jobs:
           photos={p.stem.split('_')[0] for p in Path('Resources/Photos').glob('*.jpg')}
           assert photos <= {t for t,_ in rows},photos-{t for t,_ in rows}
           for t,n in rows: print(t,n,'Gallery' if t in photos else 'Internal',sep='\t')
+          texts=[Path('Shared/Theme.swift').read_text(), Path('Shared/ThemePacks.swift').read_text()]
+          patterns=[r'PlugdTheme\(id: "([^"]+)".*?chargeStyle: \.(\w+)',r'T\("([^"]+)".*?charge: \.(\w+)']
+          styles={}
+          for src,pattern in zip(texts,patterns):
+              styles.update(re.findall(pattern,src,re.S))
+          assert set(styles) >= {t for t,_ in rows},set(t for t,_ in rows)-set(styles)
+          Path('evidence/charge-styles.json').write_text(__import__('json').dumps(styles,indent=2))
           PY
           cp devices.json evidence/devices.json
           DEV=$(cat udid)
@@ -54,9 +61,14 @@ jobs:
               xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
               pid=-
               result=launch-failed
-              if launched=$(xcrun simctl launch "$DEV" com.plugd.app -snapshot "$screen" -snapTheme "$theme" 2>> evidence/errors.log); then
+              args=(-snapshot "$screen" -snapTheme "$theme")
+              if [ "$screen" = charging ]; then
+                style=$(python3 -c 'import json,sys; print(json.load(open("evidence/charge-styles.json"))[sys.argv[1]])' "$theme")
+                args+=(-plugd.chargeStyle "$style")
+              fi
+              if launched=$(xcrun simctl launch "$DEV" com.plugd.app "${args[@]}" 2>> evidence/errors.log); then
                 pid=${launched##*: }
-                sleep 1.6
+                sleep 2
                 result=screenshot-failed
                 if xcrun simctl io "$DEV" screenshot /tmp/plugd-shot.png >/dev/null 2>> evidence/errors.log; then
                   sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen/$theme.jpg" >/dev/null
