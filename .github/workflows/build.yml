@@ -52,6 +52,10 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
+      - name: Pack icon packs
+        # One file per icon pack instead of ~20k tiny JPEGs: ~40 MB less on the phone. Same bytes; loose files still load if skipped.
+        run: python3 tools/pack_iconpacks.py
+
       - name: Make Xcode project
         run: xcodegen generate
 
@@ -203,6 +207,7 @@ jobs:
         if: steps.sim.outcome == 'success'
         continue-on-error: true
         run: |
+          python3 tools/pack_iconpacks.py --unpack  # back to the committed loose JPEGs, so git pull --rebase sees a clean tree
           mkdir -p docs/shots
           rm -f docs/shots/*.jpg
           for f in shots/*.png; do

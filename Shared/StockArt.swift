@@ -25,11 +25,23 @@ enum StockArt {
         return out.mapValues { $0.sorted().map { "b:" + $0 } }
     }()
 
-    static func photo(_ name: String) -> UIImage? {
-        if let full = fullURL(name), FileManager.default.fileExists(atPath: full.path), let img = UIImage(contentsOfFile: full.path) { return img }
-        guard let u = bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos") else { return nil }
-        return UIImage(contentsOfFile: u.path)
+    /// The downloaded full-size copy when there is one (an empty file means "none better"), else the bundled photo.
+    static func photoURL(_ name: String) -> URL? {
+        if let full = fullURL(name), let n = (try? full.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, n > 0 { return full }
+        return bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos")
     }
+
+    /// A bundled cutout, like "arcade_c16". Byte-identical copies ship once; aliases.json maps the rest (tools/optimize_assets.py).
+    static func cutoutURL(_ key: String) -> URL? {
+        bundle.url(forResource: key, withExtension: "webp", subdirectory: "Cutouts")
+            ?? cutoutAliases[key].flatMap { bundle.url(forResource: $0, withExtension: "webp", subdirectory: "Cutouts") }
+    }
+
+    private static let cutoutAliases: [String: String] = {
+        guard let u = bundle.url(forResource: "aliases", withExtension: "json", subdirectory: "Cutouts"),
+              let d = try? Data(contentsOf: u) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: d)) ?? [:]
+    }()
 
     // MARK: Photo credits and full-size downloads
 
@@ -60,21 +72,15 @@ enum StockArt {
                 // Only ever an upgrade: taller than the bundled portrait and the same shape, so the curated crop stays.
                 let bundled = StockArt.bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Photos")
                     .flatMap { UIImage(contentsOfFile: $0.path)?.size } ?? .zero
-                guard let img = UIImage(data: data), bundled.height > 0,
-                      img.size.height * img.scale > bundled.height * 1.2,
+                // Decodes straight to tall-phone-screen size at 3x (2796 px), never the whole camera-size bitmap.
+                guard let img = PhotoBank.thumbnail(data, maxSide: 2796), bundled.height > 0,
+                      img.size.height > bundled.height * 1.2,
                       abs(img.size.width / img.size.height - bundled.width / bundled.height) < 0.08 else {
-                    // An empty file marks "no better copy" so it isn't downloaded again; photo() then uses the bundled one.
+                    // An empty file marks "no better copy" so it isn't downloaded again; photoURL() then uses the bundled one.
                     try? Data().write(to: dst, options: .atomic)
                     return
                 }
-                // Fill a tall phone screen at 3x, keep it under ~1 MB.
-                let target = CGSize(width: 1290, height: 2796)
-                let r = max(target.width / img.size.width, target.height / img.size.height, 0.01)
-                let scale = min(1, r)
-                let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
-                let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1
-                let out = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
-                guard let jpg = out.jpegData(compressionQuality: 0.82) else { return }
+                guard let jpg = img.jpegData(compressionQuality: 0.82) else { return }
                 try? jpg.write(to: dst, options: .atomic)
             }.resume()
         }
@@ -84,10 +90,54 @@ enum StockArt {
     static func dress(_ t: PlugdTheme) -> PlugdTheme {
         var t = t
         // Real-photo icons are the default wherever the theme has a photo pack; the hand-built material pack stays one tap away.
-        let hasPhotoPack = bundle.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(t.id)/p") != nil
+        let hasPhotoPack = hasPack("\(t.id)_p") || bundle.url(forResource: "instagram", withExtension: "jpg", subdirectory: "IconPacks/\(t.id)/p") != nil
         t.iconStyle = hasPhotoPack ? .photo : .theme
         if let p = themePhotos[t.id] { t.photos = p }
         return t
+    }
+
+    // MARK: Packed icon packs
+
+    /// One file per icon pack (IconPacks/<theme>.pack and <theme>_p.pack, made by tools/pack_iconpacks.py) instead of
+    /// 244 tiny JPEGs: ~40 MB less on the phone. Layout: UInt32 little-endian JSON length, JSON {app: [offset, length]}, JPEGs.
+    final class Pack {
+        let data: Data
+        let base: Int
+        let index: [String: [Int]]
+
+        init?(url: URL) {
+            guard let d = try? Data(contentsOf: url, options: .alwaysMapped), d.count >= 4 else { return nil }
+            let s = d.startIndex
+            var n = 0
+            for i in 0..<4 { n |= Int(d[s + i]) << (8 * i) }
+            guard n > 0, d.count >= 4 + n,
+                  let idx = try? JSONDecoder().decode([String: [Int]].self, from: d.subdata(in: (s + 4)..<(s + 4 + n))) else { return nil }
+            data = d
+            base = s + 4 + n
+            index = idx
+        }
+
+        /// The app's JPEG, decoded lazily like UIImage(contentsOfFile:). Also finds "pokemongo" for the id "pokémongo".
+        func image(_ name: String) -> UIImage? {
+            guard let r = index[name] ?? index[name.folding(options: .diacriticInsensitive, locale: nil)], r.count == 2 else { return nil }
+            let start = base + r[0]
+            let end = start + r[1]
+            guard r[0] >= 0, r[1] > 0, end <= data.endIndex else { return nil }
+            return UIImage(data: data.subdata(in: start..<end))
+        }
+    }
+
+    private static let packs = NSCache<NSString, Pack>()
+
+    static func pack(_ name: String) -> Pack? {
+        if let p = packs.object(forKey: name as NSString) { return p }
+        guard let u = bundle.url(forResource: name, withExtension: "pack", subdirectory: "IconPacks"), let p = Pack(url: u) else { return nil }
+        packs.setObject(p, forKey: name as NSString)
+        return p
+    }
+
+    static func hasPack(_ name: String) -> Bool {
+        bundle.url(forResource: name, withExtension: "pack", subdirectory: "IconPacks") != nil
     }
 
     // MARK: 3D icon art
@@ -95,14 +145,15 @@ enum StockArt {
     private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 300
+        c.totalCostLimit = (inWidget ? 4 : 24) * 1_048_576
         return c
     }()
 
     static func icon3D(_ slug: String) -> UIImage? {
         if let i = cache.object(forKey: slug as NSString) { return i }
         guard let u = bundle.url(forResource: slug, withExtension: "png", subdirectory: "Icons3D"),
-              let i = UIImage(contentsOfFile: u.path) else { return nil }
-        cache.setObject(i, forKey: slug as NSString)
+              let i = PhotoBank.decode(u) else { return nil }
+        cache.setObject(i, forKey: slug as NSString, cost: PhotoBank.cost(i))
         return i
     }
 

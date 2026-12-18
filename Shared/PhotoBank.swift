@@ -4,11 +4,15 @@ import ImageIO
 
 /// Stores the photos behind photo themes, small and cached, so previews stay fast.
 enum PhotoBank {
+    /// Decoded bitmaps, limited by bytes (a 720x1560 photo is ~4.5 MB once decoded).
     private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = StockArt.inWidget ? 3 : 24
+        c.countLimit = StockArt.inWidget ? 4 : 64
+        c.totalCostLimit = (StockArt.inWidget ? 12 : 96) * 1_048_576
         return c
     }()
+
+    static func cost(_ i: UIImage) -> Int { i.cgImage.map { $0.bytesPerRow * $0.height } ?? 0 }
 
     /// The old place: this process's own Documents (widgets can't see the app's).
     private static let legacyFolder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -28,13 +32,45 @@ enum PhotoBank {
         return u
     }()
 
+    static func url(_ name: String) -> URL? {
+        name.hasPrefix("b:") ? StockArt.photoURL(String(name.dropFirst(2))) : folder.appendingPathComponent(name)
+    }
+
+    /// Full-size photo, decoded once up front (not lazily on the first draw) and kept in the cache.
     static func image(_ name: String) -> UIImage? {
         if let i = cache.object(forKey: name as NSString) { return i }
-        let found = name.hasPrefix("b:") ? StockArt.photo(String(name.dropFirst(2)))
-                                         : UIImage(contentsOfFile: folder.appendingPathComponent(name).path)
-        guard let i = found else { return nil }
-        cache.setObject(i, forKey: name as NSString)
+        guard let u = url(name), let i = decode(u) else { return nil }
+        cache.setObject(i, forKey: name as NSString, cost: cost(i))
         return i
+    }
+
+    /// The photo decoded no bigger than `maxPixel` on its longest side, for tiles and thumbnails.
+    /// Sizes snap to 256 px steps so a grid shares a few cache entries; the full copy is reused when it's already in memory.
+    static func image(_ name: String, maxPixel: CGFloat) -> UIImage? {
+        if let full = cache.object(forKey: name as NSString) { return full }
+        let side = max(256, (maxPixel / 256).rounded(.up) * 256)
+        let key = "\(name)@\(Int(side))" as NSString
+        if let i = cache.object(forKey: key) { return i }
+        guard let u = url(name), let i = decode(u, maxPixel: side) else { return nil }
+        cache.setObject(i, forKey: key, cost: cost(i))
+        return i
+    }
+
+    /// Drops a photo and its sized copies from memory.
+    private static func forget(_ name: String) {
+        cache.removeObject(forKey: name as NSString)
+        for k in 1...16 { cache.removeObject(forKey: "\(name)@\(k * 256)" as NSString) }
+    }
+
+    /// ImageIO decode straight to the target size, orientation applied. Never upscales.
+    static func decode(_ url: URL, maxPixel: CGFloat = 4096) -> UIImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceShouldCacheImmediately: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 
     /// Shrinks to phone size and saves as JPEG. Returns the file name.
@@ -43,7 +79,8 @@ enum PhotoBank {
         guard let data = small.jpegData(compressionQuality: 0.82) else { return nil }
         do {
             try data.write(to: folder.appendingPathComponent(name), options: .atomic)
-            cache.setObject(small, forKey: name as NSString)
+            forget(name)
+            cache.setObject(small, forKey: name as NSString, cost: cost(small))
             return name
         } catch { return nil }
     }
@@ -56,7 +93,7 @@ enum PhotoBank {
 
     static func delete(_ names: [String]) {
         for n in names {
-            cache.removeObject(forKey: n as NSString)
+            forget(n)
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(n))
             try? FileManager.default.removeItem(at: legacyFolder.appendingPathComponent(n))
         }
