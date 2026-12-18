@@ -140,50 +140,115 @@ private struct LiquidCharge: View {
     }
 }
 
-/// Breathing glow orb whose size follows the level.
+/// Energy orb: a lit glass sphere with plasma swirling inside and ripples breathing out of it. Grows a
+/// little with the level and calms down at 100%.
 private struct OrbCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
     var body: some View {
-        GeometryReader { g in
-            let s = min(g.size.width, g.size.height)
-            let pulse = 1 + sin(t * 2.2) * 0.04
-            ZStack {
-                ForEach(0..<3, id: \.self) { i in
-                    let p = (t * 0.45 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
-                    Circle().stroke(theme.accent.opacity(0.45 * (1 - p)), lineWidth: 2)
-                        .frame(width: s * (0.45 + p * 0.55), height: s * (0.45 + p * 0.55))
-                }
-                Circle()
-                    .fill(RadialGradient(colors: [theme.accent, theme.c2, theme.c1.opacity(0.2)], center: .center, startRadius: 2, endRadius: s * 0.38))
-                    .frame(width: s * (0.38 + level * 0.3) * pulse, height: s * (0.38 + level * 0.3) * pulse)
-                    .blur(radius: 6)
-                    .shadow(color: theme.accent.opacity(0.8), radius: 40)
-                Circle().fill(.white.opacity(0.85)).frame(width: s * 0.06, height: s * 0.06).blur(radius: 4)
-                    .offset(x: -s * 0.08, y: -s * 0.1)
+        Canvas { ctx, size in
+            let lv: Double = max(0, min(1, level))
+            let calm: Double = lv >= 0.995 ? 0.35 : 1.0
+            let s: CGFloat = min(size.width, size.height)
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let breath: Double = 1.0 + sin(t * 2.2) * 0.03 * calm
+            let r: CGFloat = s * CGFloat((0.27 + 0.09 * lv) * breath)
+            func circle(_ rad: CGFloat, _ at: CGPoint) -> Path {
+                Path(ellipseIn: CGRect(x: at.x - rad, y: at.y - rad, width: rad * 2, height: rad * 2))
             }
-            .frame(width: g.size.width, height: g.size.height)
+            // Halo.
+            let haloR: CGFloat = r * 1.9
+            let haloA: Double = 0.4 + 0.25 * lv
+            ctx.fill(circle(haloR, c), with: .radialGradient(Gradient(colors: [theme.accent.opacity(haloA), theme.accent.opacity(0)]),
+                                                             center: c, startRadius: r * 0.6, endRadius: haloR))
+            // Ripples.
+            for i in 0..<3 {
+                let p: Double = (t * 0.4 * calm + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                let rr: CGFloat = r * CGFloat(1.05 + p * 0.85)
+                let lw: CGFloat = CGFloat(2.2 - 1.6 * p)
+                ctx.stroke(circle(rr, c), with: .color(theme.accent.opacity(0.5 * (1 - p))), lineWidth: lw)
+            }
+            // Sphere body, lit from the top left.
+            let hi = CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.4)
+            let ball: Path = circle(r, c)
+            ctx.fill(ball, with: .radialGradient(Gradient(colors: [theme.c2, theme.c1, theme.c0]), center: hi, startRadius: 0, endRadius: r * 1.5))
+            // Plasma blobs drifting inside.
+            var inner = ctx
+            inner.clip(to: ball)
+            inner.blendMode = .plusLighter
+            inner.addFilter(.blur(radius: r * 0.18))
+            let cols: [Color] = [theme.accent, theme.c2, theme.c3, theme.accent, theme.c3]
+            for i in 0..<5 {
+                let k = Double(i)
+                let a: Double = t * (0.5 + 0.17 * k) * calm + k * 1.26
+                let dist: CGFloat = r * CGFloat(0.28 + 0.18 * sin(t * 0.7 + k * 2.1))
+                let p = CGPoint(x: c.x + CGFloat(cos(a)) * dist, y: c.y + CGFloat(sin(a * 1.3)) * dist)
+                let br: CGFloat = r * CGFloat(0.42 + 0.12 * sin(t * 1.1 + k))
+                inner.fill(circle(br, p), with: .color(cols[i].opacity(0.75)))
+            }
+            // Hot core.
+            let coreR: CGFloat = r * CGFloat(0.45 + 0.1 * sin(t * 3.1) * calm)
+            inner.fill(circle(coreR, c), with: .radialGradient(Gradient(colors: [.white.opacity(0.9), theme.accent.opacity(0)]),
+                                                                center: c, startRadius: 0, endRadius: coreR))
+            // Fresnel rim and a glossy highlight.
+            ctx.stroke(ball, with: .linearGradient(Gradient(colors: [.white.opacity(0.6), .white.opacity(0), theme.accent.opacity(0.7)]),
+                                                   startPoint: CGPoint(x: c.x, y: c.y - r), endPoint: CGPoint(x: c.x, y: c.y + r)),
+                       lineWidth: 1.5)
+            let gloss = CGRect(x: c.x - r * 0.62, y: c.y - r * 0.78, width: r * 0.7, height: r * 0.42)
+            ctx.fill(Path(ellipseIn: gloss), with: .linearGradient(Gradient(colors: [.white.opacity(0.55), .white.opacity(0)]),
+                                                                    startPoint: CGPoint(x: gloss.midX, y: gloss.minY),
+                                                                    endPoint: CGPoint(x: gloss.midX, y: gloss.maxY)))
         }
     }
 }
 
-/// Three rotating arcs plus the level ring.
+/// Gyroscope: three tilted rings spinning in 3D round the glowing level ring.
 private struct RingsCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
     var body: some View {
-        GeometryReader { g in
-            let s = min(g.size.width, g.size.height)
-            ZStack {
-                ForEach(0..<3, id: \.self) { i in
-                    let d = s * (1 - Double(i) * 0.16)
-                    Circle().trim(from: 0, to: 0.18 + Double(i) * 0.08)
-                        .stroke(theme.colors[min(i + 1, 3)].opacity(0.75), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .frame(width: d, height: d)
-                        .rotationEffect(.degrees(t * (40 + Double(i) * 25) * (i % 2 == 0 ? 1 : -1)))
-                }
-                BatteryRing(theme: theme, level: level, lineWidth: s * 0.06)
-                    .frame(width: s * 0.58, height: s * 0.58)
+        Canvas { ctx, size in
+            let lv: Double = max(0, min(1, level))
+            let s: CGFloat = min(size.width, size.height)
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let cols: [Color] = [theme.accent, theme.c2, theme.c3]
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: s * 0.02))
+            let arcStyle = StrokeStyle(lineWidth: s * 0.016, lineCap: .round)
+            for i in 0..<3 {
+                let k = Double(i)
+                let big: CGFloat = s * CGFloat(0.47 - 0.05 * k)
+                let squashD: Double = 0.18 + 0.82 * abs(cos(t * (0.3 + 0.1 * k) + k * 1.1))
+                let squash: CGFloat = CGFloat(squashD)
+                let tilt: CGFloat = CGFloat(k * 1.05 + t * 0.12)
+                let xf = CGAffineTransform(rotationAngle: tilt).concatenating(CGAffineTransform(translationX: c.x, y: c.y))
+                let ring: Path = Path(ellipseIn: CGRect(x: -big, y: -big * squash, width: big * 2, height: big * 2 * squash)).applying(xf)
+                ctx.stroke(ring, with: .color(cols[i].opacity(0.16)), lineWidth: 1.2)
+                // A bright arc running round each ring.
+                let spin: Double = t * (0.35 + 0.15 * k) * (i % 2 == 0 ? 1 : -1)
+                let from: CGFloat = CGFloat(spin - floor(spin))
+                let len: CGFloat = 0.26
+                var arc: Path = ring.trimmedPath(from: from, to: min(1, from + len))
+                if from + len > 1 { arc.addPath(ring.trimmedPath(from: 0, to: from + len - 1)) }
+                glow.stroke(arc, with: .color(cols[i]), style: arcStyle)
+                ctx.stroke(arc, with: .color(cols[i].opacity(0.95)), style: arcStyle)
             }
-            .frame(width: g.size.width, height: g.size.height)
+            // Level ring in the middle.
+            let r: CGFloat = s * 0.27
+            let lw: CGFloat = s * 0.05
+            let start: Double = -Double.pi / 2
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                     with: .radialGradient(Gradient(colors: [theme.accent.opacity(0.22), theme.accent.opacity(0)]),
+                                           center: c, startRadius: 0, endRadius: r))
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                       with: .color(.white.opacity(0.08)), lineWidth: lw)
+            var levelArc = Path()
+            let end: Double = start + max(0.02, lv) * 2 * Double.pi
+            levelArc.addArc(center: c, radius: r, startAngle: .radians(start), endAngle: .radians(end), clockwise: false)
+            let shade = GraphicsContext.Shading.conicGradient(Gradient(colors: [theme.c2, theme.accent, theme.c3, theme.c2]),
+                                                               center: c, angle: .radians(start))
+            let levelStyle = StrokeStyle(lineWidth: lw, lineCap: .round)
+            glow.stroke(levelArc, with: shade, style: levelStyle)
+            ctx.stroke(levelArc, with: shade, style: levelStyle)
         }
     }
 }
@@ -215,27 +280,62 @@ private struct DigitsCharge: View {
     }
 }
 
-/// Bouncing equalizer bars, lit up to the level.
+/// Equalizer: bars dancing to a two-tone beat, lit up to the level, with falling peak caps and a glossy
+/// reflection on the floor.
 private struct BarsCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
+    private func amp(_ i: Int, _ tt: Double) -> Double {
+        let k = Double(i)
+        let a: Double = sin(tt * 3.1 + k * 0.7) * 0.5 + 0.5
+        let b: Double = sin(tt * 5.3 - k * 1.3) * 0.5 + 0.5
+        return 0.12 + 0.85 * (a * 0.65 + b * 0.35)
+    }
     var body: some View {
-        GeometryReader { g in
-            let n = 14
-            let gap = g.size.width * 0.018
-            let bw = (g.size.width - gap * Double(n - 1)) / Double(n)
-            HStack(alignment: .bottom, spacing: gap) {
-                ForEach(0..<n, id: \.self) { i in
-                    let lit = Double(i) / Double(n) < level
-                    let bounce = (sin(t * 3 + Double(i) * 0.7) * 0.5 + 0.5)
-                    let h = g.size.height * (0.25 + 0.6 * bounce * (lit ? 1 : 0.35))
-                    Capsule()
-                        .fill(lit ? AnyShapeStyle(LinearGradient(colors: [theme.c2, theme.accent], startPoint: .bottom, endPoint: .top))
-                                  : AnyShapeStyle(theme.ink.opacity(0.1)))
-                        .frame(width: bw, height: h)
-                        .shadow(color: lit ? theme.accent.opacity(0.5) : .clear, radius: 8)
+        Canvas { ctx, size in
+            let lv: Double = max(0, min(1, level))
+            let n = 18
+            let w: CGFloat = size.width
+            let floorY: CGFloat = size.height * 0.8
+            let gap: CGFloat = w * 0.016
+            let bw: CGFloat = (w - gap * CGFloat(n - 1)) / CGFloat(n)
+            let corner: CGFloat = bw * 0.35
+            let grad = Gradient(colors: [theme.c2, theme.accent, theme.c3])
+            let top = CGPoint(x: 0, y: 0)
+            let bottom = CGPoint(x: 0, y: floorY)
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: bw * 0.5))
+            for i in 0..<n {
+                let lit: Bool = (Double(i) + 0.5) / Double(n) <= lv
+                let x: CGFloat = CGFloat(i) * (bw + gap)
+                let raw: Double = amp(i, t)
+                let v: Double = lit ? raw : 0.12 + (raw - 0.12) * 0.3
+                let bh: CGFloat = floorY * CGFloat(v)
+                let bar = Path(roundedRect: CGRect(x: x, y: floorY - bh, width: bw, height: bh), cornerRadius: corner)
+                let reflH: CGFloat = bh * 0.35
+                let refl = Path(roundedRect: CGRect(x: x, y: floorY + gap, width: bw, height: reflH), cornerRadius: corner)
+                let reflEnd = CGPoint(x: 0, y: floorY + gap + reflH)
+                if lit {
+                    glow.fill(bar, with: .linearGradient(grad, startPoint: bottom, endPoint: top))
+                    ctx.fill(bar, with: .linearGradient(grad, startPoint: bottom, endPoint: top))
+                    ctx.fill(refl, with: .linearGradient(Gradient(colors: [theme.accent.opacity(0.3), theme.accent.opacity(0)]),
+                                                         startPoint: CGPoint(x: 0, y: floorY), endPoint: reflEnd))
+                    // Peak cap: the highest recent value, sinking slowly.
+                    var peak: Double = v
+                    for j in 1...6 {
+                        let held: Double = amp(i, t - Double(j) * 0.07) - Double(j) * 0.03
+                        peak = max(peak, held)
+                    }
+                    let capH: CGFloat = max(2, bw * 0.26)
+                    let py: CGFloat = floorY - floorY * CGFloat(peak) - capH - 3
+                    ctx.fill(Path(roundedRect: CGRect(x: x, y: py, width: bw, height: capH), cornerRadius: capH / 2),
+                             with: .color(.white.opacity(0.9)))
+                } else {
+                    ctx.fill(bar, with: .color(theme.ink.opacity(0.1)))
+                    ctx.fill(refl, with: .linearGradient(Gradient(colors: [theme.ink.opacity(0.05), theme.ink.opacity(0)]),
+                                                         startPoint: CGPoint(x: 0, y: floorY), endPoint: reflEnd))
                 }
             }
-            .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
         }
     }
 }
@@ -367,13 +467,29 @@ private struct PortalCharge: View {
             ZStack {
                 Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.5), .clear], center: .center, startRadius: s * 0.2, endRadius: s * 0.55))
                     .scaleEffect(1 + sin(t * 1.7) * 0.03)
-                ForEach(0..<60, id: \.self) { i in
-                    Capsule()
-                        .fill(i < lit ? theme.accent : theme.ink.opacity(0.15))
-                        .frame(width: s * 0.012, height: s * (i % 5 == 0 ? 0.06 : 0.04))
-                        .shadow(color: i < lit ? theme.accent : .clear, radius: 4)
-                        .offset(y: -s * 0.46)
-                        .rotationEffect(.degrees(Double(i) * 6))
+                // 60 ticks in one Canvas (60 shadowed views cost far more per frame).
+                Canvas { ctx, size in
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let sz: CGFloat = min(size.width, size.height)
+                    let rOut: CGFloat = sz * 0.49
+                    let style = StrokeStyle(lineWidth: sz * 0.012, lineCap: .round)
+                    var glow = ctx
+                    glow.blendMode = .plusLighter
+                    glow.addFilter(.blur(radius: 3))
+                    for i in 0..<60 {
+                        let a: Double = Double(i) * Double.pi / 30 - Double.pi / 2
+                        let len: CGFloat = sz * (i % 5 == 0 ? 0.06 : 0.04)
+                        let ca = CGFloat(cos(a)), sa = CGFloat(sin(a))
+                        var tick = Path()
+                        tick.move(to: CGPoint(x: c.x + ca * rOut, y: c.y + sa * rOut))
+                        tick.addLine(to: CGPoint(x: c.x + ca * (rOut - len), y: c.y + sa * (rOut - len)))
+                        if i < lit {
+                            glow.stroke(tick, with: .color(theme.accent), style: style)
+                            ctx.stroke(tick, with: .color(theme.accent), style: style)
+                        } else {
+                            ctx.stroke(tick, with: .color(theme.ink.opacity(0.15)), style: style)
+                        }
+                    }
                 }
                 Group {
                     if let img = theme.wallPhoto(0) ?? theme.widgetPhoto(0) {
