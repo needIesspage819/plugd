@@ -8,6 +8,8 @@ struct ThemeMixerSheet: View {
     @State private var wallID: String
     @State private var iconID: String
     @State private var objectID: String
+    // One identity per draft, independent of ingredients, so saving a new mix cannot replace another.
+    @State private var mixID = "mix-" + UUID().uuidString.lowercased()
     @State private var charge: ChargeStyle
     @State private var name = ""
     @State private var part: Part = .wall
@@ -32,7 +34,7 @@ struct ThemeMixerSheet: View {
 
     private var mix: PlugdTheme {
         var t = wall
-        t.id = "mix-\(wallID)-\(iconID)-\(objectID)"
+        t.id = mixID
         let n = name.trimmingCharacters(in: .whitespaces)
         t.name = n.isEmpty ? autoName : n
         t.vibe = "\(wall.name) wallpaper, \(icons.name) icons, \(objects.name) objects"
@@ -96,6 +98,7 @@ struct ThemeMixerSheet: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .submitLabel(.done)
+                    .accessibilityIdentifier("mixer-theme-name")
 
                 Group {
                     if typeSize.isAccessibilitySize {
