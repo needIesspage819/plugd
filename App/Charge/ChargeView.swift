@@ -87,11 +87,7 @@ struct ChargingScreenView: View {
             .padding(.top, 36)
 
             Spacer(minLength: 8)
-            ChargeAnimation(style: style, theme: t, level: battery.level, lowPower: battery.lowPower)
-                .frame(maxWidth: style == .aurora ? CGFloat.infinity : 250)
-                .frame(height: (style == .liquid || style == .develop) ? 300 : 260)
-                .saturation(battery.isCharging ? 1 : 0.3)
-                .opacity(battery.isCharging ? 1 : 0.7)
+            chargeGraphic(t, style: style, percent: pct)
             Spacer(minLength: 8)
 
             VStack(spacing: 8) {
@@ -126,6 +122,30 @@ struct ChargingScreenView: View {
                 }
             }
             .padding(.bottom, 36)
+        }
+    }
+
+    @ViewBuilder private func chargeGraphic(_ t: PlugdTheme, style: ChargeStyle, percent: Int) -> some View {
+        let graphic = ChargeAnimation(style: style, theme: t, level: battery.level, lowPower: battery.lowPower,
+                                      liftDarkDigitStops: style == .digits)
+            .frame(maxWidth: style == .aurora ? CGFloat.infinity : 250)
+            .frame(height: (style == .liquid || style == .develop) ? 300 : 260)
+            .saturation(battery.isCharging ? 1 : 0.3)
+            .opacity(battery.isCharging ? 1 : 0.7)
+
+        if style == .digits {
+            // Only Big Digits uses the animation as the sole visible battery readout.
+            ZStack { graphic }
+                .background {
+                    RadialGradient(colors: [.black.opacity(0.70), .clear], center: .center,
+                                   startRadius: 95, endRadius: 165)
+                        .frame(width: 330, height: 330)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Battery level")
+                .accessibilityValue("\(percent) percent")
+        } else {
+            graphic
         }
     }
 
