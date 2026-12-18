@@ -562,7 +562,10 @@ struct ApplyAllSheet: View {
 
         let saved = requested.filter(result.confirmed.contains).map(\.title)
         let summary = saved.isEmpty ? "" : "Saved \(Self.list(saved)) to Photos."
-        if let failure = result.failures.first {
+        if result.cancelled {
+            let details = "Saving to Photos was stopped. Try again to continue."
+            mark(.photos, .failed([summary, details].filter { !$0.isEmpty }.joined(separator: " ")))
+        } else if let failure = result.failures.first {
             let missing = Self.list(result.failures.map { $0.photo.title })
             let details = "Couldn't save \(missing). \(failure.message)"
             mark(.photos, .failed([summary, details].filter { !$0.isEmpty }.joined(separator: " ")))
