@@ -1,0 +1,60 @@
+name: Plugd compact theme refinements
+on:
+  push:
+    branches: [polish/qa-overnight-refinements]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate
+      - name: Compile for simulator
+        run: |
+          set +e
+          xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > sim.log 2>&1
+          code=$?
+          grep -n -A8 'error:' sim.log | head -100
+          tail -5 sim.log
+          exit "$code"
+      - name: Capture Home and Theme Detail
+        timeout-minutes: 13
+        run: |
+          DEV=""
+          for NAME in "iPhone 12 mini" "iPhone 13 mini"; do
+            TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; print(next((d["identifier"] for d in json.load(sys.stdin)["devicetypes"] if d["name"]==sys.argv[1]), ""))' "$NAME")
+            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next((r["identifier"] for r in reversed(json.load(sys.stdin)["runtimes"]) if r["isAvailable"] and r["name"].startswith("iOS 26")), ""))')
+            [ -n "$TYPE" ] && [ -n "$RUNTIME" ] || continue
+            DEV=$(xcrun simctl create "Plugd QA $NAME" "$TYPE" "$RUNTIME" 2>/dev/null) && break
+          done
+          [ -n "$DEV" ] || { echo "::error::No compatible iPhone mini simulator could be created"; exit 1; }
+          xcrun simctl list devices available | grep "$DEV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Plugd.app
+          mkdir -p shots
+          for theme in kilnCourt; do
+            for screen in home theme-detail; do
+              xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+              xcrun simctl launch "$DEV" com.plugd.app -snapshot "$screen" -snapTheme "$theme"
+              sleep 4
+              xcrun simctl io "$DEV" screenshot "shots/${screen}__${theme}.png"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-mini-layout
+          path: |
+            sim.log
+            shots
