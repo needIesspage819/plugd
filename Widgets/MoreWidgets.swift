@@ -142,7 +142,7 @@ struct ClockProvider: AppIntentTimelineProvider {
 struct ClockWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdClock", intent: ThemeWidgetIntent.self, provider: ClockProvider()) { e in
-            ClockFace(theme: e.theme, date: e.date)
+            ClockWidgetView(entry: e)
                 .containerBackground(for: .widget) {
                     if let img = e.theme.widgetPhoto(1) {
                         Image(uiImage: img).resizable().scaledToFill().blur(radius: 10).overlay(Color.black.opacity(0.4))
@@ -150,9 +150,47 @@ struct ClockWidget: Widget {
                 }
         }
         .configurationDisplayName("Clock")
-        .description("An analog clock with your theme's real photo as the face.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("An analog clock with your theme's real photo as the face. Also on the Lock Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
         .contentMarginsDisabled()
+    }
+}
+
+private struct ClockWidgetView: View {
+    let entry: ClockEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .accessoryCircular {
+            LockClockFace(date: entry.date)
+        } else {
+            ClockFace(theme: entry.theme, date: entry.date)
+        }
+    }
+}
+
+/// Lock Screen analog clock: the system tints it, so it is plain shapes on the frosted round.
+private struct LockClockFace: View {
+    let date: Date
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height)
+            ZStack {
+                AccessoryWidgetBackground()
+                ForEach(0..<12, id: \.self) { i in
+                    Capsule()
+                        .fill(.white.opacity(i % 3 == 0 ? 1 : 0.55))
+                        .frame(width: s * (i % 3 == 0 ? 0.045 : 0.028), height: s * (i % 3 == 0 ? 0.11 : 0.06))
+                        .offset(y: -s * 0.39)
+                        .rotationEffect(.degrees(Double(i) * 30))
+                }
+                TickHand(kind: .hour, size: s * 1.05, date: date)
+                TickHand(kind: .minute, size: s * 1.05, date: date)
+                Circle().fill(.white).frame(width: s * 0.09)
+            }
+            .frame(width: s, height: s)
+            .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+        .widgetAccentable()
     }
 }
 

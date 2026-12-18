@@ -138,19 +138,24 @@ struct DateWidget: Widget {
 struct ArtWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdArt", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            ZStack {
-                LiveAmbient(theme: e.theme)
-                ArtFace(theme: e.theme, date: e.date).padding()
+            Button(intent: TapIntent(kind: "art")) {
+                ZStack {
+                    LiveAmbient(theme: e.theme)
+                    ArtFace(theme: e.theme, date: e.date).padding()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
                 .containerBackground(for: .widget) {
                     // A widget photo, never the wallpaper itself, so it doesn't vanish into the home screen.
-                    let n = Calendar.current.component(.hour, from: e.date)
+                    let n = Calendar.current.component(.hour, from: e.date) + TapStore.count("art")
                     if let img = e.theme.widgetPhoto(n) { PhotoArt(image: img, theme: e.theme, variant: 0) }
                     else { ThemeArt(theme: e.theme, variant: 2) }
                 }
         }
         .configurationDisplayName("Theme art")
-        .description("Your theme's art with the time.")
+        .description("Your theme's art with the time. Tap it for the next photo.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -160,14 +165,17 @@ struct ArtWidget: Widget {
 struct PhotoStackWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlugdPhotoStack", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
-            PhotoStackFace(theme: e.theme, date: e.date)
+            Button(intent: TapIntent(kind: "pile")) {
+                PhotoStackFace(theme: e.theme, date: e.date, taps: TapStore.count("pile"))
+            }
+            .buttonStyle(.plain)
                 .containerBackground(for: .widget) {
                     if let img = e.theme.wallPhoto(0) { Image(uiImage: img).resizable().scaledToFill().blur(radius: 14).overlay(Color.black.opacity(0.35)) }
                     else { e.theme.c0 }
                 }
         }
         .configurationDisplayName("Photo pile")
-        .description("Your theme's real photos as a pile of instant photos. The top one changes through the day.")
+        .description("Your theme's real photos as a pile of instant photos. The top one changes through the day; tap for the next.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

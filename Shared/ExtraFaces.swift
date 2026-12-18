@@ -130,8 +130,10 @@ struct CountdownBig: View {
 struct PhotoStackFace: View {
     let theme: PlugdTheme
     let date: Date
+    /// Taps on the widget; each one deals the next photo onto the pile.
+    var taps = 0
     @Environment(\.widgetFamily) private var family
-    private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 }
+    private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 + taps }
 
     var body: some View {
         GeometryReader { g in
