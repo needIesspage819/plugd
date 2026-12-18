@@ -64,6 +64,12 @@ struct ApplyProgress: Codable, Equatable {
 
     var started: Bool { !states.isEmpty }
     var allFinished: Bool { ApplyStep.allCases.allSatisfy { self[$0].finished } }
+    var hasSkippedSteps: Bool {
+        ApplyStep.allCases.contains { step in
+            if case .skipped = self[step] { return true }
+            return false
+        }
+    }
     var busy: Bool { ApplyStep.allCases.contains { self[$0].isWorking } }
 
     func save() {
@@ -187,15 +193,23 @@ struct ApplyAllSheet: View {
 
     private func header(_ t: PlugdTheme) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(flow.allFinished ? "\(theme.name) is on your phone" : "Put \(theme.name) on your phone")
+            Text(setupTitle)
                 .font(.system(size: 26, weight: .bold, design: t.fontDesign))
             Text(subtitle).font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
+    private var setupTitle: String {
+        guard flow.allFinished else { return "Put \(theme.name) on your phone" }
+        return flow.hasSkippedSteps ? "Setup finished with skipped steps" : "Setup complete"
+    }
+
     private var subtitle: String {
-        if flow.allFinished { return "All set. Change any part later from the Icons, Walls and Charge tabs." }
+        if flow.allFinished {
+            if flow.hasSkippedSteps { return "\(theme.name) is active in Plugd. You can set up anything you skipped later." }
+            return "\(theme.name) is active in Plugd. The checklist shows what was done and what you confirmed."
+        }
         if resumed { return "Picking up where you left off. Progress is saved, so leave Plugd whenever Apple needs you." }
         if flow.started { return "Plugd does what it can. Steps marked Needs you are ones Apple only lets you do." }
         return "One tap does Plugd's part. Then Apple asks you to confirm a few things, about a minute in all."
@@ -379,18 +393,18 @@ struct ApplyAllSheet: View {
         case .icons:
             if flow.installerOpened {
                 return NextAction(title: "My icons are on", symbol: "checkmark.circle", run: {
-                    mark(.icons, .done("\(apps.count) icons on your Home Screen."))
+                    mark(.icons, .done("You confirmed that you installed the icon profile."))
                 })
             }
             return NextAction(title: "Open icon installer", symbol: "square.grid.2x2", run: { openInstaller() })
         case .wallpaper:
             return NextAction(title: "My wallpaper is on", symbol: "checkmark.circle", run: {
-                mark(.wallpaper, .done("Wallpaper set."))
+                mark(.wallpaper, .done("You confirmed that you set the wallpaper."))
             })
         case .widgets:
             if flow.widgetGuideSeen {
                 return NextAction(title: "Widgets added", symbol: "checkmark.circle", run: {
-                    mark(.widgets, .done("Widgets added."))
+                    mark(.widgets, .done("You confirmed that you added widgets."))
                     Haptics.success()
                 })
             }
@@ -434,7 +448,7 @@ struct ApplyAllSheet: View {
         if photoIcons, IconPack.hasPhotos(theme) { store.saved.style = .photo }
         if store.selectedApps.isEmpty { store.setPicked(apps.map(\.id), true) }
         AutoSetup.target(theme)
-        mark(.theme, .done("Charging screen (\(theme.chargeStyle.label)), widgets and app colors are now \(theme.name)."))
+        mark(.theme, .done("\(theme.name) is active in Plugd. Charging style: \(theme.chargeStyle.label)."))
         if ProfileServer.isSimulator {
             mark(.icons, .skipped(ProfileServer.simulatorNote))
         } else {
@@ -598,7 +612,7 @@ struct ApplyAllSheet: View {
     /// Mid-flow state for the "apply-progress" screenshot.
     static func demo(_ t: PlugdTheme) -> ApplyProgress {
         var d = ApplyProgress(themeID: t.id)
-        d[.theme] = .done("Charging screen (\(t.chargeStyle.label)), widgets and app colors are now \(t.name).")
+        d[.theme] = .done("\(t.name) is active in Plugd. Charging style: \(t.chargeStyle.label).")
         d[.photos] = .done("Saved the wallpaper and a live Lock Screen to Photos.")
         d[.icons] = .needsYou(iconsHow)
         d[.wallpaper] = .needsYou(wallHow(object: false))
