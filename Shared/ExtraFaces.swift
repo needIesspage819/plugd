@@ -34,7 +34,7 @@ struct ClockFace: View {
     private func dial(side: CGFloat) -> some View {
         return ZStack {
             Group {
-                if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().scaledToFill() }
+                if let img = theme.widgetPhoto(0) { Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() }
                 else { ThemeArt(theme: theme, variant: 2) }
             }
             .frame(width: side, height: side)
@@ -162,7 +162,7 @@ private struct Polaroid: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let image { Image(uiImage: image).resizable().scaledToFill() } else { ink.opacity(0.4) }
+                if let image { Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill() } else { ink.opacity(0.4) }
             }
             .frame(width: side * 0.86, height: side * 0.86)
             .clipped()
