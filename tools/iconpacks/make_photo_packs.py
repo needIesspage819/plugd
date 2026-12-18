@@ -334,7 +334,7 @@ def tile(back, app, kind='white', acc=(255, 255, 255)):
     return bg.convert('RGB').resize((S, S), Image.LANCZOS)
 
 
-def build(t):
+def build(t, only=None):
     out = os.path.join(OUT, t, 'p'); os.makedirs(out, exist_ok=True)
     kind = FINISH.get(t, 'white'); acc = hexrgb(COL.get(t, {}).get('acc', 'FFFFFF'))
     back = backdrop(t, kind, acc)
@@ -345,8 +345,24 @@ def build(t):
     order = np.random.default_rng(zlib.crc32(t.encode())).permutation(len(wins)) if wins else []
     for j, app in enumerate(apps):
         bg = photo_back(wins[order[j % len(wins)]], back, acc, kind) if wins else back
-        tile(bg, app, kind, acc).save(os.path.join(out, app + '.jpg'), quality=82, optimize=True)
+        if only and app not in only: continue
+        (plugd_tile(bg) if app == 'plugd' else tile(bg, app, kind, acc)).save(os.path.join(out, app + '.jpg'), quality=82, optimize=True)
     return len(apps)
+
+
+def plugd_tile(back):
+    """Plugd keeps its own liquid-glass P; only the photo behind it follows the theme."""
+    bg = back.convert('RGBA')
+    g = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plugd_glyph.png')).convert('RGBA')
+    h = int(W * 0.62); g = g.resize((int(g.width * h / g.height), h), Image.LANCZOS)
+    x, y = (W - g.width) // 2, (W - h) // 2
+    sh = Image.new('RGBA', g.size, (0, 0, 0, 0)); sh.putalpha(g.split()[3].point(lambda v: int(v * 0.6)))
+    bg.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)), (x, y + 10)); bg.alpha_composite(g, (x, y))
+    from PIL import ImageDraw
+    edge = Image.new('L', (W, W), 0)
+    ImageDraw.Draw(edge).rounded_rectangle((3, 3, W - 4, W - 4), int(W * 0.225), outline=70, width=4)
+    el = Image.new('RGBA', (W, W), (255, 255, 255, 0)); el.putalpha(edge); bg.alpha_composite(el)
+    return bg.convert('RGB').resize((S, S), Image.LANCZOS)
 
 if __name__ == '__main__':
     for t in sys.argv[1:] or list(PACKS):

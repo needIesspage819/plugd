@@ -31,6 +31,26 @@ enum IconPack {
     }
 }
 
+// MARK: - Plugd's own icon on any theme
+
+struct PlugdThemedIcon: View {
+    let theme: PlugdTheme
+    var size: CGFloat
+    var rounded = true
+    var body: some View {
+        let light = theme.c0.luminance > 0.65
+        ZStack {
+            LinearGradient(colors: [theme.c1, theme.c0], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image("PlugdGlyph").resizable().renderingMode(light ? .template : .original).scaledToFit()
+                .foregroundStyle(Color(white: 0.12))
+                .frame(height: size * 0.66)
+                .shadow(color: .black.opacity(0.35), radius: size * 0.04, y: size * 0.02)
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+    }
+}
+
 // MARK: - Photo icon for apps without a prebuilt one
 
 /// Same look as the theme packs, built live: the app's logo in the theme's finish on a clean theme-coloured backdrop.
@@ -151,11 +171,9 @@ struct ThemedIcon: View {
 
     var body: some View {
         let s = style ?? theme.iconStyle
-        if app.id == "plugd", custom == nil, let logo = UIImage(named: "PlugdAppIcon") {
-            // Plugd always keeps its own logo, in every theme.
-            Image(uiImage: logo).resizable().interpolation(.high)
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
+        if app.id == "plugd", custom == nil, IconPack.image(app, theme, sub: s == .photo ? "/p" : "") == nil {
+            // Plugd keeps its own liquid-glass P; only the plate behind it follows the theme.
+            PlugdThemedIcon(theme: theme, size: size, rounded: rounded)
         } else if s == .theme, custom == nil, !monogram, let packed = IconPack.image(app, theme) {
             Image(uiImage: packed).resizable().interpolation(.high)
                 .frame(width: size, height: size)

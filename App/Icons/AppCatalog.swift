@@ -89,6 +89,11 @@ enum AppCatalog {
         A("Measure", "measure://", "ruler.fill", .apple, "1C1C1E"),
         A("Tips", "x-apple-tips://", "lightbulb.fill", .apple, "FFCC00"),
         A("Contacts", "contacts://", "person.crop.circle.fill", .apple, "8E8E93"),
+        A("Games", "games://", "gamecontroller.fill", .apple, "FF2D55"),
+        A("Image Playground", "imageplayground://", "wand.and.sparkles", .apple, "AF52DE"),
+        A("Preview", "preview://", "doc.text.magnifyingglass", .apple, "0A84FF"),
+        A("Invites", "invites://", "envelope.open.fill", .apple, "FF9F0A"),
+        A("Apple Sports", "applesports://", "sportscourt.fill", .apple, "1C1C1E"),
 
         // Social
         A("Instagram", "instagram://", "camera.circle.fill", .social, "E1306C", pop: true),

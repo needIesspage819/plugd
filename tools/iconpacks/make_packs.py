@@ -540,10 +540,29 @@ def build(theme, apps=None):
     out = os.path.join(OUT, theme); os.makedirs(out, exist_ok=True)
     apps = apps or APPS
     for a in apps:
-        if a == 'plugd':  # always keep the real Plugd logo
-            Image.open(LOGO).convert('RGB').resize((180, 180), Image.LANCZOS).save(os.path.join(out, 'plugd.jpg'), quality=92)
+        if a == 'plugd':  # the real Plugd P, on this theme's own plate
+            plugd_icon(fn, p).save(os.path.join(out, 'plugd.jpg'), quality=90)
             continue
         fn(a, p).save(os.path.join(out, a + '.jpg'), quality=86, optimize=True)
+
+PLUGD_GLYPH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plugd_glyph.png')
+
+def plugd_icon(fn, p):
+    """Theme plate with nothing on it, then Plugd's own liquid-glass P with a soft shadow."""
+    real = glyph_src
+    globals()['glyph_src'] = lambda app: Image.new('L', (512, 512), 0) if app == '__blank__' else real(app)
+    try: bg = fn('__blank__', p).convert('RGBA').resize((S, S), Image.LANCZOS)
+    finally: globals()['glyph_src'] = real
+    g = Image.open(PLUGD_GLYPH).convert('RGBA')
+    if np.asarray(bg.convert('L')).mean() > 165:   # light plate: same P in dark ink so it reads
+        al = g.split()[3].point(lambda v: min(255, int(v * 1.7)))
+        g = Image.new('RGBA', g.size, (28, 26, 34, 255)); g.putalpha(al)
+    h = int(S * 0.66); g = g.resize((int(g.width * h / g.height), h), Image.LANCZOS)
+    x, y = (S - g.width) // 2, (S - h) // 2
+    sh = Image.new('RGBA', g.size, (0, 0, 0, 0)); sh.putalpha(g.split()[3].point(lambda v: int(v * 0.45)))
+    sh = sh.filter(ImageFilter.GaussianBlur(5))
+    bg.alpha_composite(sh, (x, y + 4)); bg.alpha_composite(g, (x, y))
+    return bg.convert('RGB')
 
 LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'App', 'Assets.xcassets', 'AppIcon.appiconset', 'icon-1024.png')
 

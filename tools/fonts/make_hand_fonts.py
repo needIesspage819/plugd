@@ -125,6 +125,9 @@ feature ccmp {{ lookup MARK; lookup LIG; }} ccmp;
 feature calt {{ lookup MARK; lookup LIG; }} calt;
 feature liga {{ lookup MARK; lookup LIG; }} liga;
 feature rlig {{ lookup MARK; lookup LIG; }} rlig;
+feature tnum {{ lookup MARK; lookup LIG; }} tnum;
+feature pnum {{ lookup MARK; lookup LIG; }} pnum;
+feature lnum {{ lookup MARK; lookup LIG; }} lnum;
 """
     addOpenTypeFeaturesFromString(fb.font, fea)
     fb.save(out)
