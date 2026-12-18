@@ -51,6 +51,12 @@ enum AppCatalog {
     static var starter: [CatalogApp] { starterNames.compactMap { n in all.first { $0.name == n } } }
     /// Plugd itself comes first so your theme can include it.
     static let all: [CatalogApp] = [
+        catalogPart1, catalogPart2, catalogPart3, catalogPart4, catalogPart5,
+        catalogPart6, catalogPart7, catalogPart8, catalogPart9,
+    ].flatMap { $0 }
+
+    // Separately type-check each part so the large catalog doesn't overwhelm Swift's solver.
+    private static var catalogPart1: [CatalogApp] { [
         A("Plugd", "plugd://", "bolt.fill", .tools, "7CFF4F", pop: true),
 
         // Apple
@@ -175,6 +181,9 @@ enum AppCatalog {
         A("OfferUp", "offerup://", "o.circle.fill", .shopping, "00A87E"),
         A("Best Buy", "bestbuy://", "tag.circle.fill", .shopping, "0046BE"),
         A("Costco", "costco://", "building.2.fill", .shopping, "E31837"),
+    ] }
+
+    private static var catalogPart2: [CatalogApp] { [
         A("Home Depot", "homedepot://", "hammer.fill", .shopping, "F96302"),
         A("IKEA", "ikea://", "sofa.fill", .shopping, "0058A3"),
         A("Sephora", "sephora://", "sparkles", .shopping, "000000"),
@@ -303,6 +312,9 @@ enum AppCatalog {
         A("Unfold", "unfold://", "square.stack.fill", .creative, "000000"),
         A("Facetune", "facetune://", "face.smiling.inverse", .creative, "7B61FF"),
         A("InShot", "inshot://", "film.fill", .creative, "FF3B5C"),
+    ] }
+
+    private static var catalogPart3: [CatalogApp] { [
 
         // Tools
         A("Speedtest", "speedtest://", "speedometer", .tools, "141526"),
@@ -425,6 +437,9 @@ enum AppCatalog {
         A("PUBG Mobile", "pubgmobile://", "scope", .games, "F2A900"),
         A("Free Fire", "freefire://", "flame.fill", .games, "FF6A00"),
         A("Genshin Impact", "yuanshengame://", "sparkles", .games, "5B8DEF"),
+    ] }
+
+    private static var catalogPart4: [CatalogApp] { [
         A("Honkai Star Rail", "starrail://", "star.fill", .games, "2B2D5C"),
         A("Marvel Snap", "marvelsnap://", "rectangle.stack.fill", .games, "6A3FD8"),
         A("Monopoly GO", "monopolygo://", "dice.fill", .games, "D62828"),
@@ -555,6 +570,9 @@ enum AppCatalog {
         A("Rumble", "rumble://", "play.rectangle.fill", .video, "85C742"),
         A("Dailymotion", "dailymotion://", "play.rectangle.fill", .video, "0A0A0A"),
         A("Bilibili", "bilibili://", "tv.fill", .video, "00A1D6"),
+    ] }
+
+    private static var catalogPart5: [CatalogApp] { [
         A("Roku", "roku://", "tv.fill", .video, "6C3C97"),
         A("Fire TV", "firetv://", "flame.fill", .video, "FF9900"),
         A("Xfinity Stream", "xfinitystream://", "tv.fill", .video, "7F3F98"),
@@ -667,6 +685,9 @@ enum AppCatalog {
         A("Postmates", "postmates://", "takeoutbag.and.cup.and.straw.fill", .food, "000000"),
         A("Gopuff", "gopuff://", "shippingbox.fill", .food, "00A0E9"),
         A("Seamless", "seamless://", "takeoutbag.and.cup.and.straw.fill", .food, "1F6FB2"),
+    ] }
+
+    private static var catalogPart6: [CatalogApp] { [
         A("Too Good To Go", "toogoodtogo://", "leaf.fill", .food, "00615F"),
         A("HelloFresh", "hellofresh://", "leaf.fill", .food, "91C11E"),
         A("Tasty", "tasty://", "fork.knife", .food, "E40C2B"),
@@ -779,6 +800,9 @@ enum AppCatalog {
         A("YouTube Create", "youtubecreate://", "scissors", .google, "FF0000"),
         A("YouTube Studio", "youtubestudio://", "play.rectangle.fill", .google, "FF0000"),
         A("Google Keep", "comgooglekeep://", "lightbulb.fill", .google, "FBBC04"),
+    ] }
+
+    private static var catalogPart7: [CatalogApp] { [
         A("Google Tasks", "googletasks://", "checkmark.circle.fill", .google, "4285F4"),
         A("Google News", "googlenews://", "newspaper.fill", .google, "4285F4"),
         A("Google Fit", "googlefit://", "heart.fill", .google, "4285F4"),
@@ -891,6 +915,9 @@ enum AppCatalog {
         A("LumaFusion", "lumafusion://", "film.fill", .creative, "FF6F00"),
         A("Splice", "splice://", "scissors", .creative, "000000"),
         A("VN Editor", "vnvideoeditor://", "film.fill", .creative, "000000"),
+    ] }
+
+    private static var catalogPart8: [CatalogApp] { [
         A("Alight Motion", "alightmotion://", "film.fill", .creative, "1C1C1E"),
         A("Videoleap", "videoleap://", "film.fill", .creative, "7B61FF"),
         A("Photoleap", "photoleap://", "wand.and.stars", .creative, "7B61FF"),
@@ -1003,6 +1030,9 @@ enum AppCatalog {
         A("BBC News", "bbcnews://", "newspaper.fill", .news, "BB1919"),
         A("Fox News", "foxnews://", "newspaper.fill", .news, "003366"),
         A("NBC News", "nbcnews://", "newspaper.fill", .news, "0089D0"),
+    ] }
+
+    private static var catalogPart9: [CatalogApp] { [
         A("ABC News", "abcnews://", "newspaper.fill", .news, "000000"),
         A("CBS News", "cbsnews://", "newspaper.fill", .news, "000000"),
         A("NPR", "npr://", "radio.fill", .news, "237BBD"),
@@ -1112,7 +1142,7 @@ enum AppCatalog {
         A("Slopes", "slopes://", "snowflake", .sports, "1E88E5"),
         A("Ikon Pass", "ikon://", "snowflake", .sports, "000000"),
         A("Epic Pass", "epicmix://", "snowflake", .sports, "1C3F94"),
-    ]
+    ] }
 
     static func filtered(_ list: [CatalogApp], category: AppCategory?, search: String) -> [CatalogApp] {
         var out = list
