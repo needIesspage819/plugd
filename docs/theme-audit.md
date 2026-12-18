@@ -50,7 +50,7 @@ How: each wallpaper sampled with PIL (k-means colours, mean luminance), compared
 | Pop Art (`popArt`) | Dark | 0.107 | Light -> dark brick red (photo is a dark graffiti wall) |
 | Block Builder (`blockBuilder`) | Light | 0.247 | Accent darkened, 1.9 -> 3.1 contrast |
 | Block Night (`blockNight`) | - | - | Open: no photos, hidden from gallery |
-| Toy Box (`toyBox`) | Dark | 0.105 | Light -> dark wood (photo is wooden blocks); wood plate pack |
+| Toy Box (`toyBox`) | Dark | 0.105 | Light -> dark wood (photo is wooden blocks) with toy red and teal paint; wood plate pack |
 | Pixel Quest (`pixelQuest`) | Dark | 0.201 | OK |
 | Arcade (`arcade`) | Dark | 0.091 | OK |
 | Handheld Green (`handheldGreen`) | Dark | 0.048 | OK |

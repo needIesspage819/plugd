@@ -86,7 +86,7 @@ extension ThemeLibrary {
           icon: .blocky, wall: .blocks, charge: .bars, font: .mono, dark: false, tags: ["Gaming", "Art", "Light"], live: .starfield),
         T("blockNight", "Block Night", "Blocky world after dark", ["060B1A", "142347", "4B3621", "3FA34D"], accent: "3FA34D", glyph: "FFFFFF",
           icon: .blocky, wall: .blocks, charge: .bars, font: .mono, dark: true, tags: ["Gaming", "Art", "Dark"], live: .starfield),
-        T("toyBox", "Toy Box", "Wooden blocks on the workbench", ["1C1109", "4A2E18", "C8864A", "F4D9B5"], accent: "FFB547", glyph: "FFF4E0",
+        T("toyBox", "Toy Box", "Wooden blocks on the workbench", ["1C1109", "4A2E18", "C8864A", "7FD1C7"], accent: "FF5A4E", glyph: "FFF4E0",
           icon: .blocky, wall: .blocks, charge: .bars, font: .rounded, dark: true, tags: ["Gaming", "Art", "Dark", "Warm"], live: .fireworks),
         T("pixelQuest", "Pixel Quest", "8-bit sunset adventure", ["120E2E", "3B1F6B", "E85D75", "FFD166"], accent: "FF8C42", glyph: "FFFFFF",
           icon: .pixel, wall: .pixel, charge: .bars, font: .mono, dark: true, tags: ["Gaming", "Art", "Dark", "Warm"], live: .starfield),
