@@ -4,7 +4,11 @@ import WidgetKit
 
 /// Floating widget objects: frameless transparent art per theme (Resources/Cutouts/<theme>_c<n>.webp, made by tools/cutouts).
 enum Cutouts {
-    private static let cache = NSCache<NSString, UIImage>()
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = StockArt.inWidget ? 6 : 120
+        return c
+    }()
     static func image(_ theme: PlugdTheme, _ n: Int) -> UIImage? {
         let theme = theme.objectSource
         let k = "\(theme.id)_c\(n)" as NSString

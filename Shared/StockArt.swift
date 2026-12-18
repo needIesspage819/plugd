@@ -4,6 +4,9 @@ import UIKit
 /// Real art that ships inside the app: theme wallpapers (AI-made and photos) and 3D icon art
 /// (Microsoft Fluent Emoji 3D, MIT license). The widget extension reads it from the app around it.
 enum StockArt {
+    /// True inside the widget extension, which has a ~30 MB memory limit for every Plugd widget together.
+    static let inWidget = Bundle.main.bundleURL.pathExtension == "appex"
+
     static let bundle: Bundle = {
         let u = Bundle.main.bundleURL
         if u.pathExtension == "appex", let b = Bundle(url: u.deletingLastPathComponent().deletingLastPathComponent()) { return b }

@@ -6,7 +6,7 @@ import ImageIO
 enum PhotoBank {
     private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 24
+        c.countLimit = StockArt.inWidget ? 3 : 24
         return c
     }()
 
