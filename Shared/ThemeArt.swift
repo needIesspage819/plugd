@@ -28,11 +28,15 @@ struct ThemeArt: View {
     var body: some View {
         let s = style ?? theme.wallStyle
         GeometryReader { geo in
+            // Decode only as many pixels as the tile shows at 3x (more when PhotoArt zooms in), so grids never decode full photos.
+            let photoVariant: Int = theme.wallPhotos.count > variant ? 0 : variant
+            let zoom: CGFloat = photoVariant == 0 ? 1 : 1.65
+            let px: CGFloat = max(geo.size.width, geo.size.height) * 3 * zoom
             ZStack {
                 if variant == ThemeArt.objectLock || variant == ThemeArt.objectDepth || variant == ThemeArt.objectDepthPreview, let obj = Cutouts.trimmed(theme, theme.objectSource.id == "heroSplash" ? 3 : 1) {
                     ObjectLockArt(theme: theme, object: obj, size: geo.size, depth: variant != ThemeArt.objectLock, clock: variant == ThemeArt.objectDepthPreview)
-                } else if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant) {
-                    PhotoArt(image: img, theme: theme, variant: theme.wallPhotos.count > variant ? 0 : variant)
+                } else if style == nil || style == theme.wallStyle, let img = theme.wallPhoto(variant, maxPixel: px) {
+                    PhotoArt(image: img, theme: theme, variant: photoVariant)
                 } else {
                 switch s {
                 case .mesh: MeshArt(theme: theme, variant: variant)
@@ -685,6 +689,14 @@ struct DoodleArt: View {
 
 
 
+extension PlugdTheme {
+    /// Like wallPhoto(_:), but decoded no bigger than maxPixel on its longest side (cached per size step).
+    func wallPhoto(_ n: Int, maxPixel: CGFloat) -> UIImage? {
+        let p = wallPhotos; guard !p.isEmpty else { return nil }
+        return PhotoBank.image(p[((n % p.count) + p.count) % p.count], maxPixel: maxPixel)
+    }
+}
+
 /// A user's own photo as wallpaper, with a soft shade so icons and the clock read on it.
 struct PhotoArt: View {
     let image: UIImage
@@ -717,7 +729,7 @@ private struct ObjectLockArt: View {
         let w = size.width, h = size.height
         let cy = depth ? 0.45 : 0.63, mh = depth ? 0.44 : 0.4, mw = depth ? 0.92 : 0.8
         ZStack {
-            if let bg = theme.wallPhoto(0) {
+            if let bg = theme.wallPhoto(0, maxPixel: max(w, h)) {  // 1x is plenty under a 22 pt blur
                 Image(uiImage: bg).resizable().scaledToFill().frame(width: w, height: h).clipped().blur(radius: 22)
             } else {
                 MeshArt(theme: theme, variant: 0)

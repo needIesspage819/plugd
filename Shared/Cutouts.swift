@@ -7,18 +7,19 @@ enum Cutouts {
     private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = StockArt.inWidget ? 6 : 120
+        c.totalCostLimit = (StockArt.inWidget ? 10 : 64) * 1_048_576  // decoded bytes; a 1024 px cutout is 4 MB
         return c
     }()
     static func image(_ theme: PlugdTheme, _ n: Int) -> UIImage? {
         let theme = theme.objectSource
         let k = "\(theme.id)_c\(n)" as NSString
         if let c = cache.object(forKey: k) { return c }
-        let bundled = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts")
+        let bundled = StockArt.cutoutURL(k as String)
             .flatMap { UIImage(contentsOfFile: $0.path) }
         // Photo themes keep the objects lifted from their own pictures next to the photos.
         let mine = theme.isCustom ? UIImage(contentsOfFile: PhotoBank.folder.appendingPathComponent(ownName(theme.id, n)).path) : nil
         guard let img = bundled ?? mine else { return nil }
-        cache.setObject(img, forKey: k); return img
+        cache.setObject(img, forKey: k, cost: PhotoBank.cost(img)); return img
     }
 
     static func ownName(_ id: String, _ n: Int) -> String { "\(id)_c\(n).png" }
@@ -27,9 +28,9 @@ enum Cutouts {
     static func shared(_ name: String) -> UIImage? {
         let k = "shared_\(name)" as NSString
         if let c = cache.object(forKey: k) { return c }
-        guard let img = StockArt.bundle.url(forResource: k as String, withExtension: "webp", subdirectory: "Cutouts")
+        guard let img = StockArt.cutoutURL(k as String)
             .flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
-        cache.setObject(img, forKey: k); return img
+        cache.setObject(img, forKey: k, cost: PhotoBank.cost(img)); return img
     }
 
     /// Drop cached objects for a theme whose own objects just changed.
@@ -54,7 +55,7 @@ enum Cutouts {
         } }
         guard x1 > x0, y1 > y0, let c = cg.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)) else { return img }
         let out = UIImage(cgImage: c, scale: img.scale, orientation: .up)
-        cache.setObject(out, forKey: k); return out
+        cache.setObject(out, forKey: k, cost: PhotoBank.cost(out)); return out
     }
 }
 
