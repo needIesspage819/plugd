@@ -149,7 +149,7 @@ jobs:
           FILES="Plugd.ipa"; [ -f Plugd-Simulator.zip ] && FILES="$FILES Plugd-Simulator.zip"
           gh release create "$TAG" $FILES --target "$GITHUB_SHA" \
             --title "Plugd $TAG" \
-            --notes "Plugd.ipa is for sideloading and must be signed on your computer. Plugd-Simulator.zip, when present, is for the iOS Simulator, not a physical iPhone. Commit: ${{ github.sha }}" \
+            --notes "Plugd.ipa is for sideloading and must be signed on your computer. Plugd-Simulator.zip, when present, is for the iOS Simulator, not a physical iPhone. Windows setup and refresh: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/install.md • Source: ${{ github.sha }}" \
             --latest
 
       - name: Screenshots
