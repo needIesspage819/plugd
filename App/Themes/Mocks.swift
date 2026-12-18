@@ -475,6 +475,16 @@ struct PhoneFrame<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.black.opacity(0.9), lineWidth: corner * 0.18))
             .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            // Dynamic Island, sized from the phone's width so small previews stay right.
+            .overlay(alignment: .top) {
+                GeometryReader { g in
+                    Capsule().fill(Color.black)
+                        .frame(width: g.size.width * 0.3, height: g.size.width * 0.085)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, g.size.width * 0.045)
+                }
+                .allowsHitTesting(false)
+            }
             .shadow(color: .black.opacity(0.35), radius: 22, y: 12)
     }
 }
