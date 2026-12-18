@@ -6,9 +6,11 @@ struct ChargeAnimation: View {
     let theme: PlugdTheme
     let level: Double
     var compact = false
+    /// Low Power Mode: 30 fps instead of 60.
+    var lowPower = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: compact ? 1 / 30 : 1 / 60)) { tl in
+        TimelineView(.animation(minimumInterval: (compact || lowPower) ? 1 / 30 : 1 / 60)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             switch style {
             case .liquid: LiquidCharge(theme: theme, level: level, t: t)

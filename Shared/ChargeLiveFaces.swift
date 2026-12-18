@@ -76,7 +76,7 @@ struct ChargeLiveStatus: View {
                     .font(.system(size: size * 0.95, weight: .bold))
                     .foregroundStyle(theme.accent)
             case .unplugged:
-                Image(systemName: "powerplug.portrait")
+                Image(systemName: "powerplug")
                     .font(.system(size: size * 0.9, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
             }

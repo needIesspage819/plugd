@@ -63,7 +63,7 @@ struct ChargeLiveActivity: Widget {
                 case .full, .likelyFull:
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(t.accent)
                 case .unplugged:
-                    Image(systemName: "powerplug.portrait").foregroundStyle(.white.opacity(0.7))
+                    Image(systemName: "powerplug").foregroundStyle(.white.opacity(0.7))
                 }
             } minimal: {
                 if phase == .charging {
