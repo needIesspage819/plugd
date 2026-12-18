@@ -3,41 +3,144 @@ import UIKit
 import UniformTypeIdentifiers
 
 enum WallKind: String, AppEnum {
-    case normal, charging
+    case normal, charging, auto
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Wallpaper" }
-    static var caseDisplayRepresentations: [WallKind: DisplayRepresentation] { [.normal: "Normal", .charging: "Charging"] }
+    static var caseDisplayRepresentations: [WallKind: DisplayRepresentation] {
+        [.normal: "Normal", .charging: "Charging", .auto: "Auto (charging when plugged in)"]
+    }
+}
+
+/// Shared bits for the intents that hand Shortcuts a wallpaper.
+@MainActor
+enum IntentWall {
+    static func spec(_ t: PlugdTheme, charging: Bool = false) -> WallSpec {
+        WallSpec(themeID: t.id, style: t.wallStyle, variant: charging ? 1 : 0)
+    }
+    static func file(_ spec: WallSpec, name: String) throws -> IntentFile {
+        guard let img = WallpaperMaker.image(spec), let data = img.pngData() else { throw PlugdIntentError.noImage }
+        return IntentFile(data: data, filename: "plugd-\(name).png", type: .png)
+    }
+    /// Switches Plugd and points Get Wallpaper (normal and charging) at the new theme.
+    static func switchTo(_ t: PlugdTheme) {
+        AppState.shared.apply(t)
+        AutoSetup.target(t)
+    }
+    /// Your favorites when you have 2 or more, else every theme (yours first).
+    static var pool: [PlugdTheme] {
+        let app = AppState.shared
+        let favs = app.favorites.map { ThemeLibrary.theme(id: $0, custom: app.customThemes) }
+        return favs.count >= 2 ? favs : app.allThemes
+    }
 }
 
 /// Returns the normal or charging wallpaper as a picture, for Shortcuts' Set Wallpaper.
 struct GetWallpaperIntent: AppIntent {
     static var title: LocalizedStringResource = "Get Wallpaper"
-    static var description = IntentDescription("Gives back your Plugd normal or charging wallpaper as a picture.")
+    static var description = IntentDescription("Gives back your Plugd normal or charging wallpaper as a picture. Auto picks charging when the phone is plugged in, so one action works in both charger automations.")
 
     @Parameter(title: "Which", default: .charging) var which: WallKind
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let key = which == .charging ? WallpaperMaker.chargingKey : WallpaperMaker.normalKey
-        let theme = AppState.shared.theme
-        let spec = WallpaperMaker.stored(key) ?? WallSpec(themeID: theme.id, style: theme.wallStyle, variant: which == .charging ? 1 : 0)
-        guard let img = WallpaperMaker.image(spec), let data = img.pngData() else {
-            throw PlugdIntentError.noImage
+        let plugged = AutoTrack.charging
+        let charging: Bool
+        switch which {
+        case .normal: charging = false; AutoTrack.wallpaperShortcut.mark()
+        case .charging: charging = true; AutoTrack.chargerOn.mark()
+        case .auto: charging = plugged; (plugged ? AutoTrack.chargerOn : AutoTrack.chargerOff).mark()
         }
-        return .result(value: IntentFile(data: data, filename: "plugd-\(which.rawValue).png", type: .png))
+        let key = charging ? WallpaperMaker.chargingKey : WallpaperMaker.normalKey
+        let spec = WallpaperMaker.stored(key) ?? IntentWall.spec(AppState.shared.theme, charging: charging)
+        return .result(value: try IntentWall.file(spec, name: charging ? "charging" : "normal"))
     }
 }
 
-/// Switches the app theme. Good for time-of-day automations.
+/// Switches the app theme and hands back its wallpaper. Good for Focus and time-of-day automations.
 struct SetThemeIntent: AppIntent {
     static var title: LocalizedStringResource = "Set Plugd Theme"
-    static var description = IntentDescription("Changes Plugd's theme.")
+    static var description = IntentDescription("Changes Plugd's theme (charging screen, widgets, colors) and gives back its wallpaper for Set Wallpaper.")
 
     @Parameter(title: "Theme") var theme: ThemeEntity
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        AppState.shared.themeID = theme.id
-        return .result(dialog: "Plugd is now \(theme.theme.name).")
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog {
+        IntentWall.switchTo(theme.theme)
+        AutoTrack.setTheme.mark()
+        let file = try IntentWall.file(IntentWall.spec(theme.theme), name: theme.id)
+        return .result(value: file, dialog: "Plugd is now \(theme.theme.name).")
+    }
+}
+
+/// Next theme in your favorites (or all themes), plus its wallpaper.
+struct NextThemeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Next Plugd Theme"
+    static var description = IntentDescription("Moves Plugd to the next theme in your favorites (all themes if you have fewer than 2) and gives back its wallpaper.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let list = IntentWall.pool
+        let i = list.firstIndex { $0.id == AppState.shared.themeID }.map { $0 + 1 } ?? 0
+        let t = list[i % list.count]
+        IntentWall.switchTo(t)
+        AutoTrack.setTheme.mark()
+        return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
+    }
+}
+
+/// A random theme (never the one you have now), plus its wallpaper.
+struct RandomThemeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Random Plugd Theme"
+    static var description = IntentDescription("Switches Plugd to a random theme from your favorites (all themes if you have fewer than 2) and gives back its wallpaper.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let list = IntentWall.pool
+        let t = list.filter { $0.id != AppState.shared.themeID }.randomElement() ?? list[0]
+        IntentWall.switchTo(t)
+        AutoTrack.setTheme.mark()
+        return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
+    }
+}
+
+/// Same theme all day, a new one tomorrow. Run it from a daily Time of Day automation.
+struct ThemeOfTheDayIntent: AppIntent {
+    static var title: LocalizedStringResource = "Plugd Theme of the Day"
+    static var description = IntentDescription("Picks today's theme from your favorites (all themes if you have fewer than 2), switches Plugd to it and gives back its wallpaper. Running it twice on one day gives the same theme.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let list = IntentWall.pool
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
+        let t = list[day % list.count]
+        IntentWall.switchTo(t)
+        AutoTrack.daily.mark()
+        return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
+    }
+}
+
+/// One action for all your Time of Day automations: picks the theme for this part of the day.
+struct TimeOfDayThemeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Plugd Theme for Time of Day"
+    static var description = IntentDescription("Switches Plugd to the theme you picked for this part of the day and gives back its wallpaper. Leave a part empty to keep the theme you have then.")
+
+    @Parameter(title: "Morning (5 to 12)") var morning: ThemeEntity?
+    @Parameter(title: "Afternoon (12 to 5)") var afternoon: ThemeEntity?
+    @Parameter(title: "Evening (5 to 9)") var evening: ThemeEntity?
+    @Parameter(title: "Night (9 to 5)") var night: ThemeEntity?
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let pick: ThemeEntity?
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: pick = morning
+        case 12..<17: pick = afternoon
+        case 17..<21: pick = evening
+        default: pick = night
+        }
+        if let pick { IntentWall.switchTo(pick.theme) }
+        AutoTrack.daily.mark()
+        let t = AppState.shared.theme
+        return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
     }
 }
 
@@ -92,7 +195,7 @@ struct ShuffleWallpaperIntent: AppIntent {
         let choices = specs.count > 1 ? specs.filter { $0.id != last } : specs
         let pick = choices.randomElement()!
         UserDefaults.standard.set(pick.id, forKey: lastKey)
-        if switchTheme { app.themeID = pick.themeID }
+        if switchTheme { IntentWall.switchTo(ThemeLibrary.theme(id: pick.themeID, custom: app.customThemes)) }
         guard let img = WallpaperMaker.image(pick), let data = img.pngData() else { throw PlugdIntentError.noImage }
         return .result(value: IntentFile(data: data, filename: "plugd-shuffle.png", type: .png))
     }
@@ -111,7 +214,15 @@ struct PlugdShortcuts: AppShortcutsProvider {
                     shortTitle: "Get Wallpaper", systemImageName: "photo")
         AppShortcut(intent: ShuffleWallpaperIntent(), phrases: ["Shuffle \(.applicationName) wallpaper", "New \(.applicationName) wallpaper"],
                     shortTitle: "Shuffle Wallpaper", systemImageName: "shuffle")
-        AppShortcut(intent: SetThemeIntent(), phrases: ["Change \(.applicationName) theme"],
+        AppShortcut(intent: SetThemeIntent(), phrases: ["Change \(.applicationName) theme", "Set \(.applicationName) theme"],
                     shortTitle: "Set Theme", systemImageName: "paintpalette")
+        AppShortcut(intent: NextThemeIntent(), phrases: ["Next \(.applicationName) theme"],
+                    shortTitle: "Next Theme", systemImageName: "forward.fill")
+        AppShortcut(intent: RandomThemeIntent(), phrases: ["Random \(.applicationName) theme", "Surprise me with \(.applicationName)"],
+                    shortTitle: "Random Theme", systemImageName: "dice.fill")
+        AppShortcut(intent: ThemeOfTheDayIntent(), phrases: ["\(.applicationName) theme of the day"],
+                    shortTitle: "Theme of the Day", systemImageName: "calendar")
+        AppShortcut(intent: TimeOfDayThemeIntent(), phrases: ["\(.applicationName) time of day theme"],
+                    shortTitle: "Time of Day Theme", systemImageName: "clock.fill")
     }
 }
