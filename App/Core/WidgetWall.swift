@@ -130,8 +130,8 @@ struct WidgetWall: View {
 
     @ViewBuilder
     private var tileBackground: some View {
-        if let img = Cutouts.image(theme, 2) {
-            Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
+        if let tile = ArtTileImage(theme: theme) {
+            tile
         } else {
             ThemeArt(theme: theme, variant: 2)
         }

@@ -156,7 +156,7 @@ struct ApplyAllSheet: View {
                         if !flow.started { setupOptions(t) }
                         stepsCard(t)
                         if flow.allFinished { automationsCard(t) }
-                        Text("Remove Plugd icons any time: Settings > General > VPN & Device Management.")
+                        Text(IconProfileHelp.removePack)
                             .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
                     .foregroundStyle(t.ink)
@@ -326,7 +326,7 @@ struct ApplyAllSheet: View {
             if choices.autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
             return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
         case .widgets:
-            return "Apple only lets you place widgets by hand. About 30 seconds."
+            return "Add widgets manually from the iPhone Home Screen."
         }
     }
 
@@ -339,7 +339,7 @@ struct ApplyAllSheet: View {
         if s != .theme && (st.isNeedsYou || st.isFailed) {
             HStack(spacing: 16) {
                 if s == .icons && flow.installerOpened { link("Open installer again", t) { openInstaller() } }
-                if s == .icons && !flow.installerOpened { link("No-prompt icons instead", t) { openGuide(.icons) } }
+                if s == .icons && !flow.installerOpened { link("Use Shortcuts instead", t) { openGuide(.icons) } }
                 if s == .wallpaper && !choices.autoWall { link("Set it for me next time", t) { openGuide(.wallpaper) } }
                 if s == .wallpaper && st.isFailed { link("Open Settings", t) { openSettings() } }
                 if s == .widgets && flow.widgetGuideSeen { link("Show me again", t) { openGuide(.widgets) } }
@@ -429,7 +429,7 @@ struct ApplyAllSheet: View {
             return NextAction(title: "Open Settings", symbol: "gear", run: { openSettings() })
         case .icons:
             if flow.installerOpened {
-                return NextAction(title: "My icons are on", symbol: "checkmark.circle", run: {
+                return NextAction(title: "I installed the icons", symbol: "checkmark.circle", run: {
                     mark(.icons, .done("You confirmed that you installed the icon profile."))
                 })
             }
@@ -639,7 +639,7 @@ struct ApplyAllSheet: View {
 
     // MARK: - Words
 
-    static let iconsHow = "Safari asks to download a profile: tap Allow, then Close. Open Settings, tap Profile Downloaded at the top, then Install, your passcode, Install, Done. Apple asks because a profile adds icons to your Home Screen."
+    static let iconsHow = "Allow the profile download in your browser. " + IconProfileHelp.finishSetup
 
     static func wallHow(object: Bool) -> String {
         let base = "Hold the Lock Screen, tap +, then Photos. Pick the Plugd picture, tap Add, then Set as Wallpaper Pair."
@@ -648,9 +648,9 @@ struct ApplyAllSheet: View {
     }
 
     static func widgetsHow(_ t: PlugdTheme) -> String {
-        let names = HomeLayout.pick(for: t).widgetNames
-        let add = names.isEmpty ? "" : " To match the preview add \(list(names))."
-        return "Hold the Home Screen, tap Edit, then Add Widget, and search Plugd.\(add) Then hold each one, tap Edit Widget and pick \(t.name)."
+        let names = HomeLayout.pick(for: t).widgetGuideNames
+        let add = names.isEmpty ? "" : " For this preview, start with \(list(names))."
+        return "Hold the Home Screen, tap Edit, then Add Widget, and search Plugd.\(add) Hold each widget and tap Edit Widget. \(WidgetGuideSheet.themeHint(t))"
     }
 
     static func list(_ items: [String]) -> String {

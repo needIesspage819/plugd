@@ -315,6 +315,11 @@ struct IconsView: View {
 
 // MARK: - Export
 
+enum IconProfileHelp {
+    static let finishSetup = "Within 8 minutes, open Settings > Profile Downloaded, tap Install, and follow the prompts. If Profile Downloaded is missing, reopen the download."
+    static let removePack = "To remove an icon pack, open Settings > General > VPN & Device Management, select its Plugd profile, then remove it. Your real apps stay installed."
+}
+
 struct IconExportSheet: View {
     @EnvironmentObject var state: AppState
     @ObservedObject var store: IconStore
@@ -345,16 +350,16 @@ struct IconExportSheet: View {
                         .card(theme)
 
                         VStack(alignment: .leading, spacing: 14) {
-                            step(1, "Tap Install below. Safari opens and asks to download a profile. Tap Allow.")
-                            step(2, "Open Settings. Tap Profile Downloaded at the top, then Install.")
-                            step(3, "Your new icons land on the Home Screen. Hide the old ones in the App Library.")
+                            step(1, "Tap Open icon download below. In your browser, allow the profile download if asked.")
+                            step(2, IconProfileHelp.finishSetup)
+                            step(3, "The new shortcuts appear on your Home Screen. To hide an original app icon without deleting the app, choose Remove App > Remove from Home Screen.")
                         }
                         .card(theme)
 
                         Toggle(isOn: $fullScreen) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Open apps without Safari flash").foregroundStyle(theme.ink)
-                                Text("Beta. Turn off if an icon stops opening its app.").font(.footnote).foregroundStyle(theme.inkSoft)
+                                Text("Full-screen links (beta)").foregroundStyle(theme.ink)
+                                Text("Hides browser controls for web links. Turn it off if an icon stops opening its app.").font(.footnote).foregroundStyle(theme.inkSoft)
                             }
                         }
                         .tint(theme.accent)
@@ -367,14 +372,14 @@ struct IconExportSheet: View {
                         Button {
                             install()
                         } label: {
-                            Label(building ? "Building…" : "Install with Safari", systemImage: "safari.fill")
+                            Label(building ? "Preparing…" : "Open icon download", systemImage: "safari.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle(theme: theme))
                         .disabled(building)
 
                         if let fileURL {
                             ShareLink(item: fileURL) {
-                                Label("Save or AirDrop the file", systemImage: "square.and.arrow.up")
+                                Label("Save or AirDrop the profile", systemImage: "square.and.arrow.up")
                             }
                             .buttonStyle(SecondaryButtonStyle(theme: theme))
                         }
@@ -386,16 +391,16 @@ struct IconExportSheet: View {
 
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Hate the \"Open this app?\" box?").font(.headline).foregroundStyle(theme.ink)
-                            Text("iOS always asks for profile icons. Shortcuts icons open the app straight away, but each one is added by hand.")
+                            Text("Some profile icons ask before opening their app. You can use a Shortcut instead, one icon at a time.")
                                 .font(.footnote).foregroundStyle(theme.inkSoft)
-                            Button { showShortcutIcons = true } label: { Label("Make no-prompt icons", systemImage: "app.badge.checkmark") }
+                            Button { showShortcutIcons = true } label: { Label("Make Shortcut icons", systemImage: "app.badge.checkmark") }
                                 .buttonStyle(SecondaryButtonStyle(theme: theme))
                             Button { showWidgets = true } label: { Label("How to add the widgets", systemImage: "square.grid.2x2") }
                                 .buttonStyle(SecondaryButtonStyle(theme: theme))
                         }
                         .card(theme)
 
-                        Text("To remove these icons later: Settings > General > VPN & Device Management > Plugd profile > Remove. Your real apps stay.")
+                        Text("New icon packs can sit alongside older ones. " + IconProfileHelp.removePack)
                             .font(.footnote)
                             .foregroundStyle(theme.inkSoft)
                     }
@@ -445,25 +450,28 @@ struct IconExportSheet: View {
     private func install() {
         error = nil
         Haptics.tap(.medium)
+        if ProfileServer.isSimulator {
+            error = ProfileServer.simulatorNote
+            return
+        }
         guard let data = pack else {
             error = "Couldn't build the icons. Pick at least one app."
             return
         }
+        let retry = fileURL == nil ? "Try again." : "Try again, or save the profile."
         building = true
-        if ProfileServer.isSimulator {
-            building = false
-            error = ProfileServer.simulatorNote
-            return
-        }
         Task {
             guard let url = await ProfileServer.shared.serve(data) else {
                 building = false
-                error = "Couldn't start the installer. Tap again, or use Save or AirDrop the file instead."
+                error = "Couldn't start the download. " + retry
                 return
             }
-            building = false
-            Haptics.success()
-            openURL(url)
+            openURL(url) { opened in
+                building = false
+                if !opened {
+                    error = "Your browser didn’t open the download. " + retry
+                }
+            }
         }
     }
 }

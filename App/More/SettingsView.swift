@@ -79,7 +79,7 @@ struct SettingsView: View {
                                 SettingDivider(theme: t)
                                 help(t, "A shortcut icon opens Shortcuts first?", "Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.")
                                 SettingDivider(theme: t)
-                                help(t, "App stops opening after 7 days", "Free Apple IDs sign apps for 7 days. Plug into your PC and press Start in Sideloadly again. Your themes stay.")
+                                help(t, "App stops opening after signing expires?", "If you used Sideloadly, reinstall over Plugd with the same Apple Account and bundle ID. Don’t delete it just to renew; deleting the app can remove local data.")
                             }
                         }
 
@@ -378,8 +378,8 @@ struct WidgetGallery: View {
                 if Cutouts.image(theme, 10) != nil { tile("Habit jar", 158) { PowerJarFace(theme: theme, level: 3.0 / 8, label: "3/8", symbol: "drop.fill") } }
                 if Cutouts.image(theme, 4) != nil || Cutouts.image(theme, 3) != nil { tile("Shelf", 338) { ShelfFace(theme: theme) } }
                 if Cutouts.image(theme, 1) != nil { tile("Power Object", 158) { ObjectBatteryFace(theme: theme, level: 0.64, charging: true) } }
-                if let img = Cutouts.image(theme, 2) {
-                    tile("Art tile", 338) { Image(uiImage: img).resizable().scaledToFill().padding(-16) }
+                if let artTile = ArtTileImage(theme: theme) {
+                    tile("Art tile", 338) { artTile.padding(-16) }
                 }
                 tile("Lock Screen", 338, dark: true) { ChargeLockFace(theme: theme.forcedDark, state: state) }
             }

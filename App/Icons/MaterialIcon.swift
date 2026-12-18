@@ -153,6 +153,7 @@ enum IconLooks {
         case "signalCoast": return L(plate: .gradient(t.c2, t.c1), fill: .solid, tints: [t.glyph], edge: .thin(t.accent.opacity(0.34)), corner: 0.24)
         case "lastTram": return L(plate: .gradient(t.c2, t.c0), fill: .solid, tints: [t.glyph], edge: .thin(t.c3.opacity(0.56)), corner: 0.25)
         case "citrusHour": return L(plate: .gradient(t.c0, t.c1), fill: .solid, tints: [t.glyph], edge: .thin(t.c2.opacity(0.8)), corner: 0.31)
+        case "soundings": return L(plate: .paper(c1), fill: .solid, tints: [t.glyph], edge: .thin(t.accent.opacity(0.4)), corner: 0.22)
         // Holiday
         case "northPole": return L(plate: .velvet(Color(hex: "6E0B16")), fill: .lights(fairy), tints: [], edge: .gold, corner: 0.24, scale: 0.7)
         case "candyCane": return L(plate: .velvet(Color(hex: "0F3D2A")), fill: .candy, tints: [], edge: .thin(.white.opacity(0.85)), corner: 0.3, scale: 0.64)

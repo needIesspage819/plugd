@@ -730,6 +730,7 @@ enum LockClock {
     private static let ink: [String: String] = [
         "kilnCourt": "4A302B",
         "citrusHour": "1D2513",
+        "soundings": "101517",
         "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
         "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
         "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
@@ -753,6 +754,19 @@ enum LockClock {
         guard tinted(t, wallpaperVariant: wallpaperVariant), let hex = ink[t.id] else { return .white }
         return Color(hex: hex)
     }
+    /// The clock sits lower than the date and can be over very different art. Only change
+    /// the date on primary wallpapers where the original paired ink disappears.
+    static func dateColor(_ t: PlugdTheme, wallpaperVariant: Int? = 0) -> Color {
+        if wallpaperVariant == 0, let photo = t.wallPhotos.first {
+            switch photo {
+            case "b:alpine": return Color(hex: "162A42")
+            case "b:catppuccinLatte", "b:monoNoir": return .white
+            default: break
+            }
+        }
+        return color(t, wallpaperVariant: wallpaperVariant ?? 0)
+    }
+
     /// Each font gets its own clock weight, so themes don't all share one bold clock.
     static func weight(_ t: PlugdTheme) -> Font.Weight {
         switch t.font {

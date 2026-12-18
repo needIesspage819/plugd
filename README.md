@@ -25,13 +25,18 @@ Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone runnin
 
 Every stock theme has its own icon look: real app logos in the theme's material (gold, neon, fairy lights, candy stripes, pixel blocks, comic, ice and more), its own photo widgets and its own home layout.
 
-Icons tab > pick apps > **Build icon pack** > **Install with Safari** > Settings > **Profile Downloaded** > Install. Move the real apps to the App Library. Remove them all at once in Settings > General > VPN & Device Management.
+In **Icons**, pick apps and build the pack, then choose **Open icon download**. Allow the download in your browser. Within 8 minutes, go to **Settings > Profile Downloaded**, tap **Install**, and follow the prompts. If the row is missing, reopen the download. [Apple's profile installation guide](https://support.apple.com/en-us/102400) explains the time limit and device restrictions.
+
+The pack adds shortcuts, not replacement apps. Use **Remove from Home Screen**, not **Delete App**, if you want to keep the original in App Library. To remove a previous pack, open **Settings > General > VPN & Device Management**, select its **Plugd** icon profile, and remove that profile. Your apps and their data stay installed.
 
 ## Automations (Shortcuts)
 
-- **Charging screen on plug-in:** Automation > Charger > Is Connected > Run Immediately > *Show Charging Screen*.
-- **Charging wallpaper:** same trigger > *Get Wallpaper (Charging)* > *Set Wallpaper*. Second automation for Is Disconnected with Normal.
-- **Theme schedule:** Time of Day > *Set Plugd Theme*.
+In Shortcuts, [create a personal automation](https://support.apple.com/guide/shortcuts/create-a-new-personal-automation-apdfbdbd7123/9.0/ios/26). Choose the trigger, select **Run Immediately**, tap **Next**, then start with a blank automation to add actions. If you already have an automation for that trigger, you can edit it instead.
+
+- **Charging screen only:** **Charger → Is Connected**, then **Show Charging Screen** (under Plugd). If you also swap wallpaper, add **Show Charging Screen** last. Test while your iPhone is unlocked; this opens Plugd rather than changing the Lock Screen.
+- **Charging wallpaper:** **Charger → Is Connected**, add **Plugd Plugged In**, then **Set Wallpaper** using its image. For **Is Disconnected**, use **Plugd Unplugged**, then **Set Wallpaper** using that image. Turn off **Show Preview** in both wallpaper actions. Leave the timer options on if you also want the Lock Screen charge timer.
+- **Charge timer only:** Use Plugd’s **Start Charge Timer** on **Is Connected** and **End Charge Timer** on **Is Disconnected**. No wallpaper action needed.
+- **Theme schedule:** **Time of Day**, then **Set Plugd Theme**. This changes the in-app theme. Add **Set Wallpaper** using the returned image if you want the phone wallpaper to change too.
 
 ## Share a theme
 

@@ -295,36 +295,48 @@ struct HomeLayout {
         "tokyoNeon": 4, "brainrot": 3, "blockBuilder": 5, "heroSplash": 3, "milkyWay": 2, "goldRush": 0, "auraFarm": 5,
     ]
 
-    /// The Plugd widget names to add to match this layout, in order.
-    var widgetNames: [String] {
-        slots.map { s in
-            switch s.widget {
-            case .acc(let a):
-                switch a {
-                case .window: return "Weather window"
-                case .weatherWide: return "Weather window (wide)"
-                case .tv: return "Retro TV"
-                case .globe: return "Snow globe"
-                case .jar: return "Power jar"
-                case .checklist: return "Checklist"
-                case .camera: return "Instant camera"
-                case .note: return "Sticky note"
-                case .alarm: return "Alarm clock"
-                case .record: return "Record player"
-                case .garland: return "Photo garland"
-                case .neon: return "Neon sign"
-                case .lava: return "Lava lamp"
-                case .advent: return "Advent calendar"
-                case .handheld: return "Handheld"
-                case .fish: return "Fish tank"
-                case .plant: return "Plant"
-                case .candle: return "Candle battery"
-                }
-            case .object: return "Sticker"
-            case .tile: return "Art tile"
-            case .battery: return "Battery"
-            default: return "Theme art"
+    /// Exact gallery names with the iOS size matching each sample slot.
+    var widgetGuideNames: [String] {
+        slots.map { slot in
+            let size = slot.h == 4 ? "Large" : slot.w == 4 ? "Medium" : "Small"
+            return "\(galleryWidgetName(for: slot)) (\(size))"
+        }
+    }
+
+    var usesSecondLookSticker: Bool {
+        slots.contains { slot in
+            if case .object(3) = slot.widget { return true }
+            return false
+        }
+    }
+
+    private func galleryWidgetName(for slot: Slot) -> String {
+        switch slot.widget {
+        case .acc(let a):
+            switch a {
+            case .window, .weatherWide: return "Weather window"
+            case .tv: return "Retro TV"
+            case .globe: return "Snow globe"
+            case .jar: return "Power jar"
+            case .checklist: return "Checklist"
+            case .camera: return "Instant camera"
+            case .note: return "Sticky note"
+            case .alarm: return "Alarm clock"
+            case .record: return "Record player"
+            case .garland: return "Photo garland"
+            case .neon: return "Neon sign"
+            case .lava: return "Lava lamp"
+            case .advent: return "Advent calendar"
+            case .handheld: return "Handheld"
+            case .fish: return "Fish tank"
+            case .plant: return "Plant"
+            case .candle: return "Candle battery"
             }
+        case .object: return "Sticker"
+        case .tile: return "Art tile"
+        case .battery: return "Battery"
+        case .photoDate where slot.w == 2: return "Date"
+        default: return "Theme art"
         }
     }
 
@@ -385,13 +397,8 @@ struct HomeWidgetView: View {
                 case .acc:
                     pic(0)
                 case .tile:
-                    if theme.objectSource.id == "kilnCourt", let img = Cutouts.trimmed(theme, 2) {
-                        // Keep the whole portrait-shaped vessel inside the wide frame.
-                        Image(uiImage: img).resizable().scaledToFit()
-                            .padding(m * 0.08)
-                            .frame(width: w, height: h)
-                    } else if let img = Cutouts.image(theme, 2) {
-                        Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
+                    if let tile = ArtTileImage(theme: theme) {
+                        tile.frame(width: w, height: h).clipped()
                     } else { pic(0) }
                 case .photoClock(let n):
                     ZStack(alignment: .bottomLeading) {
@@ -535,7 +542,7 @@ struct HomeScreenMock: View {
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
                     if i < apps.count {
-                        appCell(apps[i], icon: icon, row: c.1)
+                        appCell(apps[i], icon: icon, row: c.1, column: c.0)
                             .frame(width: colW)
                             .offset(x: pad + CGFloat(c.0) * colW, y: top + CGFloat(c.1) * rowH)
                     }
@@ -560,23 +567,33 @@ struct HomeScreenMock: View {
         return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
-    // Use dark ink on the brightest rows of these two curated wallpapers.
-    private func previewLabelInk(row: Int) -> Color? {
+    // Keep dark ink to measured bright cells on these specific built-in wallpapers.
+    private func previewLabelInk(row: Int, column: Int) -> Color? {
         switch theme.wallPhotos.first {
+        case .some("b:soundings") where row < 2:
+            return Color(hex: "101517")
         case .some("b:citrusHour") where row < 2 || row == 4:
             return Color(hex: "1D2513")
         case .some("b:kilnCourt") where row < 2:
             return Color(hex: "3D2926")
+        case .some("b:paperWhite") where ((row < 2 || row == 5) && column >= 2)
+                                          || ((row == 2 || row == 3) && column < 2),
+             .some("b:candyPop") where row < 4 && column < 2,
+             .some("b:arctic") where (row < 2 && column >= 2) || row == 2
+                                      || ((row == 3 || row == 4) && column < 2),
+             .some("b:lavaLamp") where (row == 2 && column == 3) || (row == 3 && column >= 1):
+            return Color(hex: "192124")
         default:
             return nil
         }
     }
 
-    private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int) -> some View {
+    private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int, column: Int) -> some View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                let lightWallInk = previewLabelInk(row: row)
+                let lightWallInk = previewLabelInk(row: row, column: column)
+                let chartLabel = theme.wallPhotos.first == "b:soundings" && row >= 4
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
                     .foregroundStyle(lightWallInk ?? .white)
@@ -586,6 +603,13 @@ struct HomeScreenMock: View {
                             radius: icon * 0.1)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
+                    .padding(.horizontal, chartLabel ? 3 : 0)
+                    .padding(.vertical, chartLabel ? 1 : 0)
+                    .background {
+                        if chartLabel {
+                            Capsule().fill(Color(hex: "192124").opacity(0.88))
+                        }
+                    }
             }
         }
     }
@@ -596,8 +620,8 @@ struct HomeScreenMock: View {
 struct LockScreenMock: View {
     let theme: PlugdTheme
     var showActivity = true
-    var wallpaperVariant = 0
-    private var clock: Color { LockClock.color(theme, wallpaperVariant: wallpaperVariant) }
+    var wallpaperVariant: Int? = 0
+    private var clock: Color { LockClock.color(theme, wallpaperVariant: wallpaperVariant ?? 0) }
 
     var body: some View {
         GeometryReader { g in
@@ -611,11 +635,11 @@ struct LockScreenMock: View {
                     Spacer().frame(height: h * 0.08)
                     Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
                         .font(.system(size: w * 0.05, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(clock.opacity(0.9))
+                        .foregroundStyle(LockClock.dateColor(theme, wallpaperVariant: wallpaperVariant).opacity(0.9))
                     Text(MockClock.time())
                         .font(.system(size: w * 0.26, weight: LockClock.weight(theme), design: theme.fontDesign))
                         .foregroundStyle(clock)
-                        .shadow(color: LockClock.tinted(theme, wallpaperVariant: wallpaperVariant) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
+                        .shadow(color: LockClock.tinted(theme, wallpaperVariant: wallpaperVariant ?? 0) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if showActivity { widgets(w).padding(.top, w * 0.01) }

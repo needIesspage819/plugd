@@ -26,6 +26,7 @@ struct HomeView: View {
     @ObservedObject var battery = BatteryMonitor.shared
     @ObservedObject var icons = IconStore.shared
     @State private var showSettings = false
+    @State private var showSigningHelp = false
     @State private var seasonOpen: PlugdTheme?
     @State private var photoMaker = false
     @State private var studio = false
@@ -79,6 +80,9 @@ struct HomeView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
+            .sheet(isPresented: $showSigningHelp) {
+                if let expiry = ProvisionInfo.expiry { SigningHelpSheet(expiry: expiry) }
+            }
             .sheet(isPresented: $photoMaker) { PhotoThemeMaker().environmentObject(app) }
             .sheet(isPresented: $mixer) { ThemeMixerSheet(start: t).environmentObject(app) }
             .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: t).environmentObject(app) }
@@ -225,8 +229,15 @@ struct HomeView: View {
             .buttonStyle(PressStyle())
             .accessibilityLabel("Battery \(power)")
             if let days {
-                Label(warn ? "Re-sign now" : "\(days)d to re-sign", systemImage: "signature")
-                    .foregroundStyle(signTint)
+                Button { showSigningHelp = true } label: {
+                    Label(warn ? "Re-sign now" : "\(days)d to re-sign", systemImage: "info.circle")
+                        .foregroundStyle(signTint)
+                        .hitTarget()
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel(warn ? "Renew Plugd signing" : "Plugd signing, \(days) days left")
+                .accessibilityHint("Shows the expiration date and how to renew on your computer")
+                .accessibilityIdentifier("home-signing-help")
             }
         }
         .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
@@ -397,5 +408,36 @@ struct HomeView: View {
     private func shuffle() {
         let pool = app.allThemes.filter { $0.id != app.themeID }
         if let pick = pool.randomElement() { Haptics.success(); app.apply(pick) }
+    }
+}
+
+private struct SigningHelpSheet: View {
+    let expiry: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Signed until") {
+                    Text(expiry.formatted(date: .abbreviated, time: .shortened))
+                        .font(.headline)
+                        .accessibilityIdentifier("signing-expiry-date")
+                    Text("This date is for Plugd’s app signing, not your themes. iOS may stop opening Plugd after this date until you renew it.")
+                }
+                Section("Renew on Windows") {
+                    Text("If you installed with Sideloadly, connect your iPhone to your PC with USB and load Plugd.ipa in Sideloadly.")
+                    Text("Select your iPhone. Use the same Apple Account and bundle ID you used to install Plugd, then press Start.")
+                    Text("Install over the existing copy. Don’t delete Plugd: that can remove your saved themes and settings.")
+                }
+                Section("Already use Wi-Fi refresh?") {
+                    Text("Keep your PC awake with the Sideloadly background helper running and both devices on the same network. Use USB if Wi-Fi refresh isn’t working.")
+                }
+            }
+            .navigationTitle("App signing")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
     }
 }

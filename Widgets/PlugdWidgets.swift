@@ -208,8 +208,8 @@ struct TileWidget: Widget {
         AppIntentConfiguration(kind: "PlugdTile", intent: ThemeWidgetIntent.self, provider: PlugdProvider()) { e in
             TileFace(theme: e.theme)
                 .containerBackground(for: .widget) {
-                    if let img = Cutouts.image(e.theme, 2) {
-                        Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
+                    if let tile = ArtTileImage(theme: e.theme) {
+                        tile
                     } else {
                         ThemeArt(theme: e.theme, variant: 2)
                     }
@@ -231,8 +231,8 @@ struct TileFace: View {
     var body: some View {
         if mode == .fullColor && showsBackground {
             Color.clear
-        } else if let img = Cutouts.image(theme, 2) {
-            Image(uiImage: img).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFill()
+        } else if let tile = ArtTileImage(theme: theme) {
+            tile
         }
     }
 }

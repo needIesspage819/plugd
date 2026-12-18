@@ -8,6 +8,7 @@ struct ChargeAnimation: View {
     var compact = false
     /// Low Power Mode: 30 fps instead of 60.
     var lowPower = false
+    var liftDarkDigitStops = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: (compact || lowPower) ? 1 / 30 : 1 / 60)) { tl in
@@ -16,7 +17,7 @@ struct ChargeAnimation: View {
             case .liquid: LiquidCharge(theme: theme, level: level, t: t)
             case .orb: OrbCharge(theme: theme, level: level, t: t)
             case .rings: RingsCharge(theme: theme, level: level, t: t)
-            case .digits: DigitsCharge(theme: theme, level: level, t: t)
+            case .digits: DigitsCharge(theme: theme, level: level, t: t, liftDarkStops: liftDarkDigitStops)
             case .bars: BarsCharge(theme: theme, level: level, t: t)
             case .object: ObjectCharge(theme: theme, level: level, t: t)
             case .develop: DevelopCharge(theme: theme, level: level, t: t)
@@ -260,6 +261,13 @@ private struct RingsCharge: View {
 /// Huge gradient number with a moving sheen.
 private struct DigitsCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
+    let liftDarkStops: Bool
+
+    private func ink(_ color: Color) -> Color {
+        // An ink-colored palette stop can disappear against the full-screen digits' dark scrim.
+        liftDarkStops && color.luminance < 0.52 ? color.mix(with: .white, by: 0.55) : color
+    }
+
     var body: some View {
         GeometryReader { g in
             let sheen = (t * 0.35).truncatingRemainder(dividingBy: 1)
@@ -268,7 +276,7 @@ private struct DigitsCharge: View {
                 .monospacedDigit()
                 .minimumScaleFactor(0.3)
                 .lineLimit(1)
-                .foregroundStyle(LinearGradient(colors: [theme.c2, theme.accent], startPoint: .bottom, endPoint: .top))
+                .foregroundStyle(LinearGradient(colors: [ink(theme.c2), ink(theme.accent)], startPoint: .bottom, endPoint: .top))
                 .overlay {
                     LinearGradient(stops: [.init(color: .clear, location: max(0, sheen - 0.15)),
                                            .init(color: .white.opacity(0.7), location: sheen),

@@ -6,8 +6,13 @@ struct ChargingScreenView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject var battery = BatteryMonitor.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showChrome = true
 
+    // An unobtrusive nightstand view must not hide its only explicit exit from assistive input.
+    private var keepsCloseVisible: Bool { voiceOver || switchControl || typeSize.isAccessibilitySize }
     private var full: Bool { battery.isCharging && (battery.isFull || battery.level >= 0.995) }
 
     var body: some View {
@@ -32,7 +37,7 @@ struct ChargingScreenView: View {
             .animation(.smooth, value: battery.level)
             .animation(.smooth(duration: 0.8), value: battery.isCharging)
 
-            if showChrome {
+            if showChrome || keepsCloseVisible {
                 VStack {
                     HStack {
                         Spacer()
@@ -43,6 +48,7 @@ struct ChargingScreenView: View {
                                 .hitTarget()
                         }
                         .accessibilityLabel("Close")
+                        .accessibilityIdentifier("charging-close")
                     }
                     Spacer()
                 }
@@ -52,10 +58,20 @@ struct ChargingScreenView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .onTapGesture { withAnimation { showChrome.toggle() } }
+        .onTapGesture {
+            guard !keepsCloseVisible else { return }
+            withAnimation { showChrome.toggle() }
+        }
+        .accessibilityAction(.escape) { dismiss() }
+        .task(id: keepsCloseVisible) {
+            showChrome = true
+            guard !keepsCloseVisible else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation { showChrome = false }
+        }
         .onAppear {
             if app.keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
-            Task { try? await Task.sleep(for: .seconds(3)); withAnimation { showChrome = false } }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: battery.isCharging) { was, now in
@@ -87,11 +103,7 @@ struct ChargingScreenView: View {
             .padding(.top, 36)
 
             Spacer(minLength: 8)
-            ChargeAnimation(style: style, theme: t, level: battery.level, lowPower: battery.lowPower)
-                .frame(maxWidth: style == .aurora ? CGFloat.infinity : 250)
-                .frame(height: (style == .liquid || style == .develop) ? 300 : 260)
-                .saturation(battery.isCharging ? 1 : 0.3)
-                .opacity(battery.isCharging ? 1 : 0.7)
+            chargeGraphic(t, style: style, percent: pct)
             Spacer(minLength: 8)
 
             VStack(spacing: 8) {
@@ -126,6 +138,30 @@ struct ChargingScreenView: View {
                 }
             }
             .padding(.bottom, 36)
+        }
+    }
+
+    @ViewBuilder private func chargeGraphic(_ t: PlugdTheme, style: ChargeStyle, percent: Int) -> some View {
+        let graphic = ChargeAnimation(style: style, theme: t, level: battery.level, lowPower: battery.lowPower,
+                                      liftDarkDigitStops: style == .digits)
+            .frame(maxWidth: style == .aurora ? CGFloat.infinity : 250)
+            .frame(height: (style == .liquid || style == .develop) ? 300 : 260)
+            .saturation(battery.isCharging ? 1 : 0.3)
+            .opacity(battery.isCharging ? 1 : 0.7)
+
+        if style == .digits {
+            // Only Big Digits uses the animation as the sole visible battery readout.
+            ZStack { graphic }
+                .background {
+                    RadialGradient(colors: [.black.opacity(0.70), .clear], center: .center,
+                                   startRadius: 95, endRadius: 165)
+                        .frame(width: 330, height: 330)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Battery level")
+                .accessibilityValue("\(percent) percent")
+        } else {
+            graphic
         }
     }
 
@@ -434,12 +470,10 @@ struct AutomationGuide: View {
     private var steps: [(String, String)] {
         switch kind {
         case .charging:
-            return [("info.circle", "iOS never lets an app open itself when you plug in, so a Shortcuts automation does it for Plugd."),
-                    ("bolt.fill", "Open Shortcuts, tap Automation, then +."),
-                    ("powerplug.fill", "Pick Charger, choose Is Connected, set Run Immediately."),
-                    ("app.badge", "Add Plugd › Plugged In (Lock Screen timer and charging wallpaper), then Set Wallpaper with Show Preview off. Add Plugd › Show Charging Screen at the end for the animation."),
-                    ("powerplug", "Make a second automation: Charger › Is Disconnected › Plugd › Unplugged, then Set Wallpaper."),
-                    ("checkmark.seal.fill", "Done. Plug in to test it. The Lock Screen countdown and bar move on their own; the % refreshes whenever Plugd runs.")]
+            return [("bolt.fill", "Open Shortcuts › Automation. Create a personal automation, or edit the Charger › Is Connected automation you already have."),
+                    ("powerplug.fill", "For a new automation, pick Charger › Is Connected › Run Immediately. Tap Next and start with a blank automation."),
+                    ("app.badge", "Search for Show Charging Screen under Plugd and add it. If this automation already has actions, add it last. Tap Done."),
+                    ("checkmark.seal.fill", "Plug in while your iPhone is unlocked to test. This opens Plugd, not a Lock Screen animation. You don’t need the wallpaper or timer actions.")]
         case .wallpaper:
             return [("bolt.fill", "Open Shortcuts › Automation › +, pick Charger › Is Connected › Run Immediately."),
                     ("photo.fill", "Add Plugd › Plugged In. Pick a Charging theme if you want a different look."),
