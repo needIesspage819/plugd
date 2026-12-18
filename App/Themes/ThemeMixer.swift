@@ -91,7 +91,7 @@ struct ThemeMixerSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 40)
 
-                TextField(autoName, text: $name)
+                TextField("Theme name", text: $name, prompt: Text(autoName).foregroundStyle(.white.opacity(0.72)))
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
