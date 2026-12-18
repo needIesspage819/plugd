@@ -86,7 +86,7 @@ struct ApplyProgress: Codable, Equatable {
     }
 }
 
-/// One tap does Plugd's part (theme, charging screen, Photos, icon installer), then each step Apple
+/// One tap prepares the theme, charging screen and Photos; opening the icon installer is a separate choice. Each step Apple
 /// keeps for the user is shown with what to tap and why. Progress survives leaving the app.
 struct ApplyAllSheet: View {
     @EnvironmentObject var app: AppState
@@ -160,7 +160,6 @@ struct ApplyAllSheet: View {
             switch AutoSetup.callback(n.object as? URL) {
             case .ok:
                 mark(.wallpaper, .done("Set on your Home and Lock Screen by your shortcut."))
-                if !flow.installerOpened { openInstaller() }
             case .error:
                 AutoSetup.shortcutReady = false
                 wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Check its name in Shortcuts.")
@@ -290,7 +289,7 @@ struct ApplyAllSheet: View {
             if parts.isEmpty { return "Nothing to save, your shortcut sets the wallpaper." }
             return "Saves \(Self.list(parts)) so you can pick them."
         case .icons:
-            return "Apple only adds many icons at once through a profile, so Safari opens and asks you to confirm."
+            return "Open the installer when you're ready. iOS asks you to review a profile before it adds the icons."
         case .wallpaper:
             if autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
             return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
@@ -368,7 +367,7 @@ struct ApplyAllSheet: View {
     }
 
     private var nextAction: NextAction {
-        if !flow.started { return NextAction(title: "Do it all", symbol: "wand.and.stars", run: { run() }) }
+        if !flow.started { return NextAction(title: "Start setup", symbol: "wand.and.stars", run: { run() }) }
         if flow.busy { return NextAction(title: "Working…", symbol: "hourglass", run: {}) }
         guard let s = next else { return NextAction(title: "Done", symbol: "checkmark", run: { dismiss() }) }
         if flow[s].isFailed { return NextAction(title: "Try again", symbol: "arrow.clockwise", run: { retry(s) }) }
@@ -383,7 +382,7 @@ struct ApplyAllSheet: View {
                     mark(.icons, .done("\(apps.count) icons on your Home Screen."))
                 })
             }
-            return NextAction(title: "Install icons", symbol: "square.grid.2x2", run: { openInstaller() })
+            return NextAction(title: "Open icon installer", symbol: "square.grid.2x2", run: { openInstaller() })
         case .wallpaper:
             return NextAction(title: "My wallpaper is on", symbol: "checkmark.circle", run: {
                 mark(.wallpaper, .done("Wallpaper set."))
@@ -436,11 +435,16 @@ struct ApplyAllSheet: View {
         if store.selectedApps.isEmpty { store.setPicked(apps.map(\.id), true) }
         AutoSetup.target(theme)
         mark(.theme, .done("Charging screen (\(theme.chargeStyle.label)), widgets and app colors are now \(theme.name)."))
+        if ProfileServer.isSimulator {
+            mark(.icons, .skipped(ProfileServer.simulatorNote))
+        } else {
+            mark(.icons, .needsYou("Open the icon installer when you're ready to continue in your browser."))
+        }
         mark(.widgets, .needsYou(Self.widgetsHow(theme)))
         if !autoWall { mark(.wallpaper, .needsYou(Self.wallHow(object: objectLock && hasObject))) }
         Task {
             await savePhotos()
-            if autoWall { runShortcut() } else { openInstaller() }
+            if autoWall { runShortcut() }
         }
     }
 
@@ -515,7 +519,7 @@ struct ApplyAllSheet: View {
         }
     }
 
-    /// The shortcut didn't set the wallpaper: save it to Photos, hand that step to the user, carry on to the icons.
+    /// The shortcut didn't set the wallpaper: save it to Photos and hand that step to the user.
     private func wallFallback(_ why: String) {
         mark(.wallpaper, .working("Saving the wallpaper to Photos instead…"))
         Task {
@@ -524,7 +528,6 @@ struct ApplyAllSheet: View {
             if allowed { ok = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
             let saved = ok ? " The wallpaper is in Photos instead." : ""
             mark(.wallpaper, .needsYou(why + saved + " " + Self.wallHow(object: objectLock && hasObject)))
-            if !flow.installerOpened { openInstaller() }
         }
     }
 
@@ -533,6 +536,7 @@ struct ApplyAllSheet: View {
             mark(.icons, .skipped(ProfileServer.simulatorNote))
             return
         }
+        flow.installerOpened = false
         mark(.icons, .working("Building \(apps.count) icons…"))
         Task {
             guard let data = await IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false) else {
@@ -543,9 +547,14 @@ struct ApplyAllSheet: View {
                 mark(.icons, .failed("Couldn't start the installer on this phone."))
                 return
             }
-            flow.installerOpened = true
-            mark(.icons, .needsYou(Self.iconsHow))
-            openURL(url)
+            openURL(url) { opened in
+                flow.installerOpened = opened
+                if opened {
+                    mark(.icons, .needsYou(Self.iconsHow))
+                } else {
+                    mark(.icons, .failed("Your browser didn’t open the installer. Tap Try again or Skip."))
+                }
+            }
         }
     }
 
