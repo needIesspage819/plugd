@@ -1,0 +1,71 @@
+name: Plugd Wave 2 visual and accessibility QA
+on:
+  push:
+    branches: [dot/qa-plugd-wave2-visual]
+permissions:
+  contents: read
+jobs:
+  mini:
+    runs-on: macos-26
+    timeout-minutes: 48
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare exact candidate and shared 12 mini fixture
+        run: |
+          set -euo pipefail
+          PRODUCT_SHA=2a900d1ac1bb459369035c2f65b4f5d41f6a2952
+          HARNESS_SHA=49db31f94b9d00d0c6271470ddd31a37b08676d3
+          git fetch --no-tags --depth=1 origin "$PRODUCT_SHA" "$HARNESS_SHA"
+          git checkout --detach "$PRODUCT_SHA"
+          git checkout "$HARNESS_SHA" -- qa-apply.yml QA/ApplyUITests/PlugdAccessibilityTests.swift tools/run-qa-12mini-accessibility.sh
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          mkdir -p evidence
+          printf '%s\n' "$PRODUCT_SHA" > evidence/product-commit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/run-qa-12mini-accessibility.sh')
+          check='exit "$status"\n'
+          payload=r'''
+          xcrun simctl ui "$DEV" content_size large
+          mkdir -p "$out/shots"
+          # All captures reuse the app that passed build-for-testing above, no released artifact.
+          xcrun simctl install "$DEV" "$bundle"
+          for f in soundings.jpg soundings_1.jpg soundings_w1.jpg soundings_w2.jpg soundings_w3.jpg; do cmp "Resources/Photos/$f" "$bundle/Photos/$f"; done
+          for f in soundings_c1.webp soundings_c2.webp; do cmp "Resources/Cutouts/$f" "$bundle/Cutouts/$f"; done
+          shoot() {
+              xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
+              xcrun simctl launch "$DEV" com.plugd.app -snapshot "$1" -snapTheme "$2" -plugd.chargeStyle "$3"
+              sleep 12
+              xcrun simctl io "$DEV" screenshot "$out/shots/$1-$2.png"
+          }
+          shoot preview-home soundings orbit
+          shoot preview-lock soundings orbit
+          shoot preview-lock-alt soundings orbit
+          shoot charging soundings orbit
+          shoot widget-wall-4 kilnCourt glass
+          shoot widget-wall-4 lastTram glass
+          shoot charging espresso digits
+          shoot charging paperWhite digits
+          shoot preview-lock monoNoir digits
+          shoot preview-lock alpine rings
+          shoot preview-lock catppuccinLatte orb
+          '''
+          src=p.read_text()
+          assert src.count(check)==1
+          p.write_text(src.replace(check,payload+'\n'+check))
+          PY
+      - name: Check charging exit and signing help at normal and accessibility sizes; capture selected visuals
+        run: bash tools/run-qa-12mini-accessibility.sh 2a900d1ac1bb459369035c2f65b4f5d41f6a2952 "$PWD/evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wave2-visual-and-accessibility-evidence
+          path: |
+            evidence/*.log
+            evidence/*.json
+            evidence/*.txt
+            evidence/shots
+            evidence/*-attachments
+          if-no-files-found: error
