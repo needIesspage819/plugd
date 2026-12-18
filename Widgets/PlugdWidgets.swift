@@ -44,11 +44,9 @@ struct PlugdProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ThemeWidgetIntent, in context: Context) async -> Timeline<PlugdEntry> {
-        let now = Date()
-        // One entry a minute so clock faces stay right (hands move each minute).
-        let start = Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now
-        let entries = (0..<60).map { i in entry(configuration, date: start.addingTimeInterval(Double(i) * 60), preview: false) }
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600)))
+        // One entry a minute so the time stays right; a fresh battery read every half hour.
+        let entries = minuteMarks(30).map { entry(configuration, date: $0, preview: false) }
+        return Timeline(entries: entries, policy: .atEnd)
     }
 
     private func entry(_ c: ThemeWidgetIntent, date: Date, preview: Bool) -> PlugdEntry {

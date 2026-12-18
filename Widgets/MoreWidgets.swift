@@ -133,10 +133,7 @@ struct ClockProvider: AppIntentTimelineProvider {
     }
     func timeline(for c: ThemeWidgetIntent, in context: Context) async -> Timeline<ClockEntry> {
         let t = c.theme?.theme ?? ThemeEntity.current
-        let cal = Calendar.current
-        let start = cal.date(bySetting: .second, value: 0, of: .now) ?? .now
-        let minute0 = start > .now ? start.addingTimeInterval(-60) : start
-        let entries = (0..<60).map { ClockEntry(date: minute0.addingTimeInterval(Double($0) * 60), theme: t) }
+        let entries = minuteMarks().map { ClockEntry(date: $0, theme: t) }
         return Timeline(entries: entries, policy: .atEnd)
     }
 }
@@ -686,7 +683,7 @@ struct ShelfWallWidget: Widget {
 /// A neon tube clock on the theme's own wall. Tap to change the tube colour.
 struct NeonSignWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "PlugdNeonSign", intent: StickerIntent.self, provider: HourStickerProvider()) { e in
+        AppIntentConfiguration(kind: "PlugdNeonSign", intent: StickerIntent.self, provider: MinuteStickerProvider()) { e in
             Button(intent: TapIntent(kind: "neon")) {
                 NeonSignFace(theme: e.theme, date: e.date, taps: TapStore.count("neon"))
             }
