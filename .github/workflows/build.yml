@@ -169,6 +169,8 @@ jobs:
           shoot theme-sections northPole 6
           shoot icons northPole
           shoot walls borealis
+          shoot icons-home tokyoNeon
+          shoot wall-detail borealis
           shoot photo-icons neonVolt 7
           if git log -1 --pretty=%B | grep -q '\[allshots\]'; then
             for t in $(ls Resources/Photos/*.jpg | xargs -n1 basename | sed 's/\.jpg$//' | grep -v _ | sort -u); do

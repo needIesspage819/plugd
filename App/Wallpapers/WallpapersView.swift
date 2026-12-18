@@ -40,11 +40,24 @@ enum WallpaperMaker {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(WallSpec.self, from: data)
     }
+    static func decode(_ data: Data?) -> WallSpec? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(WallSpec.self, from: data)
+    }
     static func store(_ spec: WallSpec, key: String) {
         if let data = try? JSONEncoder().encode(spec) { UserDefaults.standard.set(data, forKey: key) }
     }
     static let normalKey = "plugd.wall.normal"
     static let chargingKey = "plugd.wall.charging"
+}
+
+/// The two wallpapers Shortcuts switches between.
+enum WallSlot: String, Identifiable {
+    case normal, charging
+    var id: String { rawValue }
+    var key: String { self == .normal ? WallpaperMaker.normalKey : WallpaperMaker.chargingKey }
+    var title: String { self == .normal ? "Normal" : "Charging" }
+    var symbol: String { self == .normal ? "iphone" : "bolt.fill" }
 }
 
 struct WallpapersView: View {
@@ -55,6 +68,10 @@ struct WallpapersView: View {
     @State private var showGuide = false
     @State private var openLive: LiveScene?
     @State private var showStudio = false
+    @State private var pickSlot: WallSlot?
+    // Same keys as WallpaperMaker.normalKey / chargingKey; read here so the pair card updates when they change.
+    @AppStorage("plugd.wall.normal") private var normalData: Data?
+    @AppStorage("plugd.wall.charging") private var chargingData: Data?
 
     private var theme: PlugdTheme { state.theme }
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -74,7 +91,7 @@ struct WallpapersView: View {
             }
             if style == nil, !showAllThemes, Cutouts.image(t, 1) != nil {
                 out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectLock))
-                    out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectDepth))
+                out.append(WallSpec(themeID: t.id, style: t.wallStyle, variant: ThemeArt.objectDepth))
             }
             let styles = style.map { [$0] } ?? WallStyle.allCases
             for s in styles {
@@ -104,11 +121,17 @@ struct WallpapersView: View {
                                 }
                             }
                         }
+                        hero
                         studioCard
                         LiveRow(open: $openLive)
                         chargingSwitchCard
+                        if specs.count > Self.heroCount {
+                            Text("More wallpapers")
+                                .font(.system(size: 17, weight: .bold, design: theme.fontDesign))
+                                .foregroundStyle(theme.ink)
+                        }
                         LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(specs) { spec in
+                            ForEach(Array(specs.dropFirst(Self.heroCount))) { spec in
                                 Button { Haptics.tap(); open = spec } label: { WallTile(spec: spec) }
                                     .buttonStyle(PressStyle())
                             }
@@ -122,6 +145,7 @@ struct WallpapersView: View {
             .fullScreenCover(item: $open) { spec in WallpaperDetail(spec: spec).environmentObject(state) }
             .fullScreenCover(item: $openLive) { s in LiveDetail(scene: s).environmentObject(state) }
             .sheet(isPresented: $showGuide) { AutomationGuide(kind: .wallpaper).environmentObject(state) }
+            .sheet(item: $pickSlot) { slot in WallPairPicker(slot: slot, specs: specs).environmentObject(state) }
             .fullScreenCover(isPresented: $showStudio) { ObjectStudio().environmentObject(state) }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
@@ -166,47 +190,134 @@ struct WallpapersView: View {
         .buttonStyle(PressStyle())
     }
 
-    private var chargingSwitchCard: some View {
-        let normal = WallpaperMaker.stored(WallpaperMaker.normalKey)
-        let charging = WallpaperMaker.stored(WallpaperMaker.chargingKey)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                IconBadge(theme: theme, symbol: "bolt.badge.clock.fill")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Wallpaper switch when charging")
-                        .font(.system(size: 16, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(theme.ink)
-                    Text("Pick one for normal and one for charging.")
-                        .font(.system(size: 13, design: theme.fontDesign))
-                        .foregroundStyle(theme.inkSoft)
+    private static let heroCount = 6
+
+    /// The first wallpapers, big and as a real Lock Screen, swipe through.
+    private var hero: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 14) {
+                ForEach(Array(specs.prefix(Self.heroCount))) { spec in
+                    Button { Haptics.tap(); open = spec } label: { WallLockTile(spec: spec, width: 232) }
+                        .buttonStyle(PressStyle())
                 }
             }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
+    }
+
+    private func defaultSpec(_ slot: WallSlot) -> WallSpec {
+        // Same fallback Shortcuts' Get Wallpaper uses when nothing is picked.
+        WallSpec(themeID: theme.id, style: theme.wallStyle, variant: slot == .charging ? 1 : 0)
+    }
+
+    private var chargingSwitchCard: some View {
+        let normal = WallpaperMaker.decode(normalData) ?? defaultSpec(.normal)
+        let charging = WallpaperMaker.decode(chargingData) ?? defaultSpec(.charging)
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                miniSlot("Normal", normal)
-                Image(systemName: "arrow.right").foregroundStyle(theme.inkSoft)
-                miniSlot("Charging", charging)
-                Spacer()
-                Button("Set up") { showGuide = true }
-                    .font(.system(size: 14, weight: .semibold))
-                    .buttonStyle(.bordered)
+                IconBadge(theme: theme, symbol: "bolt.badge.clock.fill")
+                Text("Wallpaper switch when charging")
+                    .font(.system(size: 16, weight: .semibold, design: theme.fontDesign))
+                    .foregroundStyle(theme.ink)
+                Spacer(minLength: 0)
+                Button {
+                    Haptics.select()
+                    WallpaperMaker.store(charging, key: WallpaperMaker.normalKey)
+                    WallpaperMaker.store(normal, key: WallpaperMaker.chargingKey)
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right").font(.system(size: 15, weight: .bold))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(theme.ink.opacity(0.08)))
+                }
+                .accessibilityLabel("Swap normal and charging")
+            }
+            HStack(alignment: .top, spacing: 14) {
+                pairSlot(.normal, normal)
+                pairSlot(.charging, charging)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    let a = WallpaperMaker.save(normal), b = WallpaperMaker.save(charging)
+                    if a && b { Haptics.success(); state.flash("Saved both to Photos") }
+                } label: { Label("Save both", systemImage: "square.and.arrow.down") }
+                    .buttonStyle(SecondaryButtonStyle(theme: theme))
+                Button { showGuide = true } label: { Label("Auto switch", systemImage: "bolt.fill") }
+                    .buttonStyle(SecondaryButtonStyle(theme: theme))
             }
         }
         .card(theme)
     }
 
-    private func miniSlot(_ title: String, _ spec: WallSpec?) -> some View {
-        HStack(spacing: 8) {
-            Group {
-                if let spec {
-                    ThemeArt(theme: ThemeLibrary.theme(id: spec.themeID, custom: state.customThemes), style: spec.style, variant: spec.variant)
-                } else {
-                    theme.ink.opacity(0.1).overlay(Image(systemName: "plus").font(.caption).foregroundStyle(theme.inkSoft))
+    private func pairSlot(_ slot: WallSlot, _ spec: WallSpec) -> some View {
+        Button { Haptics.tap(); pickSlot = slot } label: {
+            VStack(spacing: 8) {
+                WallLockTile(spec: spec, width: 128, shadow: false)
+                Label(slot.title, systemImage: slot.symbol)
+                    .font(.system(size: 14, weight: .semibold, design: theme.fontDesign))
+                    .foregroundStyle(theme.ink)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Change the \(slot.title.lowercased()) wallpaper")
+    }
+}
+
+/// A wallpaper drawn as a real Lock Screen: date and clock on top (the depth wallpaper shows its own clock behind the object).
+struct WallLockTile: View {
+    @EnvironmentObject var state: AppState
+    let spec: WallSpec
+    var width: CGFloat
+    var shadow = true
+
+    var body: some View {
+        let t = ThemeLibrary.theme(id: spec.themeID, custom: state.customThemes)
+        let depth = spec.variant == ThemeArt.objectDepth
+        let r = width * 0.14
+        ZStack {
+            ThemeArt(theme: t, style: spec.style, variant: depth ? ThemeArt.objectDepthPreview : spec.variant)
+            if !depth { LockScreenMock(theme: t, showActivity: false) }
+        }
+        .frame(width: width, height: width * 19.5 / 9)
+        .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(shadow ? 0.35 : 0), radius: 14, y: 8)
+    }
+}
+
+/// Pick the normal or the charging wallpaper.
+struct WallPairPicker: View {
+    @EnvironmentObject var state: AppState
+    let slot: WallSlot
+    let specs: [WallSpec]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                ScreenBackground(theme: state.theme)
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        ForEach(specs) { spec in
+                            Button {
+                                WallpaperMaker.store(spec, key: slot.key)
+                                Haptics.success()
+                                dismiss()
+                            } label: { WallTile(spec: spec) }
+                                .buttonStyle(PressStyle())
+                        }
+                    }
+                    .padding(16)
                 }
             }
-            .frame(width: 26, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            Text(title).font(.system(size: 13, weight: .medium, design: theme.fontDesign)).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+            .navigationTitle("\(slot.title) wallpaper")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
+        .tint(state.theme.accent)
+        .preferredColorScheme(state.theme.scheme)
     }
 }
 
@@ -237,13 +348,16 @@ struct WallpaperDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var lockMode = true
     @State private var rendered: UIImage?
+    @State private var depthGuide = Snapshot.screen == "wall-detail"
+    @State private var showLive = false
 
     var body: some View {
         let t = ThemeLibrary.theme(id: spec.themeID, custom: state.customThemes)
         ZStack {
             ThemeArt(theme: t, style: spec.style, variant: spec.variant).ignoresSafeArea()
             if lockMode {
-                LockScreenMock(theme: t)
+                LockScreenMock(theme: t, showActivity: !depthGuide)
+                if depthGuide { DepthGuide() }
             } else {
                 HomeScreenMock(theme: t, showWallpaper: false)
             }
@@ -271,6 +385,21 @@ struct WallpaperDetail: View {
                 .padding(.horizontal, 20)
                 Spacer()
                 VStack(spacing: 10) {
+                    if lockMode {
+                        Toggle(isOn: $depthGuide.animation(.spring(duration: 0.3))) {
+                            Label("Depth Effect guide", systemImage: "square.3.layers.3d.top.filled")
+                                .font(.system(size: 15, weight: .semibold))
+                        }
+                        .tint(t.accent)
+                        .foregroundStyle(.white)
+                        if depthGuide {
+                            Text("Saved at your screen's exact size, so iOS won't crop it. Let the subject's top reach into the lower half of the clock. If depth won't turn on, remove the Lock Screen widgets.")
+                                .font(.footnote)
+                                .foregroundStyle(.white.opacity(0.8))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     Button {
                         if WallpaperMaker.save(spec) { Haptics.success(); state.flash("Saved to Photos") }
                     } label: { Label("Save to Photos", systemImage: "square.and.arrow.down") }
@@ -286,6 +415,11 @@ struct WallpaperDetail: View {
                             .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                     }
                     .environment(\.colorScheme, .dark)
+                    if spec.themeID == state.themeID {
+                        Button { Haptics.tap(); showLive = true } label: { Label("Make it live", systemImage: "livephoto") }
+                            .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
+                            .environment(\.colorScheme, .dark)
+                    }
                 }
                 .padding(16)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -297,6 +431,38 @@ struct WallpaperDetail: View {
             }
         }
         .preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: $showLive) { LiveDetail(scene: t.liveScene).environmentObject(state) }
         .task { StockArt.prefetchFull(ThemeLibrary.theme(id: spec.themeID, custom: AppState.shared.customThemes)); rendered = WallpaperMaker.image(spec) }
+    }
+}
+
+/// Marks where iOS puts the Lock Screen clock (same layout as LockScreenMock), so a subject can be framed for the Depth Effect.
+struct DepthGuide: View {
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let top = h * 0.08 + w * 0.06   // under the date line
+            let clockH = w * 0.31
+            let line = top + clockH * 0.5
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .frame(width: w * 0.86, height: clockH)
+                    .offset(x: w * 0.07, y: top)
+                // Lower half of the clock: where the subject's top should sit for iOS to lift it over the time.
+                Rectangle().fill(Color.yellow.opacity(0.22))
+                    .overlay(alignment: .top) { Rectangle().fill(Color.yellow).frame(height: 2) }
+                    .frame(width: w * 0.86, height: clockH * 0.5)
+                    .offset(x: w * 0.07, y: line)
+                Text("Subject's top goes in the yellow band")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(Color.yellow))
+                    .offset(x: w * 0.07, y: top + clockH + 8)
+            }
+            .frame(width: w, height: h, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
     }
 }

@@ -127,7 +127,7 @@ struct RootView: View {
         case "photo-icons": app.tab = .icons
         case "photo-detail": app.tab = .themes
         case "themes", "theme-detail", "theme-create", "apply-all", "photo-maker", "theme-sections", "theme-mixer": app.tab = .themes
-        case "icons", "icons-export": app.tab = .icons
+        case "icons", "icons-export", "icons-home": app.tab = .icons
         case "walls", "wall-detail", "live-detail", "object-studio": app.tab = .walls
         case "charge": app.tab = .charge
         case "charging": app.showCharging = true
