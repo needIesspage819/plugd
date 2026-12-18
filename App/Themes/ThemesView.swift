@@ -5,6 +5,8 @@ struct ThemesView: View {
     @State private var filter = "All"
     @State private var search = ""
     @State private var detail: PlugdTheme?
+    /// Themes the open detail can swipe through, in the order they were shown.
+    @State private var detailQueue: [PlugdTheme] = []
     @State private var showMaker = false
     @State private var showPhotoMaker = false
     @State private var showMixer = Snapshot.screen == "theme-mixer"
@@ -12,18 +14,44 @@ struct ThemesView: View {
     /// Card the open theme zooms out of.
     @State private var zoomID = ""
     @Namespace private var zoom
+    /// Last "Surprise me" picks (JSON string array), so the dice doesn't repeat itself.
+    @AppStorage("plugd.themes.surprised") private var surprisedJSON = "[]"
 
     private var list: [PlugdTheme] {
         var l = app.allThemes
         switch filter {
         case "All": break
         case "Mine": l = app.customThemes
-        case "Saved": l = l.filter { app.favorites.contains($0.id) }
-        default: l = l.filter { $0.tags.contains(filter) }
+        case "Favourites": l = favouriteThemes
+        default:
+            if let m = ThemeMood.named(filter) { l = l.filter { m.matches($0) } } else { l = l.filter { $0.tags.contains(filter) } }
         }
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        if !q.isEmpty { l = l.filter { $0.name.lowercased().contains(q) || $0.vibe.lowercased().contains(q) || $0.tags.contains { $0.lowercased().hasPrefix(q) } } }
-        return ThemeSort.order(l, by: sort)
+        let q = search.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty { l = l.filter { ThemeSearch.matches($0, query: q) } }
+        // Favourites keep the order you hearted them in, newest first.
+        return filter == "Favourites" && q.isEmpty ? l : ThemeSort.order(l, by: sort)
+    }
+
+    private var favouriteThemes: [PlugdTheme] {
+        app.favorites.reversed().compactMap { id in app.allThemes.first { $0.id == id } }
+    }
+
+    /// The theme in use, then the ones used before it.
+    private var recentThemes: [PlugdTheme] {
+        var ids: [String] = [app.themeID]
+        for id in app.recent where !ids.contains(id) { ids.append(id) }
+        return ids.compactMap { id in app.allThemes.first { $0.id == id } }
+    }
+
+    private var chips: [String] {
+        var out = ["All", "Favourites", "Mine"]
+        for f in ThemeMood.all.map(\.name) + ThemeLibrary.filters.dropFirst() where !out.contains(f) { out.append(f) }
+        return out
+    }
+
+    private var surprised: [String] {
+        get { (try? JSONDecoder().decode([String].self, from: Data(surprisedJSON.utf8))) ?? [] }
+        nonmutating set { surprisedJSON = (try? JSONEncoder().encode(newValue)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]" }
     }
 
     var body: some View {
@@ -33,9 +61,17 @@ struct ThemesView: View {
                 ScreenBackground(theme: t)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        HStack(alignment: .center) {
+                        HStack(alignment: .center, spacing: 10) {
                             ScreenTitle(theme: t, title: "Themes", subtitle: "\(app.allThemes.count) looks")
                             Spacer()
+                            Button { surprise() } label: {
+                                Image(systemName: "dice.fill").font(.system(size: 18, weight: .bold))
+                                    .frame(width: 46, height: 46)
+                                    .background(Circle().fill(t.ink.opacity(0.1)))
+                                    .foregroundStyle(t.ink)
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("Surprise me")
                             Button { Haptics.tap(); showMaker = true } label: {
                                 Image(systemName: "plus").font(.system(size: 18, weight: .bold))
                                     .frame(width: 46, height: 46)
@@ -53,6 +89,15 @@ struct ThemesView: View {
                                 makeTile(t, "Theme from anything", symbol: "wand.and.stars", art: ThemeLibrary.theme(id: "northPole")) { showPhotoMaker = true }
                                 makeTile(t, "Mix themes", symbol: "square.stack.3d.up.fill", art: ThemeLibrary.theme(id: "tokyoNeon")) { showMixer = true }
                             }
+                            if recentThemes.count > 1 {
+                                shelf(t, "Recently used", symbol: "clock.arrow.circlepath", items: recentThemes, key: "recent")
+                            }
+                            if !favouriteThemes.isEmpty {
+                                shelf(t, "Favourites", symbol: "heart.fill", items: favouriteThemes, key: "fav") {
+                                    withAnimation(.snappy) { filter = "Favourites" }
+                                }
+                            }
+                            moodsRow(t)
                         }
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
@@ -63,8 +108,8 @@ struct ThemesView: View {
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    ForEach(["All", "Saved", "Mine"] + ThemeLibrary.filters.dropFirst(), id: \.self) { f in
-                                        Chip(theme: t, label: f, symbol: f == "Saved" ? "heart.fill" : nil, selected: filter == f) {
+                                    ForEach(chips, id: \.self) { f in
+                                        Chip(theme: t, label: f, symbol: f == "Favourites" ? "heart.fill" : nil, selected: filter == f) {
                                             withAnimation(.snappy) { filter = f }
                                         }
                                     }
@@ -75,16 +120,18 @@ struct ThemesView: View {
                         if list.isEmpty {
                             emptyState(t)
                         } else {
+                            let shown = list
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 24) {
-                                ForEach(list) { th in
-                                    Button { Haptics.tap(); zoomID = th.id; detail = th } label: {
-                                        ThemeCard(theme: th, current: th.id == app.themeID, favorite: app.favorites.contains(th.id), ui: t)
+                                ForEach(shown) { th in
+                                    Button { open(th, from: shown, zoom: th.id) } label: {
+                                        ThemeCard(theme: th, current: th.id == app.themeID, favorite: false, ui: t)
                                     }
                                     .buttonStyle(PressStyle())
+                                    .overlay(alignment: .topLeading) { heartButton(t, th) }
                                     .matchedTransitionSource(id: th.id, in: zoom)
                                     .contextMenu {
                                         Button("Apply", systemImage: "checkmark.circle") { app.apply(th) }
-                                        Button(app.favorites.contains(th.id) ? "Unsave" : "Save", systemImage: "heart") { app.toggleFavorite(th.id) }
+                                        Button(app.favorites.contains(th.id) ? "Remove from favourites" : "Add to favourites", systemImage: "heart") { app.toggleFavorite(th.id) }
                                         if th.isCustom {
                                             Button("Delete", systemImage: "trash", role: .destructive) { app.deleteCustomTheme(th.id) }
                                         }
@@ -101,7 +148,7 @@ struct ThemesView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $detail) { th in
-                ThemeDetailView(theme: th).environmentObject(app)
+                ThemeDetailView(theme: th, queue: detailQueue).environmentObject(app)
                     .navigationTransition(.zoom(sourceID: zoomID, in: zoom))
             }
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
@@ -117,6 +164,130 @@ struct ThemesView: View {
             }
         }
     }
+
+    private func open(_ th: PlugdTheme, from queue: [PlugdTheme], zoom id: String) {
+        Haptics.tap()
+        detailQueue = queue
+        zoomID = id
+        detail = th
+    }
+
+    /// Random theme from what's on screen, skipping the one in use, recent ones and the last dozen dice rolls.
+    private func surprise() {
+        let base = filter == "All" && search.isEmpty ? app.allThemes : list
+        let avoid = Set([app.themeID] + app.recent + surprised)
+        var pool = base.filter { !avoid.contains($0.id) }
+        if pool.isEmpty { pool = base.filter { $0.id != app.themeID } }
+        guard let pick = pool.randomElement() else { Haptics.select(); return }
+        surprised = Array(([pick.id] + surprised.filter { $0 != pick.id }).prefix(12))
+        Haptics.success()
+        detailQueue = base
+        zoomID = pick.id
+        detail = pick
+    }
+
+    private func heartButton(_ t: PlugdTheme, _ th: PlugdTheme) -> some View {
+        let on = app.favorites.contains(th.id)
+        return Button {
+            Haptics.tap()
+            withAnimation(.snappy) { app.toggleFavorite(th.id) }
+        } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.system(size: 12, weight: .heavy))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(on ? t.onAccent : Color.white)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(on ? AnyShapeStyle(t.accent) : AnyShapeStyle(Material.ultraThinMaterial)))
+                .environment(\.colorScheme, .dark)
+        }
+        .buttonStyle(PressStyle())
+        .padding(10)
+        .accessibilityLabel(on ? "Remove \(th.name) from favourites" : "Add \(th.name) to favourites")
+    }
+
+    /// Small wallpaper row: recently used or favourites.
+    private func shelf(_ t: PlugdTheme, _ title: String, symbol: String, items: [PlugdTheme], key: String, seeAll: (() -> Void)? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(t.accent)
+                Text(title).font(.system(size: 22, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink)
+                Spacer()
+                if let seeAll {
+                    Button("See all") { Haptics.tap(); seeAll() }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(t.accent)
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(items) { th in
+                        Button { open(th, from: items, zoom: key + "-" + th.id) } label: { shelfCard(t, th) }
+                            .buttonStyle(PressStyle())
+                            .matchedTransitionSource(id: key + "-" + th.id, in: zoom)
+                    }
+                }
+            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollClipDisabled()
+            .padding(.horizontal, -20)
+        }
+    }
+
+    private func shelfCard(_ t: PlugdTheme, _ th: PlugdTheme) -> some View {
+        let current = th.id == app.themeID
+        return VStack(spacing: 6) {
+            ThemeArt(theme: th).frame(width: 104, height: 180)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(current ? t.accent : Color.white.opacity(0.1), lineWidth: current ? 3 : 1))
+            Text(th.name).font(.system(size: 13, weight: .semibold, design: t.fontDesign))
+                .foregroundStyle(t.ink).lineLimit(1).frame(width: 104)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(th.name)\(current ? ". In use" : "")")
+    }
+
+    /// Collections built from each theme's tags, words and colours.
+    private func moodsRow(_ t: PlugdTheme) -> some View {
+        let all = app.allThemes
+        let moods = ThemeMood.all.filter { m in all.filter { m.matches($0) }.count >= 2 }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Moods").font(.system(size: 22, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(moods) { m in
+                        Button {
+                            Haptics.tap()
+                            withAnimation(.snappy) { filter = m.name }
+                        } label: { moodTile(t, m, themes: all.filter { m.matches($0) }) }
+                        .buttonStyle(PressStyle())
+                    }
+                }
+            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollClipDisabled()
+            .padding(.horizontal, -20)
+        }
+    }
+
+    private func moodTile(_ t: PlugdTheme, _ m: ThemeMood, themes: [PlugdTheme]) -> some View {
+        let cover = ThemeSort.order(themes, by: .hot).first ?? t
+        return ZStack(alignment: .bottomLeading) {
+            ThemeArt(theme: cover, variant: 0)
+            LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: m.symbol).font(.system(size: 15, weight: .bold))
+                Text(m.name).font(.system(size: 17, weight: .bold, design: t.fontDesign)).lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+        }
+        .frame(width: 150, height: 104)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(m.name) mood, \(themes.count) themes")
+    }
+
 
     /// One quiet pill instead of a three-way bar.
     private func sortMenu(_ t: PlugdTheme) -> some View {
@@ -147,7 +318,7 @@ struct ThemesView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
                 ForEach(featured) { th in
-                    Button { Haptics.tap(); zoomID = "featured-" + th.id; detail = th } label: { FeaturedCard(theme: th, current: th.id == app.themeID) }
+                    Button { open(th, from: featured, zoom: "featured-" + th.id) } label: { FeaturedCard(theme: th, current: th.id == app.themeID) }
                         .buttonStyle(PressStyle())
                         .frame(width: 320, height: 440)
                         .matchedTransitionSource(id: "featured-" + th.id, in: zoom)
@@ -189,7 +360,7 @@ struct ThemesView: View {
     private func searchBar(_ t: PlugdTheme) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(t.inkSoft)
-            TextField("Search themes", text: $search)
+            TextField("Search names, moods, colours", text: $search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(t.ink)
@@ -204,9 +375,9 @@ struct ThemesView: View {
     private func emptyState(_ t: PlugdTheme) -> some View {
         VStack(spacing: 10) {
             Image(systemName: filter == "Mine" ? "paintpalette" : "heart").font(.system(size: 34)).foregroundStyle(t.accent)
-            Text(filter == "Mine" ? "No themes of yours yet" : filter == "Saved" ? "Nothing saved yet" : "No match")
+            Text(filter == "Mine" ? "No themes of yours yet" : filter == "Favourites" ? "No favourites yet" : "No match")
                 .font(.headline).foregroundStyle(t.ink)
-            Text(filter == "Mine" ? "Tap + to make one in a minute." : "Hold a theme and tap Save.")
+            Text(filter == "Mine" ? "Tap + to make one in a minute." : filter == "Favourites" ? "Tap the heart on any theme." : "Try a mood or a colour, like pink, snow or dark.")
                 .font(.subheadline).foregroundStyle(t.inkSoft)
             if filter == "Mine" {
                 Button("Make a theme") { showMaker = true }.buttonStyle(PrimaryButtonStyle(theme: t, wide: false))
@@ -295,11 +466,17 @@ struct ThemeDetailView: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
     let theme: PlugdTheme
+    /// Themes to swipe through left and right; empty means just this one.
+    var queue: [PlugdTheme] = []
     @State private var page = 0
     @State private var applyAll = false
+    /// Theme swiped to, if any.
+    @State private var shown: PlugdTheme? = nil
+
+    private var cur: PlugdTheme { shown ?? theme }
 
     var body: some View {
-        let t = theme
+        let t = cur
         ZStack {
             (t.isDark ? t.c0 : t.c0.mix(with: .black, by: 0.82)).ignoresSafeArea()
             // The theme's own art fills the sheet, softened so the phone stays the hero.
@@ -339,18 +516,27 @@ struct ThemeDetailView: View {
                         }
                     }
 
-                    VStack(spacing: 8) {
-                        Text(t.name).font(.system(size: 40, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
-                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
-                        Text(t.vibe).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.75))
-                        if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
-                    }
+                    // Swipe the title block left or right to move to the next theme.
+                    VStack(spacing: 16) {
+                        HStack(alignment: .center, spacing: 6) {
+                            if canStep { stepButton("chevron.left", label: "Previous theme") { step(-1) } }
+                            VStack(spacing: 8) {
+                                Text(t.name).font(.system(size: 40, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
+                                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                                Text(t.vibe).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                                if let c = t.credit { Text(c).font(.caption2).foregroundStyle(.white.opacity(0.45)) }
+                            }
+                            .frame(maxWidth: .infinity)
+                            if canStep { stepButton("chevron.right", label: "Next theme") { step(1) } }
+                        }
 
-                    Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 20 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
-                        .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(Capsule().fill(.white.opacity(0.08)))
-                        .padding(.top, -12)
+                        Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 20 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
+                            .padding(.horizontal, 16).padding(.vertical, 9)
+                            .background(Capsule().fill(.white.opacity(0.08)))
+                    }
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in swiped(v.translation) })
 
                     Color.clear.frame(height: 1).id("sections")
                     section("Icons", action: "See all") { app.apply(t, withChargeStyle: false); app.tab = .icons; dismiss() } content: {
@@ -447,23 +633,57 @@ struct ThemeDetailView: View {
             } label: {
                 Label("Put on my phone", systemImage: "wand.and.stars")
             }
-            .buttonStyle(PrimaryButtonStyle(theme: theme.forcedDark, big: true))
+            .buttonStyle(PrimaryButtonStyle(theme: cur.forcedDark, big: true))
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 6)
             .background(LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
         .presentationDragIndicator(.visible)
-        .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: theme).environmentObject(app) }
+        .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: cur).environmentObject(app) }
         .onAppear { if Snapshot.screen == "apply-all" { applyAll = true } }
+    }
+
+    private var canStep: Bool { queue.count > 1 }
+
+    /// Next (+1) or previous (-1) theme in the queue, wrapping round.
+    private func step(_ by: Int) {
+        guard canStep else { return }
+        let id = cur.id
+        let i = queue.firstIndex { $0.id == id } ?? 0
+        let n = queue.count
+        let next = queue[((i + by) % n + n) % n]
+        Haptics.select()
+        withAnimation(.snappy) {
+            shown = next
+            page = 0
+        }
+    }
+
+    private func swiped(_ d: CGSize) {
+        let dx = Double(d.width)
+        let dy = Double(d.height)
+        guard abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
+        step(dx < 0 ? 1 : -1)
+    }
+
+    private func stepButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(.white.opacity(0.1)))
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
     }
 
     private func section<C: View>(_ title: String, action: String?, run: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 24, weight: .bold, design: theme.fontDesign)).foregroundStyle(.white)
+                Text(title).font(.system(size: 24, weight: .bold, design: cur.fontDesign)).foregroundStyle(.white)
                 Spacer()
                 if let action {
-                    Button(action) { Haptics.tap(); run() }.font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+                    Button(action) { Haptics.tap(); run() }.font(.subheadline.weight(.semibold)).foregroundStyle(cur.accent)
                 }
             }
             content()
@@ -678,5 +898,107 @@ enum ThemeSort: String, CaseIterable, Identifiable {
             }
         }
         return out.map(\.element)
+    }
+}
+
+// MARK: - Moods and search
+
+/// A collection worked out from a theme's tags, its words and whether it is dark.
+struct ThemeMood: Identifiable, Sendable {
+    let name: String
+    let symbol: String
+    var tags: [String] = []
+    var words: [String] = []
+    /// Set for Dark and Light: matches on the theme's base only.
+    var dark: Bool? = nil
+    var id: String { name }
+
+    func matches(_ t: PlugdTheme) -> Bool {
+        if let dark { return t.isDark == dark }
+        if t.tags.contains(where: { tags.contains($0) }) { return true }
+        let text = (t.name + " " + t.vibe + " " + t.id).lowercased()
+        return words.contains { text.contains($0) }
+    }
+
+    static func named(_ name: String) -> ThemeMood? { all.first { $0.name == name } }
+
+    static let all: [ThemeMood] = [
+        ThemeMood(name: "Cozy", symbol: "cup.and.saucer.fill", tags: ["Cozy"],
+                  words: ["cozy", "cocoa", "cabin", "lodge", "fire", "gingerbread", "espresso", "latte", "mocha", "twinkle", "rainy", "harvest", "wool", "cream", "candle", "bulbs"]),
+        ThemeMood(name: "Neon", symbol: "bolt.fill", tags: ["Neon"],
+                  words: ["neon", "glow", "synth", "vapor", "arcade", "cyber", "light trails"]),
+        ThemeMood(name: "Snowy", symbol: "snowflake", tags: ["Winter", "Christmas"],
+                  words: ["snow", "ice", "frost", "arctic", "winter", "northpole", "alpine", "nord"]),
+        ThemeMood(name: "Seasonal", symbol: "leaf.fill", tags: ["Seasonal", "Christmas", "Spring"],
+                  words: ["christmas", "pumpkin", "haunt", "harvest", "maple", "love", "bloom", "countdown"]),
+        ThemeMood(name: "Nature", symbol: "tree.fill", tags: ["Nature"],
+                  words: ["forest", "pine", "moss", "leaves", "ocean", "water", "koi", "rainforest", "alpine", "tulip", "petal", "matcha", "tropical", "lagoon", "desert", "volcano", "thunder", "jellyfish"]),
+        ThemeMood(name: "Space", symbol: "moon.stars.fill", tags: ["Space"],
+                  words: ["star", "galaxy", "milky", "space", "borealis", "northern lights"]),
+        ThemeMood(name: "Anime-style", symbol: "sparkles",
+                  words: ["sakura", "blossom", "tokyo", "kanagawa", "lantern", "koi", "kawaii"]),
+        ThemeMood(name: "Gaming", symbol: "gamecontroller.fill", tags: ["Gaming"],
+                  words: ["pixel", "arcade", "block", "8-bit", "quest", "handheld", "coin-op"]),
+        ThemeMood(name: "Retro", symbol: "tv.fill",
+                  words: ["retro", "synth", "vapor", "8-bit", "'84", "scanline", "handheld", "gruvbox", "arcade"]),
+        ThemeMood(name: "Pastel", symbol: "paintpalette.fill", tags: ["Soft"],
+                  words: ["pastel", "lilac", "lavender", "blush", "candy", "bubblegum"]),
+        ThemeMood(name: "Dark", symbol: "moon.fill", dark: true),
+        ThemeMood(name: "Light", symbol: "sun.max.fill", dark: false),
+    ]
+}
+
+/// Search that knows names, words, tags, moods and the colours in each palette ("pink", "snow", "dark").
+enum ThemeSearch {
+    static func matches(_ t: PlugdTheme, query: String) -> Bool {
+        let tokens = words(in: query)
+        guard !tokens.isEmpty else { return true }
+        var hay = Set(words(in: t.name + " " + t.vibe + " " + t.tags.joined(separator: " ")))
+        hay.insert(t.id.lowercased())
+        for m in ThemeMood.all where m.matches(t) { hay.formUnion(words(in: m.name)) }
+        hay.formUnion(colorWords(t.palette + [t.accentHex]))
+        // Every word typed must start some word of the theme.
+        return tokens.allSatisfy { tok in hay.contains { $0.hasPrefix(tok) } }
+    }
+
+    static func words(in s: String) -> [String] {
+        s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// Plain colour names for hex colours, from hue, saturation and brightness.
+    static func colorWords(_ hexes: [String]) -> Set<String> {
+        var out = Set<String>()
+        for hex in hexes {
+            var s = hex
+            if s.hasPrefix("#") { s.removeFirst() }
+            guard s.count == 6, let v = UInt32(s, radix: 16) else { continue }
+            let r = Double((v >> 16) & 0xFF) / 255
+            let g = Double((v >> 8) & 0xFF) / 255
+            let b = Double(v & 0xFF) / 255
+            let mx = max(r, g, b)
+            let d = mx - min(r, g, b)
+            let sat = mx == 0 ? 0 : d / mx
+            if mx < 0.14 { out.insert("black"); continue }
+            if sat < 0.15 {
+                if mx > 0.85 { out.insert("white") } else { out.formUnion(["grey", "gray", "silver"]) }
+                continue
+            }
+            var h: Double
+            if mx == r { h = (g - b) / d } else if mx == g { h = (b - r) / d + 2 } else { h = (r - g) / d + 4 }
+            h *= 60
+            if h < 0 { h += 360 }
+            switch h {
+            case ..<15: out.insert("red")
+            case ..<40: out.insert(mx < 0.55 ? "brown" : "orange")
+            case ..<65: out.formUnion(["yellow", "gold"])
+            case ..<165: out.insert("green")
+            case ..<195: out.formUnion(["teal", "cyan", "aqua"])
+            case ..<255: out.insert("blue")
+            case ..<290: out.formUnion(["purple", "violet", "lilac"])
+            case ..<345: out.formUnion(["pink", "magenta"])
+            default: out.insert("red")
+            }
+        }
+        return out
     }
 }
