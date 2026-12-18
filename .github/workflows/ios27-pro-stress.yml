@@ -1,0 +1,59 @@
+name: Plugd iPhone 18 Pro stress QA
+on:
+  push:
+    branches: [qa/ios27-pro-search-38cb40e]
+permissions:
+  contents: read
+
+jobs:
+  pro-preview:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    env:
+      PRODUCT: 38cb40ee60d32803c46219696f9db43b629071da
+      PRODUCT_TREE: 04b6981390cb2f856f8ef6d0478c396db395cd7a
+      FIXTURE: QA/iPhone18Pro
+      LAUNCHER: .github/workflows/ios27-pro-stress.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require only the pinned scratch fixture and detach to exact app source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/qa/ios27-pro-search-38cb40e
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P)" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test -z "$(git status --porcelain)"
+          expected=$(printf 'A\t%s\n' "$LAUNCHER" "$FIXTURE/qa-apply.yml" "$FIXTURE/PlugdProActualEntryTests.swift" "$FIXTURE/PlugdThemeSearchRecoveryTests.swift" "$FIXTURE/run-ios27-pro-qa.sh" | LC_ALL=C sort)
+          actual=$(git diff --name-status --no-renames "$PRODUCT" HEAD | LC_ALL=C sort)
+          test "$actual" = "$expected"
+          mkdir "$RUNNER_TEMP/plugd-qa-fixture"
+          git archive HEAD "$FIXTURE" | tar -x -C "$RUNNER_TEMP/plugd-qa-fixture"
+          git checkout --detach "$PRODUCT"
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^{tree})" = "$PRODUCT_TREE"
+      - name: Ensure the test project generator is installed
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Boot exact iPhone 18 Pro and run unsigned app checks
+        run: bash "$RUNNER_TEMP/plugd-qa-fixture/$FIXTURE/run-ios27-pro-qa.sh" "$RUNNER_TEMP/plugd-ios27-evidence"
+      - name: Upload exact-device evidence, not a release
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plugd-ios27-pro-search-38cb40e-evidence
+          path: |
+            ${{ runner.temp }}/plugd-ios27-evidence/*.log
+            ${{ runner.temp }}/plugd-ios27-evidence/*.json
+            ${{ runner.temp }}/plugd-ios27-evidence/*.txt
+            ${{ runner.temp }}/plugd-ios27-evidence/*.png
+            ${{ runner.temp }}/plugd-ios27-evidence/shots
+            ${{ runner.temp }}/plugd-ios27-evidence/*-attachments
+          if-no-files-found: warn
