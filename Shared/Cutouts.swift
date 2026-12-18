@@ -1521,9 +1521,9 @@ struct AlarmClockFace: View {
                         .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
                         .liveRotation(.secondHand)
                         #else
-                        TickHand(kind: .hour, size: r * 2.08).shadow(color: .black.opacity(0.55), radius: 2, y: 1)
-                        TickHand(kind: .minute, size: r * 2.11).shadow(color: .black.opacity(0.55), radius: 2, y: 1)
-                        TickHand(kind: .second, size: r * 2.33, color: theme.accent).shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+                        TickHand(kind: .hour, size: r * 2.08, date: date).shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+                        TickHand(kind: .minute, size: r * 2.11, date: date).shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+                        TickHand(kind: .second, size: r * 2.33, color: theme.accent, date: date).shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
                         #endif
                         Circle().fill(theme.accent).frame(width: r * 0.13)
                             .overlay(Circle().fill(.white).frame(width: r * 0.05))

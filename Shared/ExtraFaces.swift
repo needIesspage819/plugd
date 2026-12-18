@@ -60,9 +60,9 @@ struct ClockFace: View {
             .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
             .liveRotation(.secondHand)
             #else
-            TickHand(kind: .hour, size: side).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-            TickHand(kind: .minute, size: side).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-            TickHand(kind: .second, size: side, color: theme.accent).shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
+            TickHand(kind: .hour, size: side, date: date).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            TickHand(kind: .minute, size: side, date: date).shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            TickHand(kind: .second, size: side, color: theme.accent, date: date).shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
             #endif
             Circle().fill(theme.accent).frame(width: side * 0.09)
                 .overlay(Circle().fill(.white).frame(width: side * 0.03))
