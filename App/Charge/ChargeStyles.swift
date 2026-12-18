@@ -67,7 +67,8 @@ private struct LiquidCharge: View {
                     func fillPath(_ pts: [CGPoint]) -> Path {
                         var p = Path()
                         p.move(to: CGPoint(x: 0, y: size.height))
-                        p.addLines(pts)
+                        // addLine per point: addLines would start a new subpath and cut a wedge out of the liquid.
+                        for pt in pts { p.addLine(to: pt) }
                         p.addLine(to: CGPoint(x: size.width, y: size.height))
                         p.closeSubpath()
                         return p
@@ -780,7 +781,7 @@ private struct AuroraCharge: View {
                 }
                 var curtain = Path()
                 curtain.addLines(bottom)
-                curtain.addLines(Array(top.reversed()))
+                for pt in top.reversed() { curtain.addLine(to: pt) }
                 curtain.closeSubpath()
                 let c = palette[r]
                 glow.fill(curtain, with: .linearGradient(Gradient(colors: [c.opacity(0), c.opacity(0.55), c.opacity(0.95)]),
