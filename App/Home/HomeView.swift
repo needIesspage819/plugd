@@ -33,6 +33,7 @@ struct HomeView: View {
     @State private var applyAll = false
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
+    @State private var createPage: Int? = 0
     @Namespace private var zoom
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -238,27 +239,37 @@ struct HomeView: View {
 
     // MARK: Create
 
-    /// Big photo cards for the making tools.
+    /// The making tools as full-width posters you page through, with onboarding's dots under them.
     private func createRow(_ t: PlugdTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                createCard(t, "Object Studio", symbol: "person.crop.rectangle.stack.fill", object: t, art: t) { studio = true }
-                createCard(t, "Mix themes", symbol: "square.stack.3d.up.fill", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
-                PhotosPicker(selection: $setPick, matching: .images) {
-                    createFace(t, "Photo icons", symbol: "photo.fill", object: nil, art: t)
+        VStack(spacing: 16) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    createCard(t, "Object Studio", symbol: "person.crop.rectangle.stack.fill", object: t, art: t) { studio = true }
+                        .id(0)
+                    createCard(t, "Mix themes", symbol: "square.stack.3d.up.fill", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
+                        .id(1)
+                    PhotosPicker(selection: $setPick, matching: .images) {
+                        createFace(t, "Photo icons", symbol: "photo.fill", object: nil, art: t)
+                    }
+                    .buttonStyle(PressStyle())
+                    .containerRelativeFrame(.horizontal)
+                    .id(2)
+                    createCard(t, "Theme from anything", symbol: "wand.and.stars", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                        .id(3)
                 }
-                .buttonStyle(PressStyle())
-                createCard(t, "Theme from anything", symbol: "wand.and.stars", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $createPage)
+            .scrollClipDisabled()
+            PageDots(count: 4, index: createPage ?? 0, color: t.ink)
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
     }
 
     private func createCard(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme, action: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); action() } label: { createFace(t, title, symbol: symbol, object: object, art: art) }
             .buttonStyle(PressStyle())
+            .containerRelativeFrame(.horizontal)
     }
 
     private func createFace(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme) -> some View {
@@ -266,32 +277,34 @@ struct HomeView: View {
             ThemeArt(theme: art, variant: 0)
             if let object, let o = Cutouts.trimmed(object, object.id == "heroSplash" ? 3 : 1) {
                 Image(uiImage: o).resizable().scaledToFit()
-                    .frame(width: 150, height: 140)
-                    .shadow(color: .black.opacity(0.5), radius: 14, y: 10)
+                    .frame(width: 210, height: 190)
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 22)
+                    .padding(.top, 28)
             } else if object == nil, title == "Photo icons" {
-                HStack(spacing: 10) {
+                HStack(spacing: 14) {
                     ForEach(Array(icons.selectedApps.prefix(3))) { a in
-                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 70)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 48)
+                .padding(.top, 64)
             }
             LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-            HStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .bold))
-                Text(title).font(.system(size: 18, weight: .bold, design: t.fontDesign)).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .bold))
+                Text(title).font(PosterType.card(t.fontDesign)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.system(size: 16, weight: .heavy)).opacity(0.8)
             }
             .foregroundStyle(.white)
-            .padding(16)
+            .padding(22)
         }
-        .frame(width: 210, height: 270)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .frame(maxWidth: .infinity)
+        .frame(height: 320)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
 
     /// What's in season right now, by month.
@@ -321,10 +334,10 @@ struct HomeView: View {
                         ZStack(alignment: .bottomLeading) {
                             LiveSceneView(scene: th.liveScene, theme: th, fps: 15)
                             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                            Text(th.name).font(.system(size: 17, weight: .bold, design: th.fontDesign)).foregroundStyle(.white)
-                                .lineLimit(2).padding(14)
+                            Text(th.name).font(.system(size: 19, weight: .bold, design: th.fontDesign)).foregroundStyle(.white)
+                                .lineLimit(2).padding(16)
                         }
-                        .frame(width: 150, height: 250)
+                        .frame(width: 176, height: 300)
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
@@ -358,7 +371,7 @@ struct HomeView: View {
                                 ThemeArt(theme: f).frame(width: 110, height: 190)
                                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                        .strokeBorder(f.id == app.themeID ? t.accent : Color.white.opacity(0.1), lineWidth: f.id == app.themeID ? 3 : 1))
+                                        .strokeBorder(t.accent, lineWidth: f.id == app.themeID ? 3 : 0))
                                 Text(f.name).font(.system(size: 14, weight: .semibold, design: t.fontDesign)).foregroundStyle(t.ink).lineLimit(1).frame(width: 110)
                             }
                             .animation(Animation.select(reduceMotion), value: app.themeID)
