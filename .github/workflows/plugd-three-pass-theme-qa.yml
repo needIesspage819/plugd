@@ -1,4 +1,4 @@
-name: Plugd catalog completion and slow-frame retest
+name: Plugd charging transition closeout
 on:
   push:
     branches: [polish/qa-full-catalog-093208]
@@ -29,7 +29,7 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$DEV" sim-app/Plugd.app
-      - name: Finish ten charging renders and retest ten early frames
+      - name: Recheck early charging sheet transitions
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -55,18 +55,13 @@ jobs:
           cp devices.json evidence/devices.json
           DEV=$(cat udid)
           printf 'pass\ttheme\tpid\tresult\n' > evidence/results.tsv
-          for screen in preview-home charging; do
+          for screen in charging; do
             mkdir -p "evidence/$screen"
             while IFS=$'\t' read -r theme name visibility; do
               xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
               pid=-
               result=launch-failed
-              case "$screen/$theme" in
-                preview-home/sunsetDrive|preview-home/vaporwave|preview-home/ember|preview-home/goldenHour|preview-home/harvest) ;;
-                charging/neonVolt|charging/matcha|charging/forest|charging/haunt|charging/synthwave84) ;;
-                charging/desertNight|charging/volcano|charging/thunder|charging/jellyfish|charging/lightTrails|charging/koiPond|charging/alpine|charging/rainforest|charging/milkyWay|charging/carbon) ;;
-                *) continue ;;
-              esac
+              case "$theme" in midnightGlass|cherryBlossom|monoNoir|paperWhite|borealis|arctic|twinkle|countdown|loveLetter|harvest|lavaLamp|kilnCourt|toyBox|hotCocoa) ;; *) continue ;; esac
               args=(-snapshot "$screen" -snapTheme "$theme")
               if [ "$screen" = charging ]; then
                 style=$(python3 -c 'import json,sys; print(json.load(open("evidence/charge-styles.json"))[sys.argv[1]])' "$theme")
@@ -74,7 +69,7 @@ jobs:
               fi
               if launched=$(xcrun simctl launch "$DEV" com.plugd.app "${args[@]}" 2>> evidence/errors.log); then
                 pid=${launched##*: }
-                sleep 8
+                sleep 10
                 result=screenshot-failed
                 if xcrun simctl io "$DEV" screenshot /tmp/plugd-shot.png >/dev/null 2>> evidence/errors.log; then
                   sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen/$theme.jpg" >/dev/null
@@ -91,6 +86,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plugd-primary-completion
+          name: plugd-charging-settled
           path: evidence
           if-no-files-found: error
