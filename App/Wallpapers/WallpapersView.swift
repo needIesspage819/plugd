@@ -1,4 +1,5 @@
 import SwiftUI
+import Photos
 import UIKit
 
 /// One wallpaper: a theme, an art style and a layout number.
@@ -29,10 +30,29 @@ enum WallpaperMaker {
         return r.uiImage
     }
 
-    static func save(_ spec: WallSpec) -> Bool {
-        guard let img = image(spec) else { return false }
-        UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil)
-        return true
+    enum SaveError: LocalizedError {
+        case accessDenied, renderFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .accessDenied: return "Plugd can't add to Photos. Allow Plugd to add photos in Settings."
+            case .renderFailed: return "Couldn't make the wallpaper."
+            }
+        }
+    }
+
+    // Wait for Photos to commit the whole batch before telling the caller it saved.
+    static func save(_ specs: WallSpec...) async throws {
+        var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
+        guard status == .authorized || status == .limited else { throw SaveError.accessDenied }
+        let images = try specs.map { spec in
+            guard let image = Self.image(spec) else { throw SaveError.renderFailed }
+            return image
+        }
+        try await PHPhotoLibrary.shared().performChanges {
+            for image in images { PHAssetChangeRequest.creationRequestForAsset(from: image) }
+        }
     }
 
     // The wallpapers Shortcuts uses for normal and charging.
@@ -241,8 +261,12 @@ struct WallpapersView: View {
             }
             HStack(spacing: 10) {
                 Button {
-                    let a = WallpaperMaker.save(normal), b = WallpaperMaker.save(charging)
-                    if a && b { Haptics.success(); state.flash("Saved both to Photos") }
+                    Task {
+                        do {
+                            try await WallpaperMaker.save(normal, charging)
+                            Haptics.success(); state.flash("Saved both to Photos")
+                        } catch { state.flash(error.localizedDescription) }
+                    }
                 } label: { Label("Save both", systemImage: "square.and.arrow.down") }
                     .buttonStyle(SecondaryButtonStyle(theme: theme))
                 Button { Haptics.tap(); showGuide = true } label: { Label("Auto switch", systemImage: "bolt.fill") }
@@ -280,7 +304,9 @@ struct WallLockTile: View {
         let r = width * 0.14
         ZStack {
             ThemeArt(theme: t, style: spec.style, variant: depth ? ThemeArt.objectDepthPreview : spec.variant)
-            if !depth { LockScreenMock(theme: t, showActivity: false) }
+            if !depth {
+                LockScreenMock(theme: t, showActivity: false, wallpaperVariant: spec.style == t.wallStyle ? spec.variant : 0)
+            }
         }
         .frame(width: width, height: width * 19.5 / 9)
         .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
@@ -362,7 +388,7 @@ struct WallpaperDetail: View {
             if lockMode {
                 // Guide goes under the clock, so the time stays crisp white over the band.
                 if depthGuide { DepthGuide() }
-                LockScreenMock(theme: t, showActivity: !depthGuide)
+                LockScreenMock(theme: t, showActivity: !depthGuide, wallpaperVariant: spec.style == t.wallStyle ? spec.variant : 0)
             } else {
                 HomeScreenMock(theme: t, showWallpaper: false)
             }
@@ -410,7 +436,12 @@ struct WallpaperDetail: View {
                         }
                     }
                     Button {
-                        if WallpaperMaker.save(spec) { Haptics.success(); state.flash("Saved to Photos") }
+                        Task {
+                            do {
+                                try await WallpaperMaker.save(spec)
+                                Haptics.success(); state.flash("Saved to Photos")
+                            } catch { state.flash(error.localizedDescription) }
+                        }
                     } label: { Label("Save to Photos", systemImage: "square.and.arrow.down") }
                         .buttonStyle(PrimaryButtonStyle(theme: t))
                     HStack(spacing: 10) {

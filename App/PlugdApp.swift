@@ -101,7 +101,7 @@ struct RootView: View {
                 ApplyAllSheet(theme: t).environmentObject(app)
             } else if Snapshot.screen == "preview-lock" || Snapshot.screen == "preview-lock-alt" {
                 let variant = Snapshot.screen == "preview-lock-alt" ? 1 : 0
-                ZStack { ThemeArt(theme: t, variant: variant); LockScreenMock(theme: t) }.ignoresSafeArea()
+                ZStack { ThemeArt(theme: t, variant: variant); LockScreenMock(theme: t, wallpaperVariant: variant) }.ignoresSafeArea()
             } else if app.onboarded {
                 TabView(selection: $app.tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }

@@ -554,7 +554,7 @@ struct ThemeDetailView: View {
                             if canStep { stepButton("chevron.right", label: "Next theme") { step(1) } }
                         }
 
-                        Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 20 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
+                        Text("\(AppCatalog.all.count) icons · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
                             .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
                             .padding(.horizontal, 16).padding(.vertical, 9)
                             .background(Capsule().fill(.white.opacity(0.08)))
@@ -616,14 +616,22 @@ struct ThemeDetailView: View {
                     }
                     section("Wallpapers", action: nil, run: {}) {
                         HStack(spacing: 12) {
-                            wallThumb("Home") { ThemeArt(theme: t) }
-                            wallThumb("Lock") { ThemeArt(theme: t, variant: Cutouts.image(t, 1) != nil ? ThemeArt.objectDepthPreview : 1) }
+                            wallThumb("Home & Lock") { ThemeArt(theme: t) }
+                            if Cutouts.image(t, 1) != nil {
+                                wallThumb("Floating Lock") { ThemeArt(theme: t, variant: ThemeArt.objectDepthPreview) }
+                            }
                             wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20, object: Cutouts.image(t, 1) != nil) }
-                            if t.wallPhotos.count > 1 {
+                            if let extra = t.wallPhotos.dropFirst().first {
                                 Button {
-                                    let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1))
-                                    Haptics.success(); app.flash(ok ? "Scrapbook saved to Photos" : "Couldn't save")
-                                } label: { wallThumb("Scrapbook") { ThemeArt(theme: t, variant: 1) } }
+                                    Task {
+                                        do {
+                                            try await WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1))
+                                            Haptics.success(); app.flash("Wallpaper saved to Photos")
+                                        } catch { app.flash(error.localizedDescription) }
+                                    }
+                                } label: {
+                                    wallThumb(extra.contains("_k") ? "Scrapbook" : "Alternate") { ThemeArt(theme: t, variant: 1) }
+                                }
                                 .buttonStyle(.plain)
                             }
                         }
@@ -635,8 +643,12 @@ struct ThemeDetailView: View {
                         } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
                             .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                         Button {
-                            let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
-                            app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
+                            Task {
+                                do {
+                                    try await WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
+                                    app.flash("Wallpaper saved to Photos")
+                                } catch { app.flash(error.localizedDescription) }
+                            }
                         } label: { Label("Wallpaper", systemImage: "square.and.arrow.down") }
                             .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
                     }
@@ -675,7 +687,8 @@ struct ThemeDetailView: View {
                     .aspectRatio(1.0 / 2.16, contentMode: .fit)
                     .padding(.horizontal, 60)
                     .tag(0)
-                PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }
+                // Setup saves the primary still for Home and Lock. The scrapbook is a separate choice below.
+                PhoneFrame { ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) } }
                     .aspectRatio(1.0 / 2.16, contentMode: .fit)
                     .padding(.horizontal, 60)
                     .tag(1)
