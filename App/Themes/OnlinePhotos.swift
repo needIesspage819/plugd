@@ -47,8 +47,9 @@ final class OnlinePhotoSearch: ObservableObject {
             guard let u = URL(string: s) else { continue }
             var req = URLRequest(url: u, timeoutInterval: 30)
             req.setValue("Plugd/0.5 (personal iPhone app)", forHTTPHeaderField: "User-Agent")
-            if let (d, _) = try? await URLSession.shared.data(for: req), let img = UIImage(data: d) {
-                return PhotoBank.downscale(img, maxSide: 1600)
+            // Decode straight to phone size: library originals can be huge.
+            if let (d, _) = try? await URLSession.shared.data(for: req), let img = PhotoBank.thumbnail(d, maxSide: 1600) {
+                return img
             }
         }
         return nil

@@ -109,6 +109,7 @@ struct ThemesView: View {
             .sheet(isPresented: $showMixer) { ThemeMixerSheet(start: t).environmentObject(app) }
             .onAppear {
                 if Snapshot.screen == "photo-maker" { showPhotoMaker = true }
+                if Snapshot.screen == "theme-mixer" { showMixer = true }
                 if Snapshot.screen == "photo-detail" { detail = app.customThemes.first { $0.id == "photo-demo" } }
                 if Snapshot.screen == "theme-sections" { detail = ThemeLibrary.theme(id: Snapshot.themeID ?? "northPole") }
                 if Snapshot.screen == "theme-detail" || Snapshot.screen == "apply-all" { detail = ThemeLibrary.theme(id: Snapshot.themeID ?? "sunsetDrive") }
