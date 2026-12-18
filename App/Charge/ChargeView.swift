@@ -6,8 +6,13 @@ struct ChargingScreenView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject var battery = BatteryMonitor.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showChrome = true
 
+    // An unobtrusive nightstand view must not hide its only explicit exit from assistive input.
+    private var keepsCloseVisible: Bool { voiceOver || switchControl || typeSize.isAccessibilitySize }
     private var full: Bool { battery.isCharging && (battery.isFull || battery.level >= 0.995) }
 
     var body: some View {
@@ -32,7 +37,7 @@ struct ChargingScreenView: View {
             .animation(.smooth, value: battery.level)
             .animation(.smooth(duration: 0.8), value: battery.isCharging)
 
-            if showChrome {
+            if showChrome || keepsCloseVisible {
                 VStack {
                     HStack {
                         Spacer()
@@ -43,6 +48,7 @@ struct ChargingScreenView: View {
                                 .hitTarget()
                         }
                         .accessibilityLabel("Close")
+                        .accessibilityIdentifier("charging-close")
                     }
                     Spacer()
                 }
@@ -52,10 +58,20 @@ struct ChargingScreenView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .onTapGesture { withAnimation { showChrome.toggle() } }
+        .onTapGesture {
+            guard !keepsCloseVisible else { return }
+            withAnimation { showChrome.toggle() }
+        }
+        .accessibilityAction(.escape) { dismiss() }
+        .task(id: keepsCloseVisible) {
+            showChrome = true
+            guard !keepsCloseVisible else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation { showChrome = false }
+        }
         .onAppear {
             if app.keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
-            Task { try? await Task.sleep(for: .seconds(3)); withAnimation { showChrome = false } }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: battery.isCharging) { was, now in
