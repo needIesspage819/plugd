@@ -788,11 +788,11 @@ struct CandleFace: View {
                     Image(uiImage: holder).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: S, height: S)
                     HStack(spacing: 2) {
                         if charging { Image(systemName: "bolt.fill").font(.system(size: S * 0.07, weight: .bold)) }
-                        Text("\(Int((lv * 100).rounded()))%").font(.system(size: S * 0.11, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
+                        Text(level == nil ? "--" : "\(Int((lv * 100).rounded()))%").font(.system(size: S * 0.11, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
-                    .position(x: S * 0.5, y: S * 0.94)
+                    .position(x: S * 0.5, y: S * 0.92)
                 }
                 .frame(width: S, height: S)
                 .frame(width: g.size.width, height: g.size.height)
@@ -1186,7 +1186,7 @@ struct WeatherWindowWideFace: View {
                     }
                     .font(.custom("Noteworthy-Bold", size: h * 0.076))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.24))
+                    .foregroundStyle(Cutouts.image(theme, 13) == nil ? Color.white : Color(red: 0.2, green: 0.18, blue: 0.24))
                     .frame(maxWidth: h * 0.82)
                     .rotationEffect(.degrees(-3))
                     .offset(y: h * 0.03)

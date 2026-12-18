@@ -137,10 +137,10 @@ struct WidgetWall: View {
         }
     }
 
-    private func art(_ t: PlugdTheme, _ d: Date) -> some View {
+    private func art(_ t: PlugdTheme, _ d: Date, _ size: WidgetFamily) -> some View {
         ZStack {
             LiveAmbient(theme: t)
-            ArtFace(theme: t, date: d).padding()
+            ArtFace(theme: t, date: d, size: size).padding()
         }
     }
 
@@ -160,7 +160,7 @@ struct WidgetWall: View {
         // Small
         a.append(item("Battery", S, margins: true, BatterySmallFace(theme: t, level: 0.64, charging: true), t.c0))
         a.append(item("Date", S, margins: true, DateFace(theme: t, date: d), t.c0))
-        a.append(item("Theme art", S, art(t, d), artBackground))
+        a.append(item("Theme art", S, art(t, d, .systemSmall), artBackground))
         a.append(item("Sticker", S, sticker(.systemSmall), wash))
         a.append(item("Power object", S, margins: true, ObjectBatteryFace(theme: t, level: 0.64, charging: true), blurred(t.wallPhoto(0), 12, 0.35)))
         a.append(item("Photo pile", S, PhotoStackFace(theme: t, date: d, size: .systemSmall), blurred(t.wallPhoto(0), 14, 0.35)))
@@ -184,7 +184,7 @@ struct WidgetWall: View {
         a.append(item("Plant", S, PlantFace(theme: t), wash))
         // Medium
         a.append(item("Battery", M, margins: true, BatteryMediumFace(theme: t, level: 0.64, charging: true), t.c0))
-        a.append(item("Theme art", M, art(t, d), artBackground))
+        a.append(item("Theme art", M, art(t, d, .systemMedium), artBackground))
         a.append(item("Sticker", M, sticker(.systemMedium), wash))
         a.append(item("Art tile", M, Color.clear, tileBackground))
         a.append(item("Photo pile", M, PhotoStackFace(theme: t, date: d, size: .systemMedium), blurred(t.wallPhoto(0), 14, 0.35)))
@@ -198,7 +198,7 @@ struct WidgetWall: View {
         a.append(item("Neon sign", M, NeonSignFace(theme: t, date: d), Color.black))
         a.append(item("Advent calendar", M, AdventFace(theme: t, date: d), Color.clear))
         // Large
-        a.append(item("Theme art", L, art(t, d), artBackground))
+        a.append(item("Theme art", L, art(t, d, .systemLarge), artBackground))
         a.append(item("Sticker", L, sticker(.systemLarge), wash))
         a.append(item("Power object", L, margins: true, ObjectBatteryFace(theme: t, level: 0.64, charging: true), blurred(t.wallPhoto(0), 12, 0.35)))
         a.append(item("Photo pile", L, PhotoStackFace(theme: t, date: d, size: .systemLarge), blurred(t.wallPhoto(0), 14, 0.35)))

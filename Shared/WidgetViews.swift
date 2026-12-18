@@ -116,11 +116,21 @@ struct DateFace: View {
 struct ArtFace: View {
     let theme: PlugdTheme
     let date: Date
+    var size: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var envFamily
+    private var points: CGFloat {
+        switch size ?? envFamily {
+        case .systemLarge: return 56
+        case .systemMedium: return 40
+        default: return 30
+        }
+    }
     var body: some View {
         VStack(alignment: .leading) {
             Spacer()
             Text(date, style: .time)
-                .font(.system(size: 30, weight: .bold, design: theme.fontDesign))
+                .font(.system(size: points, weight: .bold, design: theme.fontDesign))
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.35), radius: 6)
