@@ -37,12 +37,8 @@ final class PlugdThemePreviewTests: XCTestCase {
 
     @MainActor
     private func assertSelected(_ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let selected = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isSelected == true"),
-            object: button
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed,
-                       "\(button.label) should become the selected preview.", file: file, line: line)
+        XCTAssertTrue(button.wait(for: \.isSelected, toEqual: true, timeout: 10),
+                      "\(button.label) should become the selected preview.", file: file, line: line)
     }
 
     @MainActor
