@@ -66,6 +66,10 @@ final class AppState: ObservableObject {
             favorites = Array(g.suffix(3))
             recent = Array(g.prefix(4))
         }
+        // Decode the current wallpaper off the main thread while the first screen builds (PhotoBank caches it).
+        if let first = theme.wallPhotos.first {
+            DispatchQueue.global(qos: .userInitiated).async { _ = PhotoBank.image(first) }
+        }
     }
 
     var theme: PlugdTheme { ThemeLibrary.theme(id: themeID, custom: customThemes) }
