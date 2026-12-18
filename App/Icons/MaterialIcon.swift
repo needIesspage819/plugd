@@ -90,8 +90,8 @@ struct AppGlyph: View {
 /// How one theme draws its icons: the plate behind, the material of the glyph, and the edge.
 struct IconLook {
     enum Plate {
-        case blurPhoto(dim: Double)      // soft slice of the wallpaper, like velvet or frosted glass
-        case photo(dim: Double)          // sharp slice of the wallpaper
+        case blurPhoto(dim: Double)      // soft slice of a theme subject photo, like velvet or frosted glass
+        case photo(dim: Double)          // sharp slice of a theme subject photo
         case velvet(Color)               // deep fabric color with soft light
         case solid(Color)
         case cycle                       // a different theme color per app
@@ -108,7 +108,7 @@ struct IconLook {
         case neon                        // glowing tube in the tint
         case solid                       // flat tint
         case brand                       // the app's own color
-        case photo                       // glyph cut out of the wallpaper
+        case photo                       // glyph cut out of a theme subject photo
         case pixel                       // hard 8-bit pixels in the tint
         case sticker                     // white die-cut sticker with a tint edge
         case duo                         // two-tone gradient in the tint
@@ -333,7 +333,8 @@ struct MaterialIcon: View {
 
     private func photoSlice(blur: CGFloat, dim: Double) -> some View {
         ZStack {
-            if let img = theme.wallPhoto(0) {
+            // The theme's own subject photos, never a crop of the wallpaper (owner rule).
+            if let img = theme.widgetPhoto(seed % 3) {
                 let k = seed
                 Image(uiImage: img).resizable().scaledToFill()
                     .frame(width: size * 2.6, height: size * 2.6)
@@ -428,7 +429,7 @@ struct MaterialIcon: View {
             (b.luminance > 0.82 ? Color.black : b).mask(mask)
         case .photo:
             ZStack {
-                if let img = theme.wallPhoto(0) {
+                if let img = theme.widgetPhoto(seed % 3) {
                     Image(uiImage: img).resizable().scaledToFill()
                         .frame(width: s * look.scale * 1.6, height: s * look.scale * 1.6)
                         .offset(x: CGFloat(seed % 7 - 3) * s * 0.06)
