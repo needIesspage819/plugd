@@ -40,6 +40,16 @@ enum LiveActivityManager {
         }
     }
 
+    /// The theme is fixed when an activity starts, so a theme change ends it and starts a new one.
+    static func restart(_ state: ChargeAttributes.ContentState) {
+        let old = Activity<ChargeAttributes>.activities
+        guard !old.isEmpty else { return }
+        Task {
+            for a in old { await a.end(nil, dismissalPolicy: .immediate) }
+            startOrUpdate(state)
+        }
+    }
+
     static func endAll() {
         for activity in Activity<ChargeAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
