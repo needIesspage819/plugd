@@ -1,0 +1,36 @@
+name: QA Confirmed Photo Saves
+on:
+  push:
+    branches: [dot/plugd-confirm-photos]
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test injected failures, persisted successes and retry
+        run: |
+          swiftc -swift-version 6 -parse-as-library App/Themes/ApplyPhoto.swift tools/test_apply_photos.swift -o /tmp/test_apply_photos
+          /tmp/test_apply_photos
+      - name: Select Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Prepare Xcode project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate
+      - name: Build real iPhone target
+        run: |
+          if ! xcodebuild -project Plugd.xcodeproj -scheme Plugd -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1; then
+            grep -nE 'error:|BUILD FAILED' build.log | head -40 || true
+            exit 1
+          fi
+          tail -5 build.log
