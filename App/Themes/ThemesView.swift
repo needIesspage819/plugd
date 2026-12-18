@@ -303,7 +303,8 @@ struct ThemeDetailView: View {
             (t.isDark ? t.c0 : t.c0.mix(with: .black, by: 0.82)).ignoresSafeArea()
             // The theme's own art fills the sheet, softened so the phone stays the hero.
             ThemeArt(theme: t).blur(radius: 34).opacity(t.isDark ? 0.7 : 0.5).ignoresSafeArea()
-            LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.55), (t.isDark ? t.c0 : Color.black).opacity(0.9)],
+            let fade: Color = (t.isDark ? t.c0 : Color.black).opacity(0.9)
+            LinearGradient(colors: [Color.black.opacity(0.25), Color.black.opacity(0.55), fade],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             ScrollViewReader { proxy in
             ScrollView(.vertical) {

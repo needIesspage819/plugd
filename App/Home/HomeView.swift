@@ -104,10 +104,10 @@ struct HomeView: View {
                 .animation(.smooth(duration: 0.6), value: t.id)
                 // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
                 .visualEffect { content, proxy in
-                    let y = proxy.frame(in: .scrollView).minY
-                    return content
-                        .offset(y: y < 0 ? -y * 0.35 : -y)
-                        .scaleEffect(y > 0 ? 1 + y / 300 : 1, anchor: .top)
+                    let y: CGFloat = proxy.frame(in: .scrollView).minY
+                    let dy: CGFloat = y < 0 ? -y * 0.35 : -y
+                    let s: CGFloat = y > 0 ? 1 + y / 300 : 1
+                    return content.offset(y: dy).scaleEffect(s, anchor: .top)
                 }
             LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
                                    .init(color: .clear, location: 0.22),
@@ -182,7 +182,7 @@ struct HomeView: View {
             Button { Haptics.tap(); app.tab = .charge } label: {
                 statusCell(t, symbol: battery.isCharging ? "bolt.fill" : "battery.75", tint: t.accent,
                            value: "\(Int((battery.level * 100).rounded()))%",
-                           label: battery.minutesToFull.map { "Full in " + ChargeMath.timeText(minutes: $0) } ?? (battery.isFull ? "Full" : "Battery"))
+                           label: batteryLabel)
             }
             .buttonStyle(PressStyle())
             Rectangle().fill(t.ink.opacity(0.1)).frame(width: 1, height: 44)
@@ -192,6 +192,11 @@ struct HomeView: View {
                 .accessibilityElement(children: .combine)
         }
         .card(t, padding: 18, radius: 26)
+    }
+
+    private var batteryLabel: String {
+        if let m = battery.minutesToFull { return "Full in " + ChargeMath.timeText(minutes: m) }
+        return battery.isFull ? "Full" : "Battery"
     }
 
     private func statusCell(_ t: PlugdTheme, symbol: String, tint: Color, value: String, label: String) -> some View {
