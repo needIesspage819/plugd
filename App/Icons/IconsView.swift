@@ -3,6 +3,7 @@ import PhotosUI
 
 struct IconsView: View {
     @EnvironmentObject var state: AppState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var store = IconStore.shared
     @State private var category: AppCategory? = .popular
     @State private var search = ""
@@ -114,7 +115,7 @@ struct IconsView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-            .animation(.spring(duration: 0.35), value: style)
+            .animation(Animation.select(reduceMotion), value: style)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("See your home screen with these icons")
@@ -143,8 +144,10 @@ struct IconsView: View {
                                 .foregroundStyle(style == s ? theme.ink : theme.inkSoft)
                         }
                         .padding(.vertical, 4)
+                        .animation(Animation.select(reduceMotion), value: style)
                     }
                     .buttonStyle(PressStyle())
+                    .accessibilityAddTraits(style == s ? .isSelected : [])
                 }
             }
             .padding(.horizontal, 4)
@@ -157,10 +160,10 @@ struct IconsView: View {
             Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
             Spacer()
             Menu {
-                Button { store.saved.selected = store.onPhoneIDs() } label: {
+                Button { Haptics.select(); store.saved.selected = store.onPhoneIDs() } label: {
                     Label("Pick apps on this phone", systemImage: "iphone")
                 }
-                Button { store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id } } label: {
+                Button { Haptics.select(); store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id } } label: {
                     Label("Pick popular apps", systemImage: "star")
                 }
                 PhotosPicker(selection: $setPick, matching: .images) {
@@ -171,12 +174,14 @@ struct IconsView: View {
                         for id in Array(store.photos.keys) { store.setPhoto(nil, for: id) }
                     }
                 }
-                Button("Clear picks", role: .destructive) { store.saved.selected.removeAll() }
+                Button("Clear picks", role: .destructive) { Haptics.tap(); store.saved.selected.removeAll() }
             } label: {
                 Image(systemName: "ellipsis.circle.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(theme.ink.opacity(0.7))
+                    .hitTarget()
             }
+            .accessibilityLabel("More icon options")
         }
     }
 
@@ -189,7 +194,9 @@ struct IconsView: View {
                     .autocorrectionDisabled()
                     .foregroundStyle(theme.ink)
                 if !search.isEmpty {
-                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(theme.inkSoft) }
+                    Button { Haptics.tap(); search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(theme.inkSoft).hitTarget() }
+                        .padding(.vertical, -12) // 44pt tap area without a taller search bar
+                        .accessibilityLabel("Clear search")
                 }
             }
             .padding(12)
@@ -222,11 +229,13 @@ struct IconsView: View {
             Spacer()
             Button {
                 Haptics.select()
-                withAnimation(.spring(duration: 0.25)) { store.setPicked(ids, !all) }
+                withAnimation(Animation.select(reduceMotion)) { store.setPicked(ids, !all) }
             } label: {
                 Label(all ? "Unpick all" : "Pick all", systemImage: all ? "minus.circle" : "checkmark.circle")
                     .font(.system(size: 14, weight: .semibold, design: theme.fontDesign))
+                    .hitTarget()
             }
+            .padding(.vertical, -12) // 44pt tap area, same row height
             .disabled(ids.isEmpty)
         }
         .padding(.horizontal, 2)
@@ -240,7 +249,7 @@ struct IconsView: View {
                 let missing = InstalledApps.isMissing(app)
                 Button {
                     Haptics.select()
-                    withAnimation(.spring(duration: 0.25)) { store.toggle(app.id) }
+                    withAnimation(Animation.select(reduceMotion)) { store.toggle(app.id) }
                 } label: {
                     VStack(spacing: 6) {
                         ThemedIcon(app: app, theme: theme, style: style, size: 62, custom: store.photos[app.id], monogram: store.saved.monogram)
@@ -259,6 +268,7 @@ struct IconsView: View {
                     }
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityAddTraits(picked ? .isSelected : [])
                 .contextMenu {
                     Button { editing = app } label: { Label("Edit icon, name or link", systemImage: "slider.horizontal.3") }
                     if app.category == .custom {
@@ -399,7 +409,7 @@ struct IconExportSheet: View {
         .tint(theme.accent)
         .presentationDragIndicator(.visible)
         .onAppear { if pack == nil { prepare() } }
-        .onChange(of: fullScreen) { _, _ in pack = nil; fileURL = nil; prepare() }
+        .onChange(of: fullScreen) { _, _ in Haptics.tap(); pack = nil; fileURL = nil; prepare() }
         .sheet(isPresented: $showShortcutIcons) { ShortcutIconsSheet(theme: theme) }
         .sheet(isPresented: $showWidgets) { WidgetGuideSheet(theme: theme) }
     }
@@ -520,6 +530,7 @@ struct IconEditSheet: View {
                                 .font(.system(size: 20, weight: .bold, design: theme.fontDesign))
                                 .frame(width: 42, height: 42)
                                 .background(RoundedRectangle(cornerRadius: 10).fill(theme.ink.opacity(0.08)))
+                                .hitTarget()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("First letter")
@@ -529,6 +540,7 @@ struct IconEditSheet: View {
                                     .font(.system(size: 20))
                                     .frame(width: 42, height: 42)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(theme.ink.opacity(0.08)))
+                                    .hitTarget()
                             }
                             .buttonStyle(.plain)
                         }
@@ -652,8 +664,10 @@ struct AddAppSheet: View {
                                     .font(.system(size: 20))
                                     .frame(width: 42, height: 42)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(symbol == s ? theme.accent.opacity(0.3) : Color.clear))
+                                    .hitTarget()
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(symbol == s ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 6)
@@ -777,6 +791,7 @@ struct IconHomePreview: View {
                             Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                                 .frame(width: 40, height: 40)
                                 .background(.ultraThinMaterial, in: Circle())
+                                .hitTarget()
                         }
                         .accessibilityLabel("Close")
                     }
