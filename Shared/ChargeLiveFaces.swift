@@ -146,8 +146,12 @@ struct ChargeLockFace: View {
         .background {
             ZStack {
                 // The theme's photo as frosted glass: heavily blurred and evenly tinted, so it reads as one clean panel.
+                // Color.clear holds the card's size: a bare scaledToFill photo grew this background past the card,
+                // and its dark tint showed as a square box over whatever sat above or below.
                 if let img = theme.widgetPhoto(0) {
-                    Image(uiImage: img).resizable().scaledToFill().blur(radius: 36, opaque: true).saturation(1.1).opacity(0.4)
+                    Color.clear.overlay {
+                        Image(uiImage: img).resizable().scaledToFill().blur(radius: 36, opaque: true).saturation(1.1).opacity(0.4)
+                    }
                 }
                 Color(hex: theme.palette.first ?? "000000").opacity(0.55)
                 Color.black.opacity(lit ? 0.18 : 0.35)
@@ -159,9 +163,9 @@ struct ChargeLockFace: View {
                                              startPoint: .top, endPoint: .bottom))
                 }
             }
-            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(theme.accent.opacity(lit ? 0.35 : 0.12), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.accent.opacity(lit ? 0.35 : 0.12), lineWidth: 1))
     }
 }
 
