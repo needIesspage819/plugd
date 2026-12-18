@@ -16,9 +16,10 @@ struct PlugdApp: App {
                     case "charge": app.showCharging = true
                     case "wallset": NotificationCenter.default.post(name: .plugdWallpaperSet, object: url)
                     case "theme":
-                        if let t = PlugdTheme.fromShareURL(url) {
+                        do {
+                            let t = try PlugdTheme.fromShareURL(url)
                             app.saveCustomTheme(t); app.apply(t); app.tab = .themes
-                        } else { app.flash("That theme link is broken") }
+                        } catch { app.flash(error.localizedDescription) }
                     case "themes": app.tab = .themes
                     case "icons": app.tab = .icons
                     case "walls", "wallpapers": app.tab = .walls

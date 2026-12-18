@@ -391,7 +391,7 @@ struct LiveAmbient: View {
     var body: some View {
         if let k = Self.kind(theme.objectSource.id) {
             LiveDrift(sprites: k.sprites, direction: k.direction, crossing: k.crossing, size: k.size,
-                      lanes: [0.12, 0.34, 0.62, 0.88], perLane: 1, seed: theme.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 7, faceAlong: false,
+                      lanes: [0.12, 0.34, 0.62, 0.88], perLane: 1, seed: theme.appearanceID.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 7, faceAlong: false,
                       opacity: k.opacity * strength)
                 .allowsHitTesting(false)
         }

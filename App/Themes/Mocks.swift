@@ -214,7 +214,7 @@ struct HomeLayout {
     /// heat on desert and lava themes, a night sky on space themes.
     static func weather(_ t: PlugdTheme, winter: Bool) -> (temp: Int, sky: Sky, day: Bool) {
         let night = t.wallStyle == .stars || t.tags.contains("Space")
-        switch t.id {
+        switch t.appearanceID {
         case "thunder", "villainHour": return (58, .storm, true)
         case "rainyDay", "rainforest", "tokyoNeon", "tokyoNight", "lightTrails": return (54, .rain, !t.isDark)
         case "haunt", "forest", "solarized", "rosePineDawn": return (49, .fog, true)
@@ -228,7 +228,7 @@ struct HomeLayout {
 
     /// An accessory home screen built from the theme's own words: its spots and objects differ from theme to theme.
     private static func accessoryLayout(_ t: PlugdTheme, hash h: Int) -> HomeLayout {
-        if let k = ownSpot[t.id], let items = ownItems[t.id], k < spots.count, spots[k].count == items.count {
+        if let k = ownSpot[t.appearanceID], let items = ownItems[t.appearanceID], k < spots.count, spots[k].count == items.count {
             var slots: [Slot] = []
             for (spot, a) in zip(spots[k], items) {
                 var s = spot
@@ -239,7 +239,7 @@ struct HomeLayout {
         }
         let key = ([t.name, t.vibe] + t.tags).joined(separator: " ").lowercased()
         let words = Set(key.split { !$0.isLetter }.map(String.init))
-        let id = t.id.lowercased()
+        let id = t.appearanceID.lowercased()
         func has(_ list: [String]) -> Bool { list.contains { words.contains($0) || id.hasPrefix($0) } }
         func rot(_ a: [Accessory], _ k: Int) -> [Accessory] {
             guard !a.isEmpty else { return a }
@@ -331,16 +331,16 @@ struct HomeLayout {
     static func pick(for t: PlugdTheme) -> HomeLayout {
         // Every theme with the real-object set gets an accessory home screen, a different mix per theme.
         if Cutouts.image(t, 17) != nil, Cutouts.image(t, 21) != nil {
-            let h = t.id.unicodeScalars.reduce(11) { ($0 &* 37 &+ Int($1.value)) & 0xffff }
+            let h = t.appearanceID.unicodeScalars.reduce(11) { ($0 &* 37 &+ Int($1.value)) & 0xffff }
             return accessoryLayout(t, hash: h)
         }
         // Themes with real-photo objects show them off: object + art tile, the WallPics way.
         if Cutouts.image(t, 1) != nil, Cutouts.image(t, 2) != nil {
-            let h = t.id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+            let h = t.appearanceID.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
             return all[h % 3 == 0 ? 7 : 6]
         }
-        if let i = picks[t.id] { return all[i] }
-        let h = t.id.unicodeScalars.reduce(5) { ($0 &* 33 &+ Int($1.value)) & 0xffff }
+        if let i = picks[t.appearanceID] { return all[i] }
+        let h = t.appearanceID.unicodeScalars.reduce(5) { ($0 &* 33 &+ Int($1.value)) & 0xffff }
         return all[h % 6]
     }
 }
@@ -441,7 +441,7 @@ struct HomeWidgetView: View {
                     ZStack(alignment: .leading) {
                         pic(n)
                         LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
-                        let q = Quotes.pick(for: theme.id)
+                        let q = Quotes.pick(for: theme.appearanceID)
                         // Author on top as a kicker: no small line under the big text (owner's rule).
                         VStack(alignment: .leading, spacing: m * 0.04) {
                             Text(q.by.uppercased())

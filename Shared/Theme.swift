@@ -209,6 +209,10 @@ struct PlugdTheme: Identifiable, Hashable, Codable {
     /// Theme Mixer: borrow the icons or the floating objects of another built-in theme.
     var iconsFrom: String? = nil
     var objectsFrom: String? = nil
+    /// An imported copy has its own record ID but keeps the sender's visual seed.
+    var sharedAppearanceID: String? = nil
+
+    var appearanceID: String { sharedAppearanceID ?? id }
 
     var iconSource: PlugdTheme { iconsFrom.map { ThemeLibrary.theme(id: $0) } ?? self }
     var objectSource: PlugdTheme { objectsFrom.map { ThemeLibrary.theme(id: $0) } ?? self }
@@ -393,30 +397,57 @@ extension PlugdTheme {
 
 // MARK: - Share codes
 
+enum ThemeShareError: LocalizedError {
+    case brokenLink, localPhotos, missingBundledArt
+
+    var errorDescription: String? {
+        switch self {
+        case .brokenLink: return "That theme link is broken."
+        case .localPhotos: return "This link doesn't include the original photos. Photo themes stay on the device that created them."
+        case .missingBundledArt: return "Some of this theme's artwork isn't installed. Update Plugd and try the link again."
+        }
+    }
+}
+
 extension PlugdTheme {
-    /// plugd://theme?d=... link that rebuilds this theme on another phone.
+    private var hasLocalShareArt: Bool {
+        appearanceID.hasPrefix("photo-") || (photos ?? []).contains { !$0.hasPrefix("b:") }
+    }
+
+    /// Shares a theme's recipe, not photos or cutouts stored only on this device.
     var shareURL: URL? {
-        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        guard !hasLocalShareArt, let data = try? JSONEncoder().encode(self) else { return nil }
         let code = data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         return URL(string: "plugd://theme?d=\(code)")
     }
 
-    static func fromShareURL(_ url: URL) -> PlugdTheme? {
+    static func fromShareURL(_ url: URL) throws -> PlugdTheme {
         guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              var code = comps.queryItems?.first(where: { $0.name == "d" })?.value else { return nil }
+              comps.scheme == "plugd", comps.host == "theme",
+              var code = comps.queryItems?.first(where: { $0.name == "d" })?.value else { throw ThemeShareError.brokenLink }
         code = code.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while code.count % 4 != 0 { code += "=" }
         guard let data = Data(base64Encoded: code), var t = try? JSONDecoder().decode(PlugdTheme.self, from: data),
-              t.palette.count == 4 else { return nil }
-        t.id = "custom-" + UUID().uuidString.prefix(8).lowercased()
+              t.palette.count == 4 else { throw ThemeShareError.brokenLink }
+        guard !t.hasLocalShareArt else { throw ThemeShareError.localPhotos }
+        let appearanceID = t.appearanceID
+        guard !appearanceID.isEmpty, appearanceID.utf8.count <= 128,
+              appearanceID.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 })
+        else { throw ThemeShareError.brokenLink }
+        // Require every claimed bundled image and source theme to be available; don't silently substitute other art.
+        guard (t.photos ?? []).allSatisfy({ !$0.contains("/") && !$0.contains("..") && PhotoBank.url($0) != nil }),
+              [t.iconsFrom, t.objectsFrom].compactMap({ $0 }).allSatisfy({ id in ThemeLibrary.all.contains { $0.id == id } })
+        else { throw ThemeShareError.missingBundledArt }
+
+        // A stock theme's packs and cutouts are keyed by its original ID.
+        let stockID = ThemeLibrary.all.first { $0.id == appearanceID }?.id
+        t.iconsFrom = t.iconsFrom ?? stockID
+        t.objectsFrom = t.objectsFrom ?? stockID
+        t.sharedAppearanceID = appearanceID
+        t.id = "custom-" + UUID().uuidString.lowercased()
         t.isCustom = true
         if !t.tags.contains("Mine") { t.tags.append("Mine") }
-        // Links come from anyone: keep only bundled photo names (no paths into the sandbox, which delete would remove)
-        // and borrow only from built-in themes. The sender's own photos don't exist on this phone anyway.
-        t.photos = t.photos?.filter { $0.hasPrefix("b:") && !$0.contains("/") && !$0.contains("..") }
-        if let s = t.iconsFrom, !ThemeLibrary.all.contains(where: { $0.id == s }) { t.iconsFrom = nil }
-        if let s = t.objectsFrom, !ThemeLibrary.all.contains(where: { $0.id == s }) { t.objectsFrom = nil }
         return t
     }
 }

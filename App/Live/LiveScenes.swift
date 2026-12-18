@@ -47,7 +47,7 @@ struct LiveFrame: View {
                         .clipped()
                 }
             }
-            if object, let obj = Cutouts.trimmed(theme, theme.id == "heroSplash" ? 3 : 1) {
+            if object, let obj = Cutouts.trimmed(theme, theme.appearanceID == "heroSplash" ? 3 : 1) {
                 GeometryReader { g in
                     let w = g.size.width, h = g.size.height
                     Ellipse().fill(.black.opacity(0.3)).frame(width: w * 0.45, height: w * 0.05).blur(radius: 10)

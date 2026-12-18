@@ -470,7 +470,7 @@ struct NeonSignFace: View {
     }
 
     var symbol: String {
-        let key = (theme.id + " " + theme.tags.joined(separator: " ") + " " + theme.vibe).lowercased()
+        let key = (theme.appearanceID + " " + theme.tags.joined(separator: " ") + " " + theme.vibe).lowercased()
         let map: [(String, String)] = [("christmas", "snowflake"), ("snow", "snowflake"), ("winter", "snowflake"),
             ("rose", "heart"), ("love", "heart"), ("valentine", "heart"), ("money", "dollarsign"), ("cash", "dollarsign"),
             ("music", "music.note"), ("space", "moon.stars"), ("night", "moon.stars"), ("moon", "moon.stars"),
@@ -756,7 +756,7 @@ struct CandleFace: View {
                 let top = S * (Self.base - (0.10 + 0.58 * lv))
                 let w = S * (Self.x1 - Self.x0)
                 let eh = w * 0.16
-                let wax = Self.waxColor(pillar, key: theme.id)
+                let wax = Self.waxColor(pillar, key: theme.appearanceID)
                 let tick = date.timeIntervalSince1970 / 60
                 let flick = 1 + 0.06 * sin(tick * 2.7) + (charging ? 0.25 : 0)
                 ZStack(alignment: .topLeading) {

@@ -746,11 +746,11 @@ enum LockClock {
         let photos = t.wallPhotos
         if photos.indices.contains(wallpaperVariant), photos[wallpaperVariant].contains("_k"),
            lightOnScrapbook.contains(t.id) { return false }
-        return ink[t.id] != nil
+        return ink[t.appearanceID] != nil
     }
 
     static func color(_ t: PlugdTheme, wallpaperVariant: Int = 0) -> Color {
-        guard tinted(t, wallpaperVariant: wallpaperVariant), let hex = ink[t.id] else { return .white }
+        guard tinted(t, wallpaperVariant: wallpaperVariant), let hex = ink[t.appearanceID] else { return .white }
         return Color(hex: hex)
     }
     /// Each font gets its own clock weight, so themes don't all share one bold clock.

@@ -35,7 +35,7 @@ Icons tab > pick apps > **Build icon pack** > **Install with Safari** > Settings
 
 ## Share a theme
 
-Theme > share button sends a `plugd://theme?...` link. Open it on another iPhone with Plugd to add the theme.
+Theme > share button sends a `plugd://theme?...` link. Open it on another iPhone with Plugd to add the theme. Themes made from your own photos stay on your phone; the link only carries a recipe for built-in artwork.
 
 ## Builds
 
