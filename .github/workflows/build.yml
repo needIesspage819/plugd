@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      preflight_only:
+        description: "Verify the release candidate without publishing or updating screenshots"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,7 +22,7 @@ jobs:
   # Every Xcode 16.x lacks the clock effect (checked Dec 17), so live hands use the font clock.
   probe15:
     # Report only: does Xcode 15 (iOS 17 SDK) still have the clock effect? Manual runs only (macOS minutes).
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.preflight_only
     runs-on: macos-14
     timeout-minutes: 10
     continue-on-error: true
@@ -36,6 +41,8 @@ jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 40
+    env:
+      PREFLIGHT_REQUIRED: ${{ (github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch')) || (github.event_name == 'workflow_dispatch' && inputs.preflight_only) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -121,7 +128,7 @@ jobs:
 
       - name: Build for simulator
         id: sim
-        continue-on-error: true
+        continue-on-error: ${{ env.PREFLIGHT_REQUIRED != 'true' }}
         env:
           # x86_64 doubles the compile; only the released Appetize zip needs it. Screenshots run on the arm64 runner.
           SIM_ARCHS: ${{ (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch') && 'arm64 x86_64' || 'arm64' }}
@@ -139,22 +146,39 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent simbuild/Build/Products/Debug-iphonesimulator/Plugd.app Plugd-Simulator.zip
           ls -lh Plugd-Simulator.zip
 
+      - name: Required same-source release preflight on iPhone 12 mini
+        id: preflight
+        if: env.PREFLIGHT_REQUIRED == 'true'
+        timeout-minutes: 10
+        run: bash tools/preflight_release.sh
+
+      - name: Upload release preflight evidence
+        if: always() && (steps.preflight.outcome == 'success' || steps.preflight.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-preflight
+          path: release-evidence
+          if-no-files-found: error
+
       - name: Publish release
-        if: github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch')
+        if: github.ref == 'refs/heads/main' && !inputs.preflight_only && env.PREFLIGHT_REQUIRED == 'true' && steps.sim.outcome == 'success' && steps.preflight.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          shasum -a 256 -c release-evidence/package-sha256.txt
           VER=$(grep MARKETING_VERSION project.yml | head -1 | sed -E 's/.*"([0-9.]+)".*/\1/')
           TAG="v$VER.${{ github.run_number }}"
-          FILES="Plugd.ipa"; [ -f Plugd-Simulator.zip ] && FILES="$FILES Plugd-Simulator.zip"
-          gh release create "$TAG" $FILES --target "$GITHUB_SHA" \
+          gh release create "$TAG" Plugd.ipa Plugd-Simulator.zip --target "$GITHUB_SHA" \
             --title "Plugd $TAG" \
-            --notes "Plugd.ipa is for sideloading and must be signed on your computer. Plugd-Simulator.zip, when present, is for the iOS Simulator, not a physical iPhone. Windows setup and refresh: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/install.md • Source: ${{ github.sha }}" \
+            --notes "Plugd.ipa is for sideloading and must be signed on your computer. Plugd-Simulator.zip is for the iOS Simulator, not a physical iPhone. Windows setup and refresh: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/install.md • Source: ${{ github.sha }} • Focused simulator preflight: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --latest
 
       - name: Screenshots
         timeout-minutes: 15
-        if: steps.sim.outcome == 'success'
+        if: steps.sim.outcome == 'success' && !inputs.preflight_only
         continue-on-error: true
         run: |
           DEV=$(xcrun simctl list devices available -j | python3 -c "
@@ -224,7 +248,7 @@ jobs:
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 
       - name: Save screenshots to repo
-        if: github.ref == 'refs/heads/main' && steps.sim.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.sim.outcome == 'success' && !inputs.preflight_only
         continue-on-error: true
         run: |
           compgen -G 'shots/*.png' > /dev/null || exit 0

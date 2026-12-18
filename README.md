@@ -39,4 +39,6 @@ Theme > share button sends a `plugd://theme?...` link. Open it on another iPhone
 
 ## Builds
 
-Push to `main` builds and takes screenshots. Add `[release]` to the commit message to publish a new release.
+Push to `main` builds and takes advisory screenshots. A `[release]` commit (or a manual run on `main`) publishes only after the device archive, the exact simulator package on an iPhone 12 mini simulator, and the Photos retry test pass. The workflow stores the source SHA, package hashes, and checked render frames under **release-preflight**. Run it with **preflight_only** enabled to test a branch without publishing or committing screenshots.
+
+This is a focused smoke check, not full visual sign-off or a physical iPhone install. For changes that affect broad theme rendering or the catalog (shared wallpaper, Home preview, Lock Screen, icons, or charging code), finish and review a **full-catalog** pass on the exact candidate SHA before requesting release. Check Home, Lock Screen, and charging for each theme, and any other surfaces affected by the change.
