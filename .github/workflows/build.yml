@@ -16,7 +16,8 @@ concurrency:
 jobs:
   # Every Xcode 16.x lacks the clock effect (checked Dec 17), so live hands use the font clock.
   probe15:
-    # Report only: does Xcode 15 (iOS 17 SDK) still have the clock effect?
+    # Report only: does Xcode 15 (iOS 17 SDK) still have the clock effect? Manual runs only (macOS minutes).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-14
     timeout-minutes: 10
     continue-on-error: true
@@ -46,6 +47,9 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
       - name: Make Xcode project
@@ -82,26 +86,13 @@ jobs:
             echo "::warning title=Build warnings::$MSG"
           fi
 
-      - name: Get Xcode 16 widgets
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: widgets-x16
-          path: x16dl
-
       - name: Pack IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
-          if [ -f x16dl/widgets-x16.zip ]; then
-            rm -rf Payload/Plugd.app/PlugIns/PlugdWidgets.appex
-            ditto -x -k x16dl/widgets-x16.zip Payload/Plugd.app/PlugIns/
-            echo "::notice title=Live widgets::IPA uses the Xcode 16 widgets (smooth live motion)"
-          else
-            echo "::warning title=Live widgets::No Xcode 16 widgets, IPA uses Xcode 26 widgets (clocks tick, other motion still)"
-          fi
           ls Payload/Plugd.app/PlugIns || true
-          zip -qry Plugd.ipa Payload
+          # -1: the art is already jpg/webp, max compression only burns CPU
+          zip -qry -1 Plugd.ipa Payload
           ls -lh Plugd.ipa
 
       - name: Upload build log on failure
@@ -120,13 +111,17 @@ jobs:
       - name: Build for simulator
         id: sim
         continue-on-error: true
+        env:
+          # x86_64 doubles the compile; only the released Appetize zip needs it. Screenshots run on the arm64 runner.
+          SIM_ARCHS: ${{ (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch') && 'arm64 x86_64' || 'arm64' }}
         run: |
           set -o pipefail
           xcodebuild \
             -project Plugd.xcodeproj -scheme Plugd -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath simbuild \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO "ARCHS=$SIM_ARCHS" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             build > sim.log 2>&1
           grep -q "BUILD SUCCEEDED" sim.log || { grep -E "error:" sim.log | sort -u | head -20; echo "::error title=Sim build failed::$(grep -E 'error:' sim.log | sort -u | head -5 | tr '\n' ' ')"; exit 1; }
           # Zipped simulator app: upload to appetize.io to try Plugd in a browser on a PC.

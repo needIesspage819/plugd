@@ -5,10 +5,10 @@ Your own phone customizer for iPhone: 82 themes with real wallpapers (real photo
 Works on iOS 26 and newer.
 
 <p>
-<img src="docs/shots/home__neonVolt.jpg" width="200">
-<img src="docs/shots/themes__neonVolt.jpg" width="200">
-<img src="docs/shots/icons__neonVolt.jpg" width="200">
-<img src="docs/shots/charging__neonVolt.jpg" width="200">
+<img src="docs/shots/home__tokyoNeon.jpg" width="200">
+<img src="docs/shots/themes__tokyoNeon.jpg" width="200">
+<img src="docs/shots/icons__tokyoNeon.jpg" width="200">
+<img src="docs/shots/charging__tokyoNeon.jpg" width="200">
 </p>
 
 Screenshots in `docs/shots` are taken by the GitHub build on every push.

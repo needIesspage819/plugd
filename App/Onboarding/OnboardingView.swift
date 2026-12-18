@@ -7,7 +7,7 @@ struct OnboardingView: View {
     @State private var pick: String = ThemeLibrary.fallback.id
 
     private let pages: [(String, String, String)] = [
-        ("paintpalette.fill", "Make it yours", "18 ready themes, or build your own in a minute."),
+        ("paintpalette.fill", "Make it yours", "\(ThemeLibrary.gallery.count) ready themes, or build your own in a minute."),
         ("square.grid.2x2.fill", "Icons for 1,000 apps and real art themes", "Themed icons that open your real apps. Hide the names for a clean look."),
         ("bolt.fill", "Charging, upgraded", "Live % and time to full on your Lock Screen, plus a full-screen show when you plug in.")
     ]
@@ -42,7 +42,8 @@ struct OnboardingView: View {
                         Text("Pick a start").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         Text("You can change it any time.").foregroundStyle(.white.opacity(0.8))
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            // Lazy: 80+ full-size theme photos at once can get the app killed on first launch.
+                            LazyHStack(spacing: 12) {
                                 ForEach(ThemeLibrary.gallery) { th in
                                     Button { Haptics.select(); pick = th.id } label: {
                                         VStack(spacing: 6) {
@@ -84,5 +85,7 @@ struct OnboardingView: View {
             }
         }
         .preferredColorScheme(.dark)
+        // "Show welcome again" should start on the theme you have, not reset it to the fallback.
+        .onAppear { pick = app.themeID }
     }
 }
