@@ -10,14 +10,23 @@ enum PhotoBank {
         return c
     }()
 
-    static var folder: URL {
-        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PhotoThemes", isDirectory: true)
-        if !FileManager.default.fileExists(atPath: u.path) {
-            try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+    /// The old place: this process's own Documents (widgets can't see the app's).
+    private static let legacyFolder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("PhotoThemes", isDirectory: true)
+
+    /// App Group folder when the build has one (widgets see photo themes), else the old Documents folder.
+    static let folder: URL = {
+        let fm = FileManager.default
+        let u = SharedStore.container?.appendingPathComponent("PhotoThemes", isDirectory: true) ?? PhotoBank.legacyFolder
+        try? fm.createDirectory(at: u, withIntermediateDirectories: true)
+        // Copy (not move) older photos in, so a later install without the group still finds them.
+        if u != PhotoBank.legacyFolder, let old = try? fm.contentsOfDirectory(atPath: PhotoBank.legacyFolder.path) {
+            for n in old where !fm.fileExists(atPath: u.appendingPathComponent(n).path) {
+                try? fm.copyItem(at: PhotoBank.legacyFolder.appendingPathComponent(n), to: u.appendingPathComponent(n))
+            }
         }
         return u
-    }
+    }()
 
     static func image(_ name: String) -> UIImage? {
         if let i = cache.object(forKey: name as NSString) { return i }
@@ -49,6 +58,7 @@ enum PhotoBank {
         for n in names {
             cache.removeObject(forKey: n as NSString)
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(n))
+            try? FileManager.default.removeItem(at: legacyFolder.appendingPathComponent(n))
         }
     }
 

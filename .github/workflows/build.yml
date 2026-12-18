@@ -91,6 +91,10 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
           ls Payload/Plugd.app/PlugIns || true
+          # Unsigned build drops entitlements; ad-hoc sign so the IPA carries the App Group for the sideload signer.
+          codesign -f -s - --entitlements Widgets/PlugdWidgets.entitlements Payload/Plugd.app/PlugIns/PlugdWidgets.appex \
+            && codesign -f -s - --entitlements App/Plugd.entitlements Payload/Plugd.app \
+            || echo "::warning title=Entitlements::ad-hoc sign failed, IPA has no App Group (widgets use fallback theme)"
           # -1: the art is already jpg/webp, max compression only burns CPU
           zip -qry -1 Plugd.ipa Payload
           ls -lh Plugd.ipa

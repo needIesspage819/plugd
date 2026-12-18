@@ -39,6 +39,10 @@ in files other workers own, so each has a minimal fix to paste.
 
 ## 1. HIGH: widgets and Live Activity can't see anything the app saves (no App Group)
 
+Fixed on swarm2/group: `Shared/SharedStore.swift` (group defaults + container, falls back when missing), AppState and
+BatteryMonitor mirror theme / custom themes / lastRate and reload widgets, PhotoBank folder in the group (old photos
+copied), ThemeEntity + Live Activity resolve custom themes, CI ad-hoc signs the IPA with the entitlements.
+
 - `Shared/PlugdIntents.swift:15` `ThemeEntity.current` reads `UserDefaults.standard` in the widget process, which is
   not the app's defaults. Every widget left on "theme: none" shows `ThemeLibrary.fallback`, never the app's theme.
 - Same for `ChargeMath.swift:33` (`plugd.lastRate`), `PhotoBank.folder` (widget's own Documents, so photo themes and

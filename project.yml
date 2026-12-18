@@ -110,6 +110,11 @@ targets:
           - CFBundleURLName: com.plugd.app
             CFBundleURLSchemes:
               - plugd
+    # App Group so widgets + Live Activity read the app's theme/photos (SharedStore falls back without it).
+    entitlements:
+      path: App/Plugd.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.plugd.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.plugd.app
@@ -139,6 +144,10 @@ targets:
           - Fonts/PlugdHour.ttf
           - Fonts/PlugdMinute.ttf
           - Fonts/PlugdSecond.ttf
+    entitlements:
+      path: Widgets/PlugdWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.plugd.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.plugd.app.widgets

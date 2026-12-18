@@ -7,24 +7,28 @@ struct ThemeEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Theme" }
     static var defaultQuery = ThemeEntityQuery()
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(ThemeLibrary.theme(id: id).name)", subtitle: "\(ThemeLibrary.theme(id: id).vibe)")
+        let t = theme
+        return DisplayRepresentation(title: "\(t.name)", subtitle: "\(t.vibe)")
     }
-    var theme: PlugdTheme { ThemeLibrary.theme(id: id) }
+    var theme: PlugdTheme { SharedStore.theme(id: id) }
 
     /// The theme for widgets when none is picked: the last theme the app saved.
-    static var current: PlugdTheme { ThemeLibrary.theme(id: UserDefaults.standard.string(forKey: "plugd.theme") ?? "") }
+    static var current: PlugdTheme { SharedStore.theme(id: SharedStore.themeID) }
 }
 
 struct ThemeEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ThemeEntity] {
-        identifiers.filter { id in ThemeLibrary.all.contains { $0.id == id } }.map(ThemeEntity.init(id:))
+        let all = Self.themes
+        return identifiers.filter { id in all.contains { $0.id == id } }.map(ThemeEntity.init(id:))
     }
+    /// Your own themes first (only visible to widgets when the App Group works), then the built-ins.
+    static var themes: [PlugdTheme] { SharedStore.customThemes + ThemeLibrary.all }
     func entities(matching string: String) async throws -> [ThemeEntity] {
         let q = string.lowercased()
-        return ThemeLibrary.all.filter { $0.name.lowercased().contains(q) || $0.tags.contains { $0.lowercased().contains(q) } }
+        return Self.themes.filter { $0.name.lowercased().contains(q) || $0.tags.contains { $0.lowercased().contains(q) } }
             .map { ThemeEntity(id: $0.id) }
     }
-    func suggestedEntities() async throws -> [ThemeEntity] { ThemeLibrary.all.map { ThemeEntity(id: $0.id) } }
+    func suggestedEntities() async throws -> [ThemeEntity] { Self.themes.map { ThemeEntity(id: $0.id) } }
 }
 
 /// Opens Plugd's full-screen charging show. Used by the Control Center button and Shortcuts.

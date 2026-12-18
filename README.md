@@ -22,6 +22,11 @@ Screenshots in `docs/shots` are taken by the GitHub build on every push.
 5. iPhone: **Settings > Privacy & Security > Developer Mode** on. Restart, confirm.
 6. If it won't open: **Settings > General > VPN & Device Management** > your Apple ID > **Trust**.
 
+Widgets and the Lock Screen charge countdown follow your current theme (and your photo themes) through an App Group
+(`group.com.plugd.app`). The IPA carries it ad-hoc signed; Sideloadly is expected to re-register app groups on your
+Apple ID like other sideload tools do, but that is **unverified** (its site doesn't say). If it drops the group,
+nothing breaks: widgets just show the default theme unless you pick one in the widget's settings.
+
 Free Apple ID: re-sign every 7 days. Plugd's Home tab shows the days left and can remind you.
 
 ## Themed icons
