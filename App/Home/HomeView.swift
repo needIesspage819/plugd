@@ -46,7 +46,7 @@ struct HomeView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 34) {
                             // Fills the screen like an onboarding page, leaving the next header peeking.
-                            hero(t, top: geo.safeAreaInsets.top, height: max(geo.size.height + geo.safeAreaInsets.top - 64, 600))
+                            hero(t, top: geo.safeAreaInsets.top, screen: geo.size.height)
                             VStack(alignment: .leading, spacing: 40) {
                                 VStack(alignment: .leading, spacing: 14) {
                                     SectionHeader(theme: t, title: "Create")
@@ -101,7 +101,9 @@ struct HomeView: View {
 
     /// The theme in use as a full-screen poster, paced like the onboarding pages:
     /// slow-breathing art, one big name, one main button. A new theme slides in from the right.
-    private func hero(_ t: PlugdTheme, top: CGFloat, height: CGFloat) -> some View {
+    private func hero(_ t: PlugdTheme, top: CGFloat, screen: CGFloat) -> some View {
+        let full: CGFloat = screen + top - 64
+        let height: CGFloat = max(full, 600)
         let still = reduceMotion
         let page: Animation? = still ? nil : Animation.smooth(duration: 0.55)
         return ZStack(alignment: .bottomLeading) {
