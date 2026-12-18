@@ -25,7 +25,9 @@ Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone runnin
 
 Every stock theme has its own icon look: real app logos in the theme's material (gold, neon, fairy lights, candy stripes, pixel blocks, comic, ice and more), its own photo widgets and its own home layout.
 
-Icons tab > pick apps > **Build icon pack** > **Install with Safari** > Settings > **Profile Downloaded** > Install. Move the real apps to the App Library. Remove them all at once in Settings > General > VPN & Device Management.
+In **Icons**, pick apps and build the pack, then choose **Open icon download**. Allow the download in your browser. Within 8 minutes, go to **Settings > Profile Downloaded**, tap **Install**, and follow the prompts. If the row is missing, reopen the download. [Apple's profile installation guide](https://support.apple.com/en-us/102400) explains the time limit and device restrictions.
+
+The pack adds shortcuts, not replacement apps. Use **Remove from Home Screen**, not **Delete App**, if you want to keep the original in App Library. To remove a previous pack, open **Settings > General > VPN & Device Management**, select its **Plugd** icon profile, and remove that profile. Your apps and their data stay installed.
 
 ## Automations (Shortcuts)
 
