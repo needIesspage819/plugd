@@ -1,0 +1,109 @@
+name: Plugd iPhone 12 mini Photos permission QA
+on:
+  push:
+    branches: [dot/qa-photo-save-mini]
+permissions:
+  contents: read
+jobs:
+  mini-layout:
+    runs-on: macos-26
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Validate exact Photos patch and prepare
+        run: |
+          git merge-base --is-ancestor "9d5caee903bcd0d7876e78009249e15417a7ed6d" HEAD
+          test -z "$(git diff --name-only "9d5caee903bcd0d7876e78009249e15417a7ed6d" HEAD | grep -Ev '^([.]github/workflows/qa-photo-save-mini[.]yml|QA/ApplyUITests/PlugdApplyPhotoTests[.]swift|qa-apply[.]yml)$')"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Create an exact iPhone 12 mini, no fallback
+        timeout-minutes: 9
+        run: |
+          DEV=$(python3 - <<'PY'
+          import json, subprocess, sys
+          def listing(kind):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"], text=True))[kind]
+          model = next((d for d in listing("devicetypes") if d["name"] == "iPhone 12 mini"), None)
+          if not model:
+              sys.exit("Xcode does not expose the iPhone 12 mini device profile.")
+          runtimes = [
+              r for r in listing("runtimes")
+              if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
+              and int(r["version"].split(".")[0]) >= 26
+          ]
+          for runtime in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
+              print("Trying iPhone 12 mini on " + runtime["name"] + " (" + runtime["version"] + ")", file=sys.stderr)
+              create = subprocess.run(["xcrun", "simctl", "create", "Plugd QA iPhone 12 mini", model["identifier"], runtime["identifier"]], text=True, capture_output=True)
+              if create.returncode == 0:
+                  print(create.stdout.strip())
+                  break
+              print(create.stderr.strip(), file=sys.stderr)
+          else:
+              sys.exit("Could not create an iPhone 12 mini on any installed iOS 26+ runtime; no different phone was substituted.")
+          PY
+          )
+          test -n "$DEV"
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Build iPhone 12 mini tests
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build-for-testing 2>&1 | tee photo-build.log | tail -80
+          APP="$(find simbuild/Build/Products -type d -name 'Plugd.app' -print -quit)"
+          test -d "$APP"
+          xcrun simctl install "$DEV" "$APP"
+      - name: Deny add-only access and check the save did not happen
+        run: |
+          xcrun simctl privacy "$DEV" revoke photos-add com.plugd.app
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath Denied.xcresult -only-testing:PlugdApplyUITests/PlugdApplyPhotoTests/testDenied CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee denied.log | tail -120
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" <<'PY'
+          import json, pathlib, plistlib, sys
+          p = pathlib.Path(sys.argv[1], 'Library/Preferences/com.plugd.app.plist')
+          s = json.loads(plistlib.loads(p.read_bytes())['plugd.apply.progress'])
+          assert 'needsYou' in s['states']['photos'], s
+          assert not s.get('confirmedPhotos'), s
+          assert s['options']['includeLive'] is False, s
+          print('Denied add-only: no confirmed photo write.')
+          PY
+      - name: Grant add-only and retry the same partially completed setup
+        run: |
+          xcrun simctl privacy "$DEV" grant photos-add com.plugd.app
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath Granted.xcresult -only-testing:PlugdApplyUITests/PlugdApplyPhotoTests/testGrantedAfterDenial CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee granted.log | tail -120
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" <<'PY'
+          import json, pathlib, plistlib, sys
+          p = pathlib.Path(sys.argv[1], 'Library/Preferences/com.plugd.app.plist')
+          s = json.loads(plistlib.loads(p.read_bytes())['plugd.apply.progress'])
+          assert 'done' in s['states']['photos'], s
+          assert 'wallpaper' in s['confirmedPhotos'], s
+          assert 'liveLock' not in s['confirmedPhotos'], s
+          assert s['options']['includeLive'] is False, s
+          print('Granted add-only: Photos transaction confirmed, wallpaper recorded, prior live opt-out preserved.')
+          PY
+      - name: Export permission-flow evidence
+        if: always()
+        run: |
+          for TEST in Denied Granted; do
+            if [ -d "$TEST.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "$TEST.xcresult" --output-path "$TEST-attachments" || true
+              xcrun xcresulttool get test-results summary --path "$TEST.xcresult" > "$TEST-summary.json" || true
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-mini-photo-save
+          path: |
+            *.log
+            *-summary.json
+            *-attachments
