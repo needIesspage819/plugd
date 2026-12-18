@@ -137,11 +137,14 @@ struct PhotoThemeMaker: View {
 
     private func preview(_ t: PlugdTheme) -> some View {
         TabView(selection: $page) {
-            PhoneFrame(corner: 30) { HomeScreenMock(theme: t) }.padding(.horizontal, 70).tag(0)
-            PhoneFrame(corner: 30) { ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) } }.padding(.horizontal, 70).tag(1)
+            // Real iPhone proportions, with room under the phone for the page dots.
+            PhoneFrame(corner: 28) { HomeScreenMock(theme: t) }
+                .aspectRatio(393.0 / 852.0, contentMode: .fit).padding(.bottom, 30).tag(0)
+            PhoneFrame(corner: 28) { ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) } }
+                .aspectRatio(393.0 / 852.0, contentMode: .fit).padding(.bottom, 30).tag(1)
         }
         .tabViewStyle(.page(indexDisplayMode: .always))
-        .frame(height: 430)
+        .frame(height: 450)
         .animation(.smooth, value: t)
     }
 
