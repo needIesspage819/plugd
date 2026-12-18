@@ -761,8 +761,11 @@ private struct AuroraCharge: View {
             for r in 0..<4 {
                 let k = Double(r)
                 // Lower edge of the curtain, and how tall it hangs: both follow the level.
-                let base: CGFloat = h * CGFloat(0.92 - 0.12 * k)
-                let tall: CGFloat = h * CGFloat((0.18 + 0.55 * lv) * (1 - 0.15 * k))
+                let baseK: Double = 0.92 - 0.12 * k
+                let base: CGFloat = h * CGFloat(baseK)
+                let lvD: Double = Double(lv)
+                let tallK: Double = (0.18 + 0.55 * lvD) * (1.0 - 0.15 * k)
+                let tall: CGFloat = h * CGFloat(tallK)
                 var top: [CGPoint] = []
                 var bottom: [CGPoint] = []
                 for x in stride(from: CGFloat(-10), through: w + 10, by: 5) {
