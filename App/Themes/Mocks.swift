@@ -303,14 +303,15 @@ struct HomeWidgetView: View {
                         pic(n)
                         LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
                         let q = Quotes.pick(for: theme.id)
+                        // Author on top as a kicker: no small line under the big text (owner's rule).
                         VStack(alignment: .leading, spacing: m * 0.04) {
+                            Text(q.by.uppercased())
+                                .font(.system(size: m * 0.065, weight: .heavy, design: theme.fontDesign)).foregroundStyle(onDark)
+                                .shadow(color: .black.opacity(0.6), radius: 2)
                             Text("\u{201C}\(q.text)\u{201D}")
                                 .font(.system(size: m * 0.13, weight: .bold, design: .serif)).foregroundStyle(.white)
                                 .lineLimit(3).minimumScaleFactor(0.55)
                                 .shadow(color: .black.opacity(0.6), radius: 3)
-                            Text(q.by.uppercased())
-                                .font(.system(size: m * 0.065, weight: .heavy, design: theme.fontDesign)).foregroundStyle(onDark)
-                                .shadow(color: .black.opacity(0.6), radius: 2)
                         }
                         .frame(width: w * 0.6, alignment: .leading)
                         .padding(.leading, m * 0.1)
