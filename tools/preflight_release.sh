@@ -10,6 +10,15 @@ test -s Plugd.ipa
 test -s Plugd-Simulator.zip
 shasum -a 256 Plugd.ipa Plugd-Simulator.zip | tee "$evidence/package-sha256.txt"
 
+# This checks archive metadata and the app/widget's packaged App Groups; not device trust.
+version=$(awk -F'"' '/^[[:space:]]*MARKETING_VERSION:/ { print $2; exit }' project.yml)
+ipa_hash=$(awk '$2 == "Plugd.ipa" { print $1 }' "$evidence/package-sha256.txt")
+test -n "$version"
+test -n "$ipa_hash"
+python3 -B tools/test_preflight_ipa.py | tee "$evidence/ipa-validator-tests.log"
+python3 -B tools/preflight_ipa.py Plugd.ipa --version "$version" --build "$GITHUB_RUN_NUMBER" \
+  --sha256 "$ipa_hash" --require-app-group | tee "$evidence/ipa-preflight.json"
+
 scratch=$(mktemp -d)
 DEV=""
 cleanup() {
