@@ -22,8 +22,8 @@ extension ThemeLibrary {
           icon: .neon, wall: .bokeh, charge: .orb, font: .rounded, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Warm", "Neon"], live: .holidayLights),
         T("gingerbread", "Gingerbread", "Spice cookies and icing", ["2A160C", "5C3317", "C68642", "FFF4E0"], accent: "E8A15A", glyph: "FFF4E0",
           icon: .soft, wall: .bokeh, charge: .digits, font: .rounded, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Warm"], live: .holidayLights),
-        T("evergreen", "Evergreen", "Pine needles and gold ribbon", ["03120B", "0B3D2E", "1B7A55", "E9C46A"], accent: "E9C46A", glyph: "F1E3B5",
-          icon: .gradient, wall: .snow, charge: .liquid, font: .serif, dark: true, tags: ["Christmas", "Seasonal", "Dark"], live: .snowfall),
+        T("evergreen", "Evergreen", "A lit tree in a bright room", ["F7F2E6", "E6DCC2", "1B7A55", "0B3D2E"], accent: "1B6B4A", glyph: "0B3D2E",
+          icon: .gradient, wall: .snow, charge: .liquid, font: .serif, dark: false, tags: ["Christmas", "Seasonal", "Light"], live: .holidayLights),
         T("frostbite", "Frostbite", "Frost ferns on a dark window", ["0C1116", "252D34", "8EC5E8", "E6F3FB"], accent: "9FD8F5", glyph: "E6F3FB",
           icon: .glass, wall: .snow, charge: .rings, font: .standard, dark: true, tags: ["Christmas", "Seasonal", "Dark", "Cool", "Minimal"], live: .snowfall),
 
@@ -46,8 +46,8 @@ extension ThemeLibrary {
         // Summer
         T("poolDay", "Pool Day", "Bright water, hot sun", ["032628", "0A5557", "2FB5B5", "E6FBFF"], accent: "FFC94D", glyph: "FFFFFF",
           icon: .gradient, wall: .waves, charge: .liquid, font: .rounded, dark: true, tags: ["Seasonal", "Dark", "Cool"], live: .liquid),
-        T("tropical", "Tropical", "Mango, lime and lagoon", ["062A2A", "0B5D52", "FF9F1C", "C6F432"], accent: "FFBF3C", glyph: "FFF4D6",
-          icon: .gradient, wall: .dusk, charge: .bars, font: .rounded, dark: true, tags: ["Seasonal", "Dark", "Warm"], live: .fireflies),
+        T("tropical", "Tropical", "White sand, lagoon water", ["FFF8EA", "F6E2B8", "2EC4B6", "0B5D52"], accent: "0B7A6B", glyph: "0B5D52",
+          icon: .gradient, wall: .dusk, charge: .bars, font: .rounded, dark: false, tags: ["Seasonal", "Light", "Warm"], live: .liquid),
         T("goldenHour", "Golden Hour", "Late sun on the coast", ["FFE9D2", "F9B98F", "E07A5F", "5A2633"], accent: "B4472F", glyph: "5A2633",
           icon: .gradient, wall: .dusk, charge: .orb, font: .serif, dark: false, tags: ["Seasonal", "Light", "Warm"], live: .embers),
 
@@ -141,7 +141,7 @@ extension ThemeLibrary {
         T("kanagawa", "Kanagawa", "Ink wave and sakura", ["1F1F28", "223249", "7E9CD8", "D27E99"], accent: "E6C384", glyph: "DCD7BA",
           icon: .outline, wall: .waves, charge: .digits, font: .serif, dark: true, tags: ["Open source", "Dark", "Cool"], live: .petals,
           credit: "Palette: kanagawa.nvim by rebelot, MIT License"),
-        T("synthwave84", "Synthwave '84", "Hot pink chrome sunset", ["241B2F", "2A2139", "FF7EDB", "36F9F6"], accent: "FF7EDB", glyph: "36F9F6",
+        T("synthwave84", "Synthwave '84", "Coral sun, chrome night", ["241B2F", "2A2139", "F97E72", "FEDE5D"], accent: "F97E72", glyph: "FEDE5D",
           icon: .neon, wall: .grid, charge: .bars, font: .mono, dark: true, tags: ["Open source", "Dark", "Neon"], live: .starfield,
           credit: "Palette: SynthWave '84 by Robb Owen, MIT License"),
         T("oneDark", "One Dark", "The coder's classic", ["21252B", "282C34", "61AFEF", "C678DD"], accent: "61AFEF", glyph: "ABB2BF",
