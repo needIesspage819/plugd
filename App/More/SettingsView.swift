@@ -291,6 +291,7 @@ struct SettingToggle: View {
     var body: some View {
         SettingRow(theme: theme, title: title, symbol: symbol) {
             Toggle(title, isOn: $isOn).labelsHidden().tint(theme.accent)
+                .onChange(of: isOn) { Haptics.tap() }
         }
     }
 }

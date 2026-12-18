@@ -40,6 +40,7 @@ struct ChargingScreenView: View {
                             Image(systemName: "xmark").font(.system(size: 14, weight: .bold))
                                 .frame(width: 36, height: 36).background(Circle().fill(.white.opacity(0.12)))
                                 .foregroundStyle(.white)
+                                .hitTarget()
                         }
                         .accessibilityLabel("Close")
                     }
@@ -151,6 +152,7 @@ struct ChargingScreenView: View {
 /// Charge tab: full-bleed live preview, style picker, history and options.
 struct ChargeView: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var battery = BatteryMonitor.shared
     @State private var showGuide = false
 
@@ -311,7 +313,7 @@ struct ChargeView: View {
         let on = app.chargeStyle == s
         let dark = t.forcedDark
         return Button {
-            Haptics.select(); withAnimation(.snappy) { app.chargeStyle = s }
+            Haptics.select(); withAnimation(Animation.select(reduceMotion)) { app.chargeStyle = s }
         } label: {
             ZStack(alignment: .bottomLeading) {
                 Color.black
@@ -338,11 +340,13 @@ struct ChargeView: View {
                         .frame(width: 26, height: 26)
                         .background(Circle().fill(t.accent))
                         .padding(10)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }
             }
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(s.label + (on ? ", selected" : ""))
+        .accessibilityLabel(s.label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: History

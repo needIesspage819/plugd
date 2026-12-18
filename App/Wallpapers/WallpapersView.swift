@@ -199,6 +199,7 @@ struct WallpapersView: View {
                 ForEach(Array(specs.prefix(Self.heroCount))) { spec in
                     Button { Haptics.tap(); open = spec } label: { WallLockTile(spec: spec, width: 232) }
                         .buttonStyle(PressStyle())
+                        .accessibilityLabel("Open \(spec.style.label) wallpaper")
                 }
             }
             .scrollTargetLayout()
@@ -230,6 +231,7 @@ struct WallpapersView: View {
                     Image(systemName: "arrow.left.arrow.right").font(.system(size: 15, weight: .bold))
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(theme.ink.opacity(0.08)))
+                        .hitTarget()
                 }
                 .accessibilityLabel("Swap normal and charging")
             }
@@ -243,7 +245,7 @@ struct WallpapersView: View {
                     if a && b { Haptics.success(); state.flash("Saved both to Photos") }
                 } label: { Label("Save both", systemImage: "square.and.arrow.down") }
                     .buttonStyle(SecondaryButtonStyle(theme: theme))
-                Button { showGuide = true } label: { Label("Auto switch", systemImage: "bolt.fill") }
+                Button { Haptics.tap(); showGuide = true } label: { Label("Auto switch", systemImage: "bolt.fill") }
                     .buttonStyle(SecondaryButtonStyle(theme: theme))
             }
         }
@@ -307,6 +309,7 @@ struct WallPairPicker: View {
                                 dismiss()
                             } label: { WallTile(spec: spec) }
                                 .buttonStyle(PressStyle())
+                                .accessibilityLabel("Use \(spec.style.label) as \(slot.title.lowercased()) wallpaper")
                         }
                     }
                     .padding(16)
@@ -346,6 +349,7 @@ struct WallpaperDetail: View {
     @EnvironmentObject var state: AppState
     let spec: WallSpec
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lockMode = true
     @State private var rendered: UIImage?
     @State private var depthGuide = Snapshot.screen == "wall-detail"
@@ -367,11 +371,14 @@ struct WallpaperDetail: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
                             .background(.ultraThinMaterial, in: Circle())
+                            .hitTarget()
                     }
+                    .accessibilityLabel("Close")
                     if let img = rendered {
                         ShareLink(item: Image(uiImage: img), preview: SharePreview("Plugd wallpaper", image: Image(uiImage: img))) {
                             Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).frame(width: 40, height: 40)
                                 .background(.ultraThinMaterial, in: Circle())
+                                .hitTarget()
                         }
                         .accessibilityLabel("Share wallpaper")
                     }
@@ -382,12 +389,13 @@ struct WallpaperDetail: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(width: 150)
+                    .accessibilityLabel("Preview")
                 }
                 .padding(.horizontal, 20)
                 Spacer()
                 VStack(spacing: 10) {
                     if lockMode {
-                        Toggle(isOn: $depthGuide.animation(.spring(duration: 0.3))) {
+                        Toggle(isOn: $depthGuide.animation(Animation.select(reduceMotion))) {
                             Label("Depth Effect guide", systemImage: "square.3.layers.3d.top.filled")
                                 .font(.system(size: 15, weight: .semibold))
                         }
@@ -432,6 +440,8 @@ struct WallpaperDetail: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: lockMode) { Haptics.select() }
+        .onChange(of: depthGuide) { Haptics.tap() }
         .fullScreenCover(isPresented: $showLive) { LiveDetail(scene: t.liveScene).environmentObject(state) }
         .task { StockArt.prefetchFull(ThemeLibrary.theme(id: spec.themeID, custom: AppState.shared.customThemes)); rendered = WallpaperMaker.image(spec) }
     }

@@ -96,9 +96,11 @@ struct SectionHeader: View {
                 .foregroundStyle(theme.ink)
             Spacer()
             if let action, let onAction {
-                Button(action) { Haptics.tap(); onAction() }
+                Button { Haptics.tap(); onAction() } label: { Text(action).hitTarget() }
                     .font(.system(size: 15, weight: .semibold, design: theme.fontDesign))
                     .foregroundStyle(theme.accent)
+                    .padding(.vertical, -8) // keep the row height; the tap area stays 44pt
+                    .accessibilityLabel("See all \(title)")
             }
         }
     }
@@ -112,6 +114,7 @@ extension PlugdTheme {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let theme: PlugdTheme
     var wide = true
     /// Taller, bolder: the one main action on a screen.
@@ -125,12 +128,12 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 22)
             .background(Capsule().fill(theme.accent))
             .shadow(color: theme.accent.opacity(theme.isDark ? 0.45 : 0.25), radius: 16, y: 6)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(duration: 0.25), value: configuration.isPressed)
+            .pressed(configuration.isPressed, scale: 0.97, reduceMotion: reduceMotion)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let theme: PlugdTheme
     var wide = true
     func makeBody(configuration: Configuration) -> some View {
@@ -142,24 +145,48 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .background(Capsule().fill(theme.ink.opacity(0.08)))
             .overlay(Capsule().strokeBorder(theme.ink.opacity(0.12), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(duration: 0.25), value: configuration.isPressed)
+            .pressed(configuration.isPressed, scale: 0.97, reduceMotion: reduceMotion)
     }
 }
 
-/// Bouncy press for tiles and cards.
+/// Bouncy press for tiles and cards. The one shared press look for every tappable card.
 struct PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.22), value: configuration.isPressed)
+            .pressed(configuration.isPressed, scale: 0.96, reduceMotion: reduceMotion)
+    }
+}
+
+extension View {
+    /// Press feedback: a springy shrink, or a plain dim when Reduce Motion is on.
+    func pressed(_ isPressed: Bool, scale: CGFloat, reduceMotion: Bool) -> some View {
+        let s: CGFloat = (isPressed && !reduceMotion) ? scale : 1
+        let o: Double = (isPressed && reduceMotion) ? 0.7 : 1
+        let anim: Animation = reduceMotion ? Animation.easeOut(duration: 0.12) : Animation.spring(duration: 0.22, bounce: 0.35)
+        return self
+            .scaleEffect(s)
+            .opacity(o)
+            .animation(anim, value: isPressed)
+    }
+
+    /// Grows the tap area to Apple's 44pt minimum without changing how it looks.
+    func hitTarget() -> some View {
+        frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+extension Animation {
+    /// A spring for selection changes; nil (no motion) when Reduce Motion is on.
+    static func select(_ reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : Animation.spring(duration: 0.3, bounce: 0.25)
     }
 }
 
 /// Round frosted button for icons that sit on top of art.
 struct GlassIcon: View {
     let symbol: String
-    var size: CGFloat = 42
+    var size: CGFloat = 44
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.38, weight: .bold))
@@ -204,8 +231,10 @@ struct Chip: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Capsule().fill(selected ? theme.accent : theme.ink.opacity(0.08)))
+            .hitTarget()
         }
         .buttonStyle(PressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

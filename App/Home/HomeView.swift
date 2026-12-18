@@ -34,6 +34,7 @@ struct HomeView: View {
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
     @Namespace private var zoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let t = app.theme
@@ -99,13 +100,15 @@ struct HomeView: View {
 
     /// The theme in use, full-bleed under the status bar, like the onboarding pages.
     private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
-        ZStack(alignment: .bottomLeading) {
+        let still = reduceMotion
+        return ZStack(alignment: .bottomLeading) {
             ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
                 .animation(.smooth(duration: 0.6), value: t.id)
                 // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
+                // Reduce Motion: the art scrolls with the page, but still fills a pull-down.
                 .visualEffect { content, proxy in
                     let y: CGFloat = proxy.frame(in: .scrollView).minY
-                    let dy: CGFloat = y < 0 ? -y * 0.35 : -y
+                    let dy: CGFloat = y < 0 ? (still ? 0 : -y * 0.35) : -y
                     let s: CGFloat = y > 0 ? 1 + y / 300 : 1
                     return content.offset(y: dy).scaleEffect(s, anchor: .top)
                 }
@@ -310,6 +313,7 @@ struct HomeView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
+                    .accessibilityLabel("Open \(th.name)")
                     .matchedTransitionSource(id: th.id, in: zoom)
                 }
             }
@@ -334,7 +338,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(favs) { f in
-                        Button { Haptics.tap(); app.apply(f) } label: {
+                        Button { Haptics.success(); app.apply(f) } label: {
                             VStack(spacing: 6) {
                                 ThemeArt(theme: f).frame(width: 110, height: 190)
                                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -342,8 +346,11 @@ struct HomeView: View {
                                         .strokeBorder(f.id == app.themeID ? t.accent : Color.white.opacity(0.1), lineWidth: f.id == app.themeID ? 3 : 1))
                                 Text(f.name).font(.system(size: 14, weight: .semibold, design: t.fontDesign)).foregroundStyle(t.ink).lineLimit(1).frame(width: 110)
                             }
+                            .animation(Animation.select(reduceMotion), value: app.themeID)
                         }
                         .buttonStyle(PressStyle())
+                        .accessibilityLabel("Use \(f.name)")
+                        .accessibilityAddTraits(f.id == app.themeID ? .isSelected : [])
                     }
                 }
             }
