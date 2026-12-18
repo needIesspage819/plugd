@@ -437,7 +437,8 @@ final class IconStore: ObservableObject {
             // Old default (Apple apps first): swap for the starter mix.
             if saved.selected == AppCatalog.all.filter({ $0.popular }).prefix(24).map({ $0.id }) { saved.selected = AppCatalog.starter.map { $0.id } }
         } else {
-            saved.selected = AppCatalog.starter.map { $0.id }
+            // First run: start from the apps this phone really has.
+            saved.selected = onPhoneIDs()
         }
         if Snapshot.isOn {
             saved.selected = AppCatalog.starter.map { $0.id }
@@ -460,6 +461,27 @@ final class IconStore: ObservableObject {
     }
 
     func isSelected(_ id: String) -> Bool { saved.selected.contains(id) }
+
+    /// Apps on this phone: starter apps iOS doesn't rule out, plus every other app iOS confirms (Apple apps aside, there are too many).
+    func onPhoneIDs() -> [String] {
+        InstalledApps.refresh()
+        let confirmed = allApps.filter { $0.category != .apple && InstalledApps.check($0) == true }
+        var ids: [String] = []
+        for a in AppCatalog.starter.filter({ InstalledApps.check($0) != false }) + confirmed where !ids.contains(a.id) { ids.append(a.id) }
+        return ids
+    }
+
+    /// Picks or unpicks many apps in one save.
+    func setPicked(_ ids: [String], _ on: Bool) {
+        if on {
+            var s = saved.selected
+            for id in ids where !s.contains(id) { s.append(id) }
+            saved.selected = s
+        } else {
+            let drop = Set(ids)
+            saved.selected.removeAll { drop.contains($0) }
+        }
+    }
 
     func toggle(_ id: String) {
         if let i = saved.selected.firstIndex(of: id) { saved.selected.remove(at: i) } else { saved.selected.append(id) }

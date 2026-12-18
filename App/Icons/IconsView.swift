@@ -11,6 +11,7 @@ struct IconsView: View {
     @State private var showExport = Snapshot.screen == "icons-export"
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
+    @State private var showHome = Snapshot.screen == "icons-home"
 
     private var theme: PlugdTheme { state.theme }
     private var style: IconStyle { store.saved.style ?? theme.iconStyle }
@@ -22,11 +23,12 @@ struct IconsView: View {
                 ScreenBackground(theme: theme)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        ScreenTitle(theme: theme, title: "Icons", subtitle: "\(store.saved.selected.count) apps picked · \(style.label) style")
+                        ScreenTitle(theme: theme, title: "Icons", subtitle: subtitle)
                         preview
                         styleRow
                         optionsRow
                         searchAndFilters
+                        listBar
                         grid
                         tipCard
                         Spacer(minLength: 110)
@@ -46,6 +48,7 @@ struct IconsView: View {
             .sheet(item: $editing) { app in IconEditSheet(app: app, store: store).environmentObject(state) }
             .sheet(isPresented: $showAdd) { AddAppSheet(store: store).environmentObject(state) }
             .sheet(isPresented: $showExport) { IconExportSheet(store: store).environmentObject(state) }
+            .fullScreenCover(isPresented: $showHome) { IconHomePreview(store: store).environmentObject(state) }
             .sheet(item: $setPhoto) { p in PhotoSetSheet(photo: p.image, store: store, theme: theme) }
             .onChange(of: setPick) { _, item in
                 guard let item else { return }
@@ -60,22 +63,57 @@ struct IconsView: View {
         .tint(theme.accent)
     }
 
-    // A mini home screen with the picked icons.
+    private var subtitle: String {
+        let n = store.selectedApps.count, gone = store.missingApps.count
+        return "\(n) icon\(n == 1 ? "" : "s") · \(style.label) style" + (gone > 0 ? " · \(gone) not on phone" : "")
+    }
+
+    /// The apps the grid shows right now (search wins over the category).
+    private var visibleApps: [CatalogApp] {
+        AppCatalog.filtered(store.allApps, category: search.isEmpty ? category : nil, search: search)
+    }
+
+    // A live home screen with the picked icons: 8 on the page, 4 in the dock. Tap for every page.
     private var preview: some View {
-        let apps = Array(store.selectedApps.prefix(12))
-        return ZStack {
-            ThemeArt(theme: theme)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 12) {
-                ForEach(apps) { app in
-                    ThemedIcon(app: app, theme: theme, style: style, size: 42, custom: store.photos[app.id], monogram: store.saved.monogram)
+        let apps = store.selectedApps
+        let dock = Array(apps.prefix(4))
+        let page = Array(apps.dropFirst(4).prefix(8))
+        return Button { Haptics.tap(); showHome = true } label: {
+            VStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
+                    ForEach(page) { app in IconHomeCell(app: app, theme: theme, style: style, size: 52, store: store) }
+                }
+                .frame(minHeight: 150, alignment: .top)
+                IconDock(apps: dock, theme: theme, style: style, size: 48, store: store)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background { ThemeArt(theme: theme) }
+            .overlay {
+                if apps.isEmpty {
+                    Text("Pick apps below to see them here")
+                        .font(.system(size: 15, weight: .semibold, design: theme.fontDesign))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Capsule().fill(.black.opacity(0.45)))
                 }
             }
-            .padding(16)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.black.opacity(0.4)))
+                    .padding(8)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .animation(.spring(duration: 0.35), value: style)
         }
-        .frame(height: 140)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .animation(.spring(duration: 0.35), value: style)
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("See your home screen with these icons")
     }
 
     private var styleRow: some View {
@@ -112,16 +150,11 @@ struct IconsView: View {
             Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
             Spacer()
             Menu {
-                Button("Pick apps on this phone") {
-                    InstalledApps.refresh()
-                    store.saved.selected = store.allApps.filter { InstalledApps.check($0) == true }.map { $0.id }
+                Button { store.saved.selected = store.onPhoneIDs() } label: {
+                    Label("Pick apps on this phone", systemImage: "iphone")
                 }
-                Button("Pick popular apps") {
-                    store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id }
-                }
-                Button("Pick all in this list") {
-                    let ids = AppCatalog.filtered(store.allApps, category: category, search: search).map { $0.id }
-                    for id in ids where !store.isSelected(id) { store.saved.selected.append(id) }
+                Button { store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id } } label: {
+                    Label("Pick popular apps", systemImage: "star")
                 }
                 PhotosPicker(selection: $setPick, matching: .images) {
                     Label("One photo for all icons", systemImage: "photo.stack")
@@ -168,8 +201,32 @@ struct IconsView: View {
         }
     }
 
+    /// "12 of 30 picked" for the list on screen, with one tap to pick or unpick all of it.
+    private var listBar: some View {
+        let ids = visibleApps.filter { !InstalledApps.isMissing($0) }.map { $0.id }
+        let picked = ids.filter { store.isSelected($0) }.count
+        let all = !ids.isEmpty && picked == ids.count
+        let name = search.isEmpty ? (category?.rawValue ?? "All apps") : "Results"
+        return HStack {
+            Text("\(name) · \(picked) of \(ids.count) picked")
+                .font(.system(size: 14, weight: .medium, design: theme.fontDesign))
+                .foregroundStyle(theme.inkSoft)
+                .monospacedDigit()
+            Spacer()
+            Button {
+                Haptics.select()
+                withAnimation(.spring(duration: 0.25)) { store.setPicked(ids, !all) }
+            } label: {
+                Label(all ? "Unpick all" : "Pick all", systemImage: all ? "minus.circle" : "checkmark.circle")
+                    .font(.system(size: 14, weight: .semibold, design: theme.fontDesign))
+            }
+            .disabled(ids.isEmpty)
+        }
+        .padding(.horizontal, 2)
+    }
+
     private var grid: some View {
-        let apps = AppCatalog.filtered(store.allApps, category: search.isEmpty ? category : nil, search: search)
+        let apps = visibleApps
         return LazyVGrid(columns: columns, spacing: 18) {
             ForEach(apps) { app in
                 let picked = store.isSelected(app.id)
@@ -217,7 +274,7 @@ struct IconsView: View {
     private var tipCard: some View {
         HStack(alignment: .top, spacing: 12) {
             IconBadge(theme: theme, symbol: "hand.tap.fill")
-            Text("Press and hold any icon to change its name, link or picture. Tap + to add an app that isn't listed.")
+            Text("Press and hold any icon to change its name, logo, picture or link. Tap + to add an app that isn't listed.")
                 .font(.system(size: 14, design: theme.fontDesign))
                 .foregroundStyle(theme.inkSoft)
         }
@@ -229,10 +286,11 @@ struct IconsView: View {
             Haptics.tap(.medium)
             showExport = true
         } label: {
-            Label("Build icon pack · \(store.saved.selected.count)", systemImage: "square.grid.3x3.fill")
+            Label(store.selectedApps.isEmpty ? "Pick apps to build" : "Build \(store.selectedApps.count) icons", systemImage: "square.grid.3x3.fill")
+                .contentTransition(.numericText())
         }
         .buttonStyle(PrimaryButtonStyle(theme: theme))
-        .disabled(store.saved.selected.isEmpty)
+        .disabled(store.selectedApps.isEmpty)
         .padding(.horizontal, 20)
         .padding(.bottom, 10)
     }
@@ -400,17 +458,22 @@ struct IconEditSheet: View {
     @State private var makerPhoto: IdentifiedPhoto?
 
     private var theme: PlugdTheme { state.theme }
+    private var style: IconStyle { store.saved.style ?? theme.iconStyle }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
-                        Spacer()
-                        ThemedIcon(app: app, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 96, custom: store.photos[app.id], monogram: store.saved.monogram)
+                    VStack(spacing: 8) {
+                        ThemedIcon(app: app, theme: theme, style: style, size: 96, custom: store.photos[app.id], monogram: store.saved.monogram)
                             .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
-                        Spacer()
+                        Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? app.name : label)
+                            .font(.system(size: 14, weight: .medium, design: theme.fontDesign))
+                            .foregroundStyle(theme.ink)
+                            .lineLimit(1)
+                            .opacity(store.saved.hideLabels ? 0.35 : 1)
                     }
+                    .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
                 Section("Name under the icon") {
@@ -433,8 +496,34 @@ struct IconEditSheet: View {
                         Label("Make icon from my photo", systemImage: "wand.and.stars")
                     }
                     if store.photos[app.id] != nil {
-                        Button("Use theme icon again", role: .destructive) { store.setPhoto(nil, for: app.id) }
+                        Button("Use theme icon again", role: .destructive) { Haptics.select(); store.setPhoto(nil, for: app.id) }
                     }
+                }
+                Section {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                        Button { useGlyph(nil) } label: {
+                            Text(app.initial)
+                                .font(.system(size: 20, weight: .bold, design: theme.fontDesign))
+                                .frame(width: 42, height: 42)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(theme.ink.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("First letter")
+                        ForEach(iconSymbols, id: \.self) { sym in
+                            Button { useGlyph(sym) } label: {
+                                Image(systemName: sym)
+                                    .font(.system(size: 20))
+                                    .frame(width: 42, height: 42)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(theme.ink.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                } header: {
+                    Text("Logo")
+                } footer: {
+                    Text("Swaps the logo for a letter or symbol, drawn in your \(style.label) style.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -468,6 +557,18 @@ struct IconEditSheet: View {
         .preferredColorScheme(theme.scheme)
     }
 
+    /// Draws the icon in the current style with a letter (nil) or a symbol in place of the logo, and keeps it as this app's picture.
+    private func useGlyph(_ symbol: String?) {
+        var g = app
+        g.id = "glyph-" + app.id   // an id with no prebuilt pack art or logo, so the symbol is drawn
+        if let symbol { g.symbol = symbol }
+        let r = ImageRenderer(content: ThemedIcon(app: g, theme: theme, style: style, size: 512, rounded: false, monogram: symbol == nil))
+        r.scale = 1
+        guard let img = r.uiImage else { return }
+        Haptics.select()
+        store.setPhoto(img, for: app.id)
+    }
+
     private func test() {
         guard let url = URL(string: link.trimmingCharacters(in: .whitespaces)) else {
             testResult = "That link isn't valid."
@@ -489,6 +590,11 @@ struct IconEditSheet: View {
     }
 }
 
+/// Symbols you can put on an icon yourself.
+let iconSymbols = ["app.fill", "star.fill", "heart.fill", "bolt.fill", "flame.fill", "leaf.fill", "moon.fill", "sun.max.fill",
+                   "gamecontroller.fill", "music.note", "camera.fill", "cart.fill", "book.fill", "globe", "briefcase.fill", "sparkles",
+                   "paperplane.fill", "bubble.left.fill", "film.fill", "dumbbell.fill", "car.fill", "house.fill", "creditcard.fill", "link"]
+
 // MARK: - Add any app
 
 struct AddAppSheet: View {
@@ -499,9 +605,7 @@ struct AddAppSheet: View {
     @State private var link = ""
     @State private var symbol = "app.fill"
 
-    private let symbols = ["app.fill", "star.fill", "heart.fill", "bolt.fill", "flame.fill", "leaf.fill", "moon.fill", "sun.max.fill",
-                           "gamecontroller.fill", "music.note", "camera.fill", "cart.fill", "book.fill", "globe", "briefcase.fill", "sparkles",
-                           "paperplane.fill", "bubble.left.fill", "film.fill", "dumbbell.fill", "car.fill", "house.fill", "creditcard.fill", "link"]
+    private let symbols = iconSymbols
 
     private var theme: PlugdTheme { state.theme }
     private var preview: CatalogApp {
@@ -564,5 +668,109 @@ struct AddAppSheet: View {
         }
         .tint(theme.accent)
         .preferredColorScheme(theme.scheme)
+    }
+}
+
+// MARK: - Home screen preview
+
+/// One app on the preview home screen: the icon and, unless names are hidden, its label.
+struct IconHomeCell: View {
+    let app: CatalogApp
+    let theme: PlugdTheme
+    let style: IconStyle
+    let size: CGFloat
+    @ObservedObject var store: IconStore
+
+    var body: some View {
+        VStack(spacing: size * 0.1) {
+            ThemedIcon(app: app, theme: theme, style: style, size: size, custom: store.photos[app.id], monogram: store.saved.monogram)
+                .shadow(color: .black.opacity(0.25), radius: size * 0.06, y: size * 0.03)
+            Text(store.label(for: app))
+                .font(.system(size: max(9, size * 0.2), weight: .medium))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.8), radius: 1.5, y: 0.5)
+                .lineLimit(1)
+                .frame(maxWidth: size * 1.3)
+                .opacity(store.saved.hideLabels ? 0 : 1)   // keeps the row height, like iOS with blank names
+        }
+    }
+}
+
+/// The glass dock with up to four icons.
+struct IconDock: View {
+    let apps: [CatalogApp]
+    let theme: PlugdTheme
+    let style: IconStyle
+    let size: CGFloat
+    @ObservedObject var store: IconStore
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(apps) { app in
+                ThemedIcon(app: app, theme: theme, style: style, size: size, custom: store.photos[app.id], monogram: store.saved.monogram)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.vertical, size * 0.2)
+        .padding(.horizontal, size * 0.1)
+        .frame(maxWidth: .infinity, minHeight: size * 1.4)
+        .background(RoundedRectangle(cornerRadius: size * 0.6, style: .continuous).fill(.ultraThinMaterial).opacity(0.85))
+    }
+}
+
+/// Full-screen home screen with every picked icon, 24 to a page, the first four in the dock.
+struct IconHomePreview: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject var store: IconStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let theme = state.theme
+        let style = store.saved.style ?? theme.iconStyle
+        let apps = store.selectedApps
+        let dock = Array(apps.prefix(4))
+        let rest = Array(apps.dropFirst(4))
+        let pages: [[CatalogApp]] = stride(from: 0, to: max(rest.count, 1), by: 24).map { Array(rest[$0..<min($0 + 24, rest.count)]) }
+        GeometryReader { g in
+            let icon = min(64, (g.size.width - 48) / 4 * 0.74)
+            ZStack {
+                ThemeArt(theme: theme).ignoresSafeArea()
+                VStack(spacing: 10) {
+                    TabView {
+                        ForEach(pages.indices, id: \.self) { i in
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: icon * 0.42) {
+                                ForEach(pages[i]) { app in IconHomeCell(app: app, theme: theme, style: style, size: icon, store: store) }
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 64)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
+                    IconDock(apps: dock, theme: theme, style: style, size: icon, store: store)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 6)
+                }
+                VStack {
+                    HStack {
+                        Text("\(apps.count) icons · \(pages.count) page\(pages.count == 1 ? "" : "s")")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                        Spacer()
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .accessibilityLabel("Close")
+                    }
+                    .padding(.horizontal, 20)
+                    Spacer()
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
