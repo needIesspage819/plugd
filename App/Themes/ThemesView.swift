@@ -9,6 +9,9 @@ struct ThemesView: View {
     @State private var showPhotoMaker = false
     @State private var showMixer = Snapshot.screen == "theme-mixer"
     @State private var sort: ThemeSort = .hot
+    /// Card the open theme zooms out of.
+    @State private var zoomID = ""
+    @Namespace private var zoom
 
     private var list: [PlugdTheme] {
         var l = app.allThemes
@@ -74,10 +77,11 @@ struct ThemesView: View {
                         } else {
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 24) {
                                 ForEach(list) { th in
-                                    Button { Haptics.tap(); detail = th } label: {
+                                    Button { Haptics.tap(); zoomID = th.id; detail = th } label: {
                                         ThemeCard(theme: th, current: th.id == app.themeID, favorite: app.favorites.contains(th.id), ui: t)
                                     }
                                     .buttonStyle(PressStyle())
+                                    .matchedTransitionSource(id: th.id, in: zoom)
                                     .contextMenu {
                                         Button("Apply", systemImage: "checkmark.circle") { app.apply(th) }
                                         Button(app.favorites.contains(th.id) ? "Unsave" : "Save", systemImage: "heart") { app.toggleFavorite(th.id) }
@@ -96,7 +100,10 @@ struct ThemesView: View {
                 .scrollDismissesKeyboard(.immediately)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $detail) { th in ThemeDetailView(theme: th).environmentObject(app) }
+            .sheet(item: $detail) { th in
+                ThemeDetailView(theme: th).environmentObject(app)
+                    .navigationTransition(.zoom(sourceID: zoomID, in: zoom))
+            }
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
             .sheet(isPresented: $showPhotoMaker) { PhotoThemeMaker().environmentObject(app) }
             .sheet(isPresented: $showMixer) { ThemeMixerSheet(start: t).environmentObject(app) }
@@ -139,9 +146,10 @@ struct ThemesView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
                 ForEach(featured) { th in
-                    Button { Haptics.tap(); detail = th } label: { FeaturedCard(theme: th, current: th.id == app.themeID) }
+                    Button { Haptics.tap(); zoomID = "featured-" + th.id; detail = th } label: { FeaturedCard(theme: th, current: th.id == app.themeID) }
                         .buttonStyle(PressStyle())
                         .frame(width: 320, height: 440)
+                        .matchedTransitionSource(id: "featured-" + th.id, in: zoom)
                 }
             }
             .scrollTargetLayout()

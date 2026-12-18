@@ -33,6 +33,7 @@ struct HomeView: View {
     @State private var applyAll = false
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
+    @Namespace private var zoom
 
     var body: some View {
         let t = app.theme
@@ -300,13 +301,17 @@ struct HomeView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
+                    .matchedTransitionSource(id: th.id, in: zoom)
                 }
             }
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
-        .sheet(item: $seasonOpen) { th in ThemeDetailView(theme: th).environmentObject(app) }
+        .sheet(item: $seasonOpen) { th in
+            ThemeDetailView(theme: th).environmentObject(app)
+                .navigationTransition(.zoom(sourceID: th.id, in: zoom))
+        }
     }
 
     private var recentThemes: [PlugdTheme] {
