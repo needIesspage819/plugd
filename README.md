@@ -1,6 +1,8 @@
 # Plugd
 
-Your own phone customizer for iPhone: 82 themes with real wallpapers (real photos and AI-made art), 3D icons for 1,000 apps, themes made from your own photos, live screens you can save as Live Photos, home layouts with photo and clock widgets, a one-tap "Put on my phone" flow, a charging screen, a live charge countdown on the Lock Screen, widgets and a Control Center button.
+Customize your iPhone with matching wallpapers, app icons, widgets, and charging screens. Start with **Signal Coast** for a lantern-lit shoreline or **Kiln Court** for sunlit pottery, or make a theme from your own photos.
+
+**Put on my phone** applies the in-app theme and walks you through the parts iOS requires you to finish yourself, such as setting a wallpaper, placing widgets, or installing an icon profile.
 
 Works on iOS 26 and newer.
 
