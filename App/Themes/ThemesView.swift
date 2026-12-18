@@ -19,6 +19,8 @@ struct ThemesView: View {
     /// Last "Surprise me" picks (JSON string array), so the dice doesn't repeat itself.
     @AppStorage("plugd.themes.surprised") private var surprisedJSON = "[]"
 
+    private var searchQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var list: [PlugdTheme] {
         var l = app.allThemes
         switch filter {
@@ -28,7 +30,7 @@ struct ThemesView: View {
         default:
             if let m = ThemeMood.named(filter) { l = l.filter { m.matches($0) } } else { l = l.filter { $0.tags.contains(filter) } }
         }
-        let q = search.trimmingCharacters(in: .whitespaces)
+        let q = searchQuery
         if !q.isEmpty { l = l.filter { ThemeSearch.matches($0, query: q) } }
         // Favourites keep the order you hearted them in, newest first.
         return filter == "Favourites" && q.isEmpty ? l : ThemeSort.order(l, by: sort)
@@ -65,7 +67,7 @@ struct ThemesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         // Browsing opens on a full-bleed poster like the onboarding; searching or filtering drops it.
-                        if filter == "All" && search.isEmpty {
+                        if filter == "All" && searchQuery.isEmpty {
                             featuredPoster(t, top: geo.safeAreaInsets.top)
                                 .padding(.horizontal, -20)
                         } else {
@@ -73,7 +75,7 @@ struct ThemesView: View {
                                 .padding(.top, geo.safeAreaInsets.top + 8)
                         }
                         searchBar(t)
-                        if filter == "All" && search.isEmpty {
+                        if filter == "All" && searchQuery.isEmpty {
                             HStack(spacing: 12) {
                                 makeTile(t, "Theme from anything", symbol: "wand.and.stars", art: ThemeLibrary.theme(id: "northPole")) { showPhotoMaker = true }
                                 makeTile(t, "Mix themes", symbol: "square.stack.3d.up.fill", art: ThemeLibrary.theme(id: "tokyoNeon")) { showMixer = true }
@@ -403,6 +405,7 @@ struct ThemesView: View {
                 .foregroundStyle(t.ink)
             if !search.isEmpty {
                 Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(t.inkSoft) }
+                    .accessibilityLabel("Clear theme search")
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -410,16 +413,48 @@ struct ThemesView: View {
     }
 
     private func emptyState(_ t: PlugdTheme) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: filter == "Mine" ? "paintpalette" : "heart").font(.system(size: 34)).foregroundStyle(t.accent)
-            Text(filter == "Mine" ? "No themes of yours yet" : filter == "Favourites" ? "No favourites yet" : "No match")
-                .font(.headline).foregroundStyle(t.ink)
-            Text(filter == "Mine" ? "Tap + to make one in a minute." : filter == "Favourites" ? "Tap the heart on any theme." : "Try a mood or a colour, like pink, snow or dark.")
-                .font(.subheadline).foregroundStyle(t.inkSoft)
-            if filter == "Mine" {
-                Button("Make a theme") { showMaker = true }.buttonStyle(PrimaryButtonStyle(theme: t, wide: false))
+        let searching = !searchQuery.isEmpty
+        let emptyMine = !searching && filter == "Mine"
+        let emptyFavourites = !searching && filter == "Favourites"
+        let title: String
+        let detail: String
+        if searching {
+            title = "No matching themes"
+            detail = filter == "All" ? "Try another name, mood or colour." : "Nothing in \(filter) matches this search."
+        } else if emptyMine {
+            title = "No themes of yours yet"
+            detail = "Make a theme to start your collection."
+        } else if emptyFavourites {
+            title = "No favourites yet"
+            detail = "Tap the heart on any theme to save it here."
+        } else {
+            title = "No themes in this filter"
+            detail = "Browse all themes to see the full collection."
+        }
+
+        return VStack(spacing: 10) {
+            Image(systemName: emptyMine ? "paintpalette" : emptyFavourites ? "heart" : "magnifyingglass")
+                .font(.system(size: 34)).foregroundStyle(t.accent)
+                .accessibilityHidden(true)
+            Text(title).font(.headline).foregroundStyle(t.ink)
+            Text(detail).font(.subheadline).foregroundStyle(t.inkSoft)
+
+            if searching {
+                if filter != "All" {
+                    Button("Search all themes") { filter = "All" }
+                        .buttonStyle(PrimaryButtonStyle(theme: t, wide: false))
+                }
+                Button("Clear search") { search = "" }
+                    .buttonStyle(SecondaryButtonStyle(theme: t, wide: false))
+            } else if emptyMine {
+                Button("Make a theme") { showMaker = true }
+                    .buttonStyle(PrimaryButtonStyle(theme: t, wide: false))
+            } else if filter != "All" {
+                Button("Browse all themes") { filter = "All" }
+                    .buttonStyle(SecondaryButtonStyle(theme: t, wide: false))
             }
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
     }
