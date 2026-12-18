@@ -143,7 +143,11 @@ struct HomeView: View {
                             .font(compact ? PosterType.title(t.fontDesign) : PosterType.display(t.fontDesign))
                             .foregroundStyle(.white)
                             .lineLimit(2).minimumScaleFactor(0.55)
-                        Text(t.vibe).font(PosterType.lede).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        Text(t.vibe)
+                            .font(PosterType.lede)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(compact ? 2 : 1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .id(t.id)
                     .transition(.posterPage)
