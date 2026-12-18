@@ -1,0 +1,58 @@
+name: Plugd stable mixer entry QA
+on:
+  push:
+    branches: [polish/qa-mixer-stable-fallback]
+permissions:
+  contents: read
+jobs:
+  mixer:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-navigation.yml
+      - name: Select and boot iPhone
+        timeout-minutes: 7
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [v for k, vs in json.load(sys.stdin)["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")]
+          preferred = [v for n in ["iPhone 12 mini", "iPhone 17 Pro", "iPhone 17"] for v in devices if v["name"] == n]
+          print((preferred or devices)[0]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Verify real entry and stable mixer buttons
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme NavigationQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath MixerQA.xcresult -only-testing:PlugdNavigationUITests/PlugdMixerTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test 2>&1 | tee mixer-real-entry.log | tail -160
+      - name: Collect screenshot and hierarchy
+        if: always()
+        run: |
+          if [ -d MixerQA.xcresult ]; then
+            xcrun xcresulttool export attachments --path MixerQA.xcresult --output-path attachments || true
+            xcrun xcresulttool get test-results summary --path MixerQA.xcresult > result-summary.json || true
+          fi
+          if [ -n "$DEV" ]; then
+            xcrun simctl io "$DEV" screenshot posttest.png || true
+            xcrun simctl spawn "$DEV" log show --last 3m --style compact --predicate 'process == "Plugd" OR eventMessage CONTAINS "com.plugd.app"' > mixer-simulator.log 2>&1 || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-mixer-stable-entry
+          path: |
+            *.log
+            *.json
+            *.png
+            attachments
+            MixerQA.xcresult
