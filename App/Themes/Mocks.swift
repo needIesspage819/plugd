@@ -385,7 +385,12 @@ struct HomeWidgetView: View {
                 case .acc:
                     pic(0)
                 case .tile:
-                    if let img = Cutouts.image(theme, 2) {
+                    if theme.objectSource.id == "kilnCourt", let img = Cutouts.trimmed(theme, 2) {
+                        // Keep the whole portrait-shaped vessel inside the wide frame.
+                        Image(uiImage: img).resizable().scaledToFit()
+                            .padding(m * 0.08)
+                            .frame(width: w, height: h)
+                    } else if let img = Cutouts.image(theme, 2) {
                         Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
                     } else { pic(0) }
                 case .photoClock(let n):
@@ -530,7 +535,7 @@ struct HomeScreenMock: View {
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
                     if i < apps.count {
-                        appCell(apps[i], icon: icon)
+                        appCell(apps[i], icon: icon, row: c.1)
                             .frame(width: colW)
                             .offset(x: pad + CGFloat(c.0) * colW, y: top + CGFloat(c.1) * rowH)
                     }
@@ -555,16 +560,19 @@ struct HomeScreenMock: View {
         return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
-    private func appCell(_ app: CatalogApp, icon: CGFloat) -> some View {
+    private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int) -> some View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // Plain white label with a soft shadow, like iOS: no pill behind it.
+                // In this mock only, warm ink stays legible on Kiln Court’s pale plaster.
+                let onPlaster = row < 2 && theme.wallPhotos.first == "b:kilnCourt"
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.75), radius: icon * 0.04, y: icon * 0.01)
-                    .shadow(color: .black.opacity(0.35), radius: icon * 0.1)
+                    .foregroundStyle(onPlaster ? Color(hex: "3D2926") : .white)
+                    .shadow(color: onPlaster ? Color.white.opacity(0.85) : .black.opacity(0.75),
+                            radius: icon * 0.04, y: icon * 0.01)
+                    .shadow(color: onPlaster ? Color.white.opacity(0.48) : .black.opacity(0.35),
+                            radius: icon * 0.1)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
             }
@@ -686,26 +694,6 @@ struct LockScreenMock: View {
 
 /// Lock Screen clock per theme. A white clock vanishes where the photo is bright behind it, so those themes
 /// get a deep colour from their own palette (picked by eye over each wallpaper, docs/theme-audit.md Round 2).
-enum LockClock {
-    private static let ink: [String: String] = [
-        "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
-        "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
-        "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
-        "cherryBlossom": "6E1F3E", "solarized": "073642", "goldenHour": "5A2633", "catppuccinLatte": "4C4F69",
-    ]
-    static func tinted(_ t: PlugdTheme) -> Bool { ink[t.id] != nil }
-    static func color(_ t: PlugdTheme) -> Color { ink[t.id].map { Color(hex: $0) } ?? .white }
-    /// Each font gets its own clock weight, so themes don't all share one bold clock.
-    static func weight(_ t: PlugdTheme) -> Font.Weight {
-        switch t.font {
-        case .serif: return .regular
-        case .mono: return .medium
-        case .rounded: return .heavy
-        case .standard: return .bold
-        }
-    }
-}
-
 /// Phone frame around a preview.
 struct PhoneFrame<Content: View>: View {
     var corner: CGFloat = 34

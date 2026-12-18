@@ -13,21 +13,11 @@ Works on iOS 26 and newer.
 
 Screenshots in `docs/shots` are taken by the GitHub build on every push.
 
-## Get the app (Windows, no Mac)
+## Install on iPhone from Windows
 
-1. Open **Releases** and download the newest `Plugd.ipa`.
-2. On your PC, install **iTunes** (from apple.com, not the Microsoft Store) and **Sideloadly** (sideloadly.io).
-3. Plug the iPhone in and tap **Trust**.
-4. Open Sideloadly, drag `Plugd.ipa` in, type your Apple ID, press **Start**.
-5. iPhone: **Settings > Privacy & Security > Developer Mode** on. Restart, confirm.
-6. If it won't open: **Settings > General > VPN & Device Management** > your Apple ID > **Trust**.
+**[Download Plugd.ipa](https://github.com/needIesspage819/plugd/releases/latest/download/Plugd.ipa)** · **[Windows setup and troubleshooting](docs/install.md)**
 
-Widgets and the Lock Screen charge countdown follow your current theme (and your photo themes) through an App Group
-(`group.com.plugd.app`). The IPA carries it ad-hoc signed; Sideloadly is expected to re-register app groups on your
-Apple ID like other sideload tools do, but that is **unverified** (its site doesn't say). If it drops the group,
-nothing breaks: widgets just show the default theme unless you pick one in the widget's settings.
-
-Free Apple ID: re-sign every 7 days. Plugd's Home tab shows the days left and can remind you.
+Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone running iOS 26 or later. You need USB for the first setup; after Wi-Fi sync is configured, Sideloadly can renew a free seven-day install while the computer is on. The IPA does not install directly from Safari.
 
 ## Themed icons
 

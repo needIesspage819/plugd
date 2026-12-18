@@ -68,6 +68,15 @@ struct PlugdApp: App {
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var tabMinimization: TabBarMinimizeBehavior {
+        // Keep destinations in place while navigating by focus, scanning, or larger text.
+        (voiceOver || switchControl || reduceMotion || typeSize.isAccessibilitySize) ? .never : .onScrollDown
+    }
 
     var body: some View {
         let t = app.theme
@@ -90,8 +99,9 @@ struct RootView: View {
                 AutomationsSheet(theme: t)
             } else if Snapshot.screen == "apply-progress" {
                 ApplyAllSheet(theme: t).environmentObject(app)
-            } else if Snapshot.screen == "preview-lock" {
-                ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
+            } else if Snapshot.screen == "preview-lock" || Snapshot.screen == "preview-lock-alt" {
+                let variant = Snapshot.screen == "preview-lock-alt" ? 1 : 0
+                ZStack { ThemeArt(theme: t, variant: variant); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {
                 TabView(selection: $app.tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }
@@ -101,8 +111,7 @@ struct RootView: View {
                     Tab("Charge", systemImage: "bolt.fill", value: AppTab.charge) { ChargeView() }
                 }
                 .tint(t.accent)
-                // Glass tab bar shrinks while you scroll, so the art gets the screen.
-                .tabBarMinimizeBehavior(.onScrollDown)
+                .tabBarMinimizeBehavior(tabMinimization)
                 .onChange(of: app.tab) { _, _ in Haptics.select() }
             } else {
                 OnboardingView().transition(.opacity)

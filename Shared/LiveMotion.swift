@@ -86,21 +86,24 @@ struct LiveDrift: View {
             let W = g.size.width, H = g.size.height
             let along = (direction == .right || direction == .left) ? W : H     // length of the path we see
             let across = (direction == .right || direction == .left) ? H : W
-            ZStack {
-                ForEach(Array(lanes.enumerated()), id: \.offset) { li, lane in
-                    ring(li, lane: lane, along: along, across: across, W: W, H: H)
+            if W.isFinite, H.isFinite, W > 0, H > 0 {
+                ZStack {
+                    ForEach(Array(lanes.enumerated()), id: \.offset) { li, lane in
+                        ring(li, lane: lane, along: along, across: across, W: W, H: H)
+                    }
                 }
+                .frame(width: W, height: H)
+                .clipped()
             }
-            .frame(width: W, height: H)
-            .clipped()
         }
     }
 
     /// One wheel. Its rim passes through the window along the lane; `copies` sprites sit evenly round the rim,
     /// so about `perLane` of them are in view at once.
     private func ring(_ li: Int, lane: Double, along: CGFloat, across: CGFloat, W: CGFloat, H: CGFloat) -> some View {
-        let R = along * 3.2                                         // big wheel: the visible arc is almost straight
-        let visibleAngle = Double(along / R)                         // radians of rim inside the window
+        let radiusRatio: CGFloat = 3.2                               // big wheel: the visible arc is almost straight
+        let R = along * radiusRatio
+        let visibleAngle = 1 / Double(radiusRatio)                   // along / R, without dividing provisional dimensions
         let copies = max(6, Int((2 * .pi / visibleAngle).rounded()) * perLane)
         let period = crossing * 2 * .pi / visibleAngle * (1 + 0.17 * Double((li + seed) % 3))
         let D = R * 2

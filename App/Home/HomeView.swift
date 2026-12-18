@@ -46,7 +46,7 @@ struct HomeView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 34) {
                             // Fills the screen like an onboarding page, leaving the next header peeking.
-                            hero(t, top: geo.safeAreaInsets.top, screen: geo.size.height)
+                            hero(t, top: geo.safeAreaInsets.top, screen: geo.size.height, width: geo.size.width)
                             VStack(alignment: .leading, spacing: 40) {
                                 VStack(alignment: .leading, spacing: 14) {
                                     SectionHeader(theme: t, title: "Create")
@@ -101,48 +101,53 @@ struct HomeView: View {
 
     /// The theme in use as a full-screen poster, paced like the onboarding pages:
     /// slow-breathing art, one big name, one main button. A new theme slides in from the right.
-    private func hero(_ t: PlugdTheme, top: CGFloat, screen: CGFloat) -> some View {
-        let full: CGFloat = screen + top - 64
-        let height: CGFloat = max(full, 600)
+    private func hero(_ t: PlugdTheme, top: CGFloat, screen: CGFloat, width: CGFloat) -> some View {
+        let compact = width < 390 || screen < 700
+        let height = max(screen + top - 84, compact ? 540 : 600)
+        let phoneWidth: CGFloat = compact ? 108 : 136
         let still = reduceMotion
         let page: Animation? = still ? nil : Animation.smooth(duration: 0.55)
         return ZStack(alignment: .bottomLeading) {
             ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
-                .animation(.smooth(duration: 0.6), value: t.id)
+                .animation(still ? nil : .smooth(duration: 0.6), value: t.id)
                 .breathing(!still && !Snapshot.isOn)
                 // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
-                // Reduce Motion: the art scrolls with the page, but still fills a pull-down.
+                // Reduce Motion: the art scrolls with the page without parallax or stretch.
                 .visualEffect { content, proxy in
                     let y: CGFloat = proxy.frame(in: .scrollView).minY
-                    let dy: CGFloat = y < 0 ? (still ? 0 : -y * 0.35) : -y
-                    let s: CGFloat = y > 0 ? 1 + y / 300 : 1
+                    let dy: CGFloat = still ? 0 : (y < 0 ? -y * 0.35 : -y)
+                    let s: CGFloat = !still && y > 0 ? 1 + y / 300 : 1
                     return content.offset(y: dy).scaleEffect(s, anchor: .top)
                 }
             LinearGradient(stops: heroStops(t), startPoint: .top, endPoint: .bottom)
 
             ZStack {
                 PhoneFrame(corner: 24) { HomeScreenMock(theme: t, showLabels: false) }
-                    .frame(width: 136, height: 294)
-                    .rotationEffect(.degrees(6))
+                    .frame(width: phoneWidth, height: phoneWidth * 2.16)
+                    .rotationEffect(.degrees(compact ? 4 : 6))
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
                     .id(t.id)
                     .transition(.posterPage)
             }
             .animation(page, value: t.id)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, top + 90)
-            .padding(.trailing, 26)
+            .padding(.top, top + (compact ? 68 : 90))
+            .padding(.trailing, compact ? 23 : 26)
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: compact ? 14 : 22) {
                 ZStack(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 8) {
                         Kicker(text: "Now using")
                         Text(t.name)
-                            .font(PosterType.display(t.fontDesign))
+                            .font(compact ? PosterType.title(t.fontDesign) : PosterType.display(t.fontDesign))
                             .foregroundStyle(.white)
                             .lineLimit(2).minimumScaleFactor(0.55)
-                        Text(t.vibe).font(PosterType.lede).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        Text(t.vibe)
+                            .font(PosterType.lede)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(compact ? 2 : 1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .id(t.id)
                     .transition(.posterPage)
@@ -162,7 +167,7 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 34)
+            .padding(.bottom, compact ? 24 : 34)
 
             HStack {
                 Image("PlugdLogo").resizable().frame(width: 40, height: 40)
@@ -212,7 +217,6 @@ struct HomeView: View {
         let pct = "\(Int((battery.level * 100).rounded()))%"
         let label = batteryLabel
         let power = label == "Battery" ? pct : "\(pct) · \(label)"
-        let sign = days.map { warn ? "Re-sign now" : "\(max($0, 0))d to re-sign" } ?? "No expiry"
         let signTint: Color = warn ? Color.orange : Color.white.opacity(0.8)
         return HStack(spacing: 18) {
             Button { Haptics.tap(); app.tab = .charge } label: {
@@ -220,7 +224,10 @@ struct HomeView: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("Battery \(power)")
-            Label(sign, systemImage: "signature").foregroundStyle(signTint)
+            if let days {
+                Label(warn ? "Re-sign now" : "\(days)d to re-sign", systemImage: "signature")
+                    .foregroundStyle(signTint)
+            }
         }
         .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
         .foregroundStyle(Color.white.opacity(0.8))

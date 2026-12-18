@@ -78,7 +78,7 @@ jobs:
           tail -5 build.log
           grep -n -A30 "error:" build.log | grep -v "^[0-9]*-\s*$" | cut -c1-400 | head -120 || true
           ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
-          if [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
+          if [ "$code" -ne 0 ] || [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
             [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
             MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
             echo "::error title=Build errors::$MSG"
@@ -101,6 +101,9 @@ jobs:
             || echo "::warning title=Entitlements::ad-hoc sign failed, IPA has no App Group (widgets use fallback theme)"
           # -1: the art is already jpg/webp, max compression only burns CPU
           zip -qry -1 Plugd.ipa Payload
+          unzip -tq Plugd.ipa
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/Info.plist"
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/PlugIns/PlugdWidgets.appex/Info.plist"
           ls -lh Plugd.ipa
 
       - name: Upload build log on failure
@@ -136,7 +139,21 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent simbuild/Build/Products/Debug-iphonesimulator/Plugd.app Plugd-Simulator.zip
           ls -lh Plugd-Simulator.zip
 
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep MARKETING_VERSION project.yml | head -1 | sed -E 's/.*"([0-9.]+)".*/\1/')
+          TAG="v$VER.${{ github.run_number }}"
+          FILES="Plugd.ipa"; [ -f Plugd-Simulator.zip ] && FILES="$FILES Plugd-Simulator.zip"
+          gh release create "$TAG" $FILES --target "$GITHUB_SHA" \
+            --title "Plugd $TAG" \
+            --notes "Plugd.ipa is for sideloading and must be signed on your computer. Plugd-Simulator.zip, when present, is for the iOS Simulator, not a physical iPhone. Windows setup and refresh: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/install.md • Source: ${{ github.sha }}" \
+            --latest
+
       - name: Screenshots
+        timeout-minutes: 15
         if: steps.sim.outcome == 'success'
         continue-on-error: true
         run: |
@@ -207,12 +224,12 @@ jobs:
           echo "::notice title=Screenshots::$(ls shots | wc -l) taken"
 
       - name: Save screenshots to repo
-        if: steps.sim.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.sim.outcome == 'success'
         continue-on-error: true
         run: |
+          compgen -G 'shots/*.png' > /dev/null || exit 0
           python3 tools/pack_iconpacks.py --unpack  # back to the committed loose JPEGs, so git pull --rebase sees a clean tree
           mkdir -p docs/shots
-          rm -f docs/shots/*.jpg
           for f in shots/*.png; do
             sips -s format jpeg -s formatOptions 72 -Z 1000 "$f" --out "docs/shots/$(basename "${f%.png}").jpg" >/dev/null
           done
@@ -232,16 +249,3 @@ jobs:
             shots
             sim.log
           if-no-files-found: ignore
-
-      - name: Publish release
-        if: contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VER=$(grep MARKETING_VERSION project.yml | head -1 | sed -E 's/.*"([0-9.]+)".*/\1/')
-          TAG="v$VER.${{ github.run_number }}"
-          FILES="Plugd.ipa"; [ -f Plugd-Simulator.zip ] && FILES="$FILES Plugd-Simulator.zip"
-          gh release create "$TAG" $FILES \
-            --title "Plugd $TAG" \
-            --notes "Plugd.ipa: drag into Sideloadly. Plugd-Simulator.zip: upload to appetize.io to try it on a PC. Commit: ${{ github.sha }}" \
-            --latest
