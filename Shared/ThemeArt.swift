@@ -574,8 +574,8 @@ struct PixelArt: View {
             let cols = 30
             let px = w / CGFloat(cols)
             let rowCount = ceil(h / px)
-            // A transient zero-width or extreme proposal must not trap or allocate thousands of rows.
-            guard rowCount.isFinite, (1...600).contains(rowCount) else { return }
+            // A transient zero-width or extreme proposal must not trap or draw thousands of rows.
+            guard rowCount.isFinite, rowCount >= 1, rowCount <= 600 else { return }
             let rows = Int(rowCount)
             let bands = [theme.c0, theme.c1, theme.c2, theme.accent, theme.c3]
             let horizon = Int(Double(rows) * 0.62)
