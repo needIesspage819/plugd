@@ -309,33 +309,34 @@ struct ThemeDetailView: View {
             ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(spacing: 28) {
-                    HStack(spacing: 10) {
-                        Button { dismiss() } label: { GlassIcon(symbol: "xmark") }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Close")
-                        Spacer()
-                        if let link = t.shareURL {
-                            ShareLink(item: link, subject: Text("\(t.name) for Plugd"), message: Text("Open this on your iPhone to get my \(t.name) theme in Plugd.")) {
-                                GlassIcon(symbol: "square.and.arrow.up")
-                            }
-                            .accessibilityLabel("Share theme")
-                        }
-                        Button { Haptics.tap(); app.toggleFavorite(t.id) } label: {
-                            GlassIcon(symbol: app.favorites.contains(t.id) ? "heart.fill" : "heart")
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("Save theme")
-                    }
-                    .foregroundStyle(.white)
-
+                    // Buttons sit beside the phone, not above it, so the preview starts at the top of the sheet.
                     TabView(selection: $page) {
                         PhoneFrame { HomeScreenMock(theme: t) }.padding(.horizontal, 60).tag(0)
                         PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }.padding(.horizontal, 60).tag(1)
                     }
                     .tabViewStyle(.page(indexDisplayMode: .always))
-                    .frame(height: 500)
-                    .padding(.top, -8)
+                    .frame(height: 520)
+                    .overlay(alignment: .topLeading) {
+                        Button { dismiss() } label: { GlassIcon(symbol: "xmark") }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("Close")
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        VStack(spacing: 10) {
+                            if let link = t.shareURL {
+                                ShareLink(item: link, subject: Text("\(t.name) for Plugd"), message: Text("Open this on your iPhone to get my \(t.name) theme in Plugd.")) {
+                                    GlassIcon(symbol: "square.and.arrow.up")
+                                }
+                                .accessibilityLabel("Share theme")
+                            }
+                            Button { Haptics.tap(); app.toggleFavorite(t.id) } label: {
+                                GlassIcon(symbol: app.favorites.contains(t.id) ? "heart.fill" : "heart")
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("Save theme")
+                        }
+                    }
 
                     VStack(spacing: 8) {
                         Text(t.name).font(.system(size: 40, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
@@ -379,7 +380,7 @@ struct ThemeDetailView: View {
                                     Group {
                                         DatePadFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
                                         AlarmClockFace(theme: t, date: .now).padding(-14).frame(width: 130, height: 130)
-                                        if Cutouts.image(t, 7) != nil { CorkBoardFace(theme: t).padding(-14).frame(width: 276, height: 290) }
+                                        if Cutouts.image(t, 7) != nil { CorkBoardFace(theme: t).padding(-14).frame(width: 276, height: 290).scaleEffect(130.0 / 290.0).frame(width: 124, height: 130) }
                                         if Cutouts.image(t, 8) != nil { GarlandFace(theme: t).frame(width: 276, height: 130) }
                                         if Cutouts.image(t, 9) != nil { RecordPlayerFace(theme: t).frame(width: 276, height: 130) }
                                         if Cutouts.image(t, 10) != nil { PowerJarFace(theme: t, level: 0.64, charging: true).frame(width: 130, height: 130) }

@@ -75,23 +75,10 @@ struct RootView: View {
             if Snapshot.screen == "preview-home" {
                 ZStack { ThemeArt(theme: t); HomeScreenMock(theme: t, showWallpaper: false) }.ignoresSafeArea()
             } else if Snapshot.screen == "clocks" {
-                // CI check for the live clock fonts: two faces and the raw timer text.
+                // CI check for the live clock faces.
                 VStack(spacing: 24) {
                     ClockFace(theme: t, date: .now).frame(width: 300, height: 300)
                     AlarmClockFace(theme: t, date: .now).frame(width: 260, height: 260)
-                    Text(TickHand.reference, style: .timer).font(.title3.monospacedDigit()).foregroundStyle(.white)
-                    // font check: loaded? and does plain text shape into a hand?
-                    Text(["PlugdHour", "PlugdMinute", "PlugdSecond"].map { "\($0)=\(UIFont(name: $0, size: 12) != nil)" }.joined(separator: " "))
-                        .font(.caption2).foregroundStyle(.yellow)
-                    // which ways of drawing make the font clock work? A plain, B mono, C UIFont, D interval, E static
-                    HStack(spacing: 8) {
-                        Text(TickHand.reference, style: .timer).font(.custom("PlugdSecond", fixedSize: 64)).frame(width: 64, height: 64).border(.yellow)
-                        Text(TickHand.reference, style: .timer).font(.custom("PlugdSecond", fixedSize: 64)).monospacedDigit().frame(width: 64, height: 64).border(.yellow)
-                        Text(TickHand.reference, style: .timer).font(Font(UIFont(name: "PlugdSecond", size: 64) ?? .systemFont(ofSize: 9))).frame(width: 64, height: 64).border(.yellow)
-                        Text(timerInterval: TickHand.reference...TickHand.reference.addingTimeInterval(172_800), countsDown: false).font(.custom("PlugdSecond", fixedSize: 64)).frame(width: 64, height: 64).border(.yellow)
-                        Text("37:42:17").font(.custom("PlugdSecond", fixedSize: 64)).fixedSize().frame(width: 64, height: 64).border(.yellow)
-                    }
-                    Text("A plain  B mono  C uifont  D interval  E static").font(.caption2).foregroundStyle(.yellow)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)

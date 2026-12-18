@@ -188,25 +188,29 @@ struct HomeView: View {
             Rectangle().fill(t.ink.opacity(0.1)).frame(width: 1, height: 44)
             statusCell(t, symbol: "signature", tint: warn ? .orange : t.accent,
                        value: days.map { "\(max($0, 0))d" } ?? "OK",
-                       label: days == nil ? "No expiry found" : warn ? "Re-sign in Sideloadly" : "Until re-sign")
+                       label: days == nil ? "No expiry" : warn ? "Re-sign now" : "to re-sign")
                 .accessibilityElement(children: .combine)
         }
         .card(t, padding: 18, radius: 26)
     }
 
     private var batteryLabel: String {
-        if let m = battery.minutesToFull { return "Full in " + ChargeMath.timeText(minutes: m) }
+        // Short form ("Full 1h 20m") so wide theme fonts still fit half the strip.
+        if let m = battery.minutesToFull {
+            let mins = Int(m.rounded())
+            return mins < 60 ? "Full in \(mins)m" : "Full \(mins / 60)h \(mins % 60)m"
+        }
         return battery.isFull ? "Full" : "Battery"
     }
 
     private func statusCell(_ t: PlugdTheme, symbol: String, tint: Color, value: String, label: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint)
-                .frame(width: 36, height: 36)
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint)
+                .frame(width: 34, height: 34)
                 .background(Circle().fill(tint.opacity(0.15)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(value).font(.system(size: 24, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink).monospacedDigit()
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(t.inkSoft).lineLimit(1)
+                Text(label).font(.caption.weight(.medium)).foregroundStyle(t.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
         }
