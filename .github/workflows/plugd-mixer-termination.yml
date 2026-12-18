@@ -1,0 +1,82 @@
+name: Diagnose Plugd mixer termination
+on:
+  push:
+    branches: [polish/qa-mixer-termination]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: baseline
+            ref: 29de263bc77c2ed1655bf6420a7d83396055bf8f
+          - label: candidate
+            ref: 1dd6d51dc38acbd59f436a2274a96448a58ea45a
+    runs-on: macos-26
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: product
+      - name: Prepare product
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          cp qa-navigation.yml product/
+          mkdir -p product/QA/NavigationUITests
+          awk '/        let charging = /{exit}{print}' QA/NavigationUITests/PlugdMixerTests.swift > product/QA/NavigationUITests/PlugdMixerTests.swift
+          printf '    }\n}\n' >> product/QA/NavigationUITests/PlugdMixerTests.swift
+          cd product
+          git rev-parse HEAD
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-navigation.yml
+      - name: Start iPhone diagnostics
+        timeout-minutes: 8
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [v for k, vs in json.load(sys.stdin)["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")]
+          print(([v for v in devices if v["name"] == "iPhone 17 Pro"] or devices)[0]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Test opening mixer from Themes
+        timeout-minutes: 14
+        working-directory: product
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme NavigationQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath MixerOpen.xcresult -only-testing:PlugdNavigationUITests/PlugdMixerTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- DEBUG_INFORMATION_FORMAT=dwarf-with-dsym test 2>&1 | tee mixer-open.log | tail -130
+      - name: Export scoped app termination evidence
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p diagnostics
+          if [ -n "$DEV" ]; then
+            xcrun simctl spawn "$DEV" log show --last 20m --info --style compact --predicate 'eventMessage CONTAINS[c] "com.plugd.app" OR process == "Plugd" OR (eventMessage CONTAINS[c] "Plugd" AND (eventMessage CONTAINS[c] "kill" OR eventMessage CONTAINS[c] "exit"))' > diagnostics/app-system.log 2>&1 || true
+            tail -100 diagnostics/app-system.log
+            xcrun simctl spawn "$DEV" launchctl print gui/501 2>/dev/null | grep -E -i -C 5 'plugd' > diagnostics/launchctl.txt || true
+            xcrun simctl io "$DEV" screenshot diagnostics/posttest.png || true
+            for ROOT in "$HOME/Library/Logs/DiagnosticReports" "$HOME/Library/Developer/CoreSimulator/Devices/$DEV/data/Library/Logs"; do
+              if [ -d "$ROOT" ]; then
+                find "$ROOT" -type f \( -iname 'Plugd*.ips' -o -iname 'JetsamEvent*.ips' -o -iname 'Plugd*.crash' \) -print -exec cp {} diagnostics/ \; || true
+              fi
+            done
+          fi
+          if [ -d product/MixerOpen.xcresult ]; then
+            xcrun xcresulttool export attachments --path product/MixerOpen.xcresult --output-path diagnostics/attachments || true
+            xcrun xcresulttool get test-results summary --path product/MixerOpen.xcresult > diagnostics/result-summary.json || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mixer-diagnostics-${{ matrix.label }}
+          path: |
+            diagnostics
+            product/mixer-open.log
