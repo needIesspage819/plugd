@@ -8,56 +8,27 @@ struct ChargingScreenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showChrome = true
 
+    private var full: Bool { battery.isCharging && (battery.isFull || battery.level >= 0.995) }
+
     var body: some View {
         let t = app.theme.forcedDark
+        let style = app.chargeStyle
         ZStack {
             Color.black.ignoresSafeArea()
-            if app.liveCharging {
+            if app.liveCharging && !battery.lowPower {
                 LiveSceneView(scene: app.theme.liveScene, theme: t, fps: 30).opacity(0.55).ignoresSafeArea()
                 LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             } else {
                 ThemeArt(theme: t).opacity(0.28).blur(radius: 40).ignoresSafeArea()
             }
-            VStack(spacing: 0) {
-                TimelineView(.periodic(from: .now, by: 1)) { tl in
-                    VStack(spacing: 2) {
-                        Text(tl.date.formatted(.dateTime.weekday(.wide).month().day()))
-                            .font(.system(size: 17, weight: .semibold, design: t.fontDesign))
-                            .foregroundStyle(.white.opacity(0.7))
-                        Text(tl.date.formatted(app.showSeconds ? Date.FormatStyle.dateTime.hour().minute().second() : Date.FormatStyle.dateTime.hour().minute()))
-                            .font(.system(size: 64, weight: .bold, design: t.fontDesign))
-                            .foregroundStyle(.white)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                    }
-                }
-                .padding(.top, 40)
-
-                Spacer()
-                ChargeAnimation(style: app.chargeStyle, theme: t, level: battery.level)
-                    .frame(width: 250, height: (app.chargeStyle == .liquid || app.chargeStyle == .develop) ? 340 : 280)
-                Spacer()
-
-                VStack(spacing: 6) {
-                    Text("\(Int((battery.level * 100).rounded()))%")
-                        .font(.system(size: 54, weight: .heavy, design: t.fontDesign))
-                        .foregroundStyle(t.accent)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text(statusLine)
-                        .font(.system(size: 17, weight: .medium, design: t.fontDesign))
-                        .foregroundStyle(.white.opacity(0.8))
-                    if battery.isCharging, !battery.isFull {
-                        Label(ChargeMath.speed(rate: battery.rate).rawValue + " charger", systemImage: "bolt.fill")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(.white.opacity(0.1)))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-                .padding(.bottom, 40)
+            // Nightstand screen: drift everything a few points each minute so nothing burns in.
+            TimelineView(.everyMinute) { minute in
+                let m = minute.date.timeIntervalSinceReferenceDate / 60
+                content(t, style)
+                    .offset(x: sin(m * 0.7) * 6, y: cos(m * 0.5) * 8)
             }
             .animation(.smooth, value: battery.level)
+            .animation(.smooth(duration: 0.8), value: battery.isCharging)
 
             if showChrome {
                 VStack {
@@ -84,15 +55,94 @@ struct ChargingScreenView: View {
             Task { try? await Task.sleep(for: .seconds(3)); withAnimation { showChrome = false } }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: battery.isCharging) { was, now in
+            // Unplugged while showing: say so for a moment, then step aside.
+            guard was, !now else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                if !battery.isCharging { dismiss() }
+            }
+        }
         .preferredColorScheme(.dark)
     }
 
-    private var statusLine: String {
-        if battery.isFull { return "Fully charged" }
-        if !battery.isCharging { return "Not plugged in" }
-        guard let m = battery.minutesToFull else { return "Charging" }
-        let at = Date().addingTimeInterval(m * 60).formatted(date: .omitted, time: .shortened)
-        return "Full in \(ChargeMath.timeText(minutes: m)) · \(at)"
+    private func content(_ t: PlugdTheme, _ style: ChargeStyle) -> some View {
+        let pct = Int((battery.level * 100).rounded())
+        return VStack(spacing: 0) {
+            TimelineView(.periodic(from: .now, by: 1)) { tl in
+                VStack(spacing: 2) {
+                    Text(tl.date.formatted(.dateTime.weekday(.wide).month().day()))
+                        .font(.system(size: 17, weight: .semibold, design: t.fontDesign))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Text(tl.date.formatted(app.showSeconds ? Date.FormatStyle.dateTime.hour().minute().second() : Date.FormatStyle.dateTime.hour().minute()))
+                        .font(.system(size: 56, weight: .bold, design: t.fontDesign))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+            }
+            .padding(.top, 36)
+
+            Spacer(minLength: 8)
+            ChargeAnimation(style: style, theme: t, level: battery.level, lowPower: battery.lowPower)
+                .frame(maxWidth: style == .aurora ? CGFloat.infinity : 250)
+                .frame(height: (style == .liquid || style == .develop) ? 300 : 260)
+                .saturation(battery.isCharging ? 1 : 0.3)
+                .opacity(battery.isCharging ? 1 : 0.7)
+            Spacer(minLength: 8)
+
+            VStack(spacing: 8) {
+                // Big Digits already is the number; everyone else gets a huge, crisp one here.
+                if style != .digits {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(pct)")
+                            .font(.system(size: 108, weight: .heavy, design: t.fontDesign))
+                            .contentTransition(.numericText(value: battery.level))
+                        Text("%")
+                            .font(.system(size: 44, weight: .bold, design: t.fontDesign))
+                            .opacity(0.85)
+                    }
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(LinearGradient(colors: [.white, battery.isCharging ? t.accent : Color.white.opacity(0.7)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .shadow(color: t.accent.opacity(battery.isCharging ? 0.55 : 0), radius: 18)
+                    .accessibilityLabel("\(pct) percent")
+                }
+                status(t)
+                    .font(.system(size: 18, weight: .semibold, design: t.fontDesign))
+                    .foregroundStyle(.white.opacity(0.85))
+                if battery.isCharging, !full {
+                    let speed = ChargeMath.speed(rate: battery.rate)
+                    Label(speed == .learning ? "Learning this charger" : speed.rawValue + " charger", systemImage: "bolt.fill")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(.white.opacity(0.1)))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .padding(.bottom, 36)
+        }
+    }
+
+    @ViewBuilder private func status(_ t: PlugdTheme) -> some View {
+        if full {
+            Label("Fully charged", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(t.accent)
+        } else if !battery.isCharging {
+            Label("Unplugged", systemImage: "powerplug")
+        } else {
+            let s = battery.state
+            // Ticks down every second on its own; the estimate itself moves when the % does.
+            HStack(spacing: 6) {
+                Text("Full in")
+                Text(timerInterval: s.countdown, countsDown: true)
+                    .monospacedDigit()
+                    .fixedSize()
+                Text("· \(s.fullAt, style: .time)")
+            }
+        }
     }
 }
 
@@ -259,10 +309,12 @@ struct AutomationGuide: View {
     private var steps: [(String, String)] {
         switch kind {
         case .charging:
-            return [("bolt.fill", "Open Shortcuts, tap Automation, then +."),
+            return [("info.circle", "iOS never lets an app open itself when you plug in, so a Shortcuts automation does it for Plugd."),
+                    ("bolt.fill", "Open Shortcuts, tap Automation, then +."),
                     ("powerplug.fill", "Pick Charger, choose Is Connected, set Run Immediately."),
-                    ("app.badge", "Add the action Plugd › Show Charging Screen."),
-                    ("checkmark.seal.fill", "Done. Plug in to test it.")]
+                    ("app.badge", "Add Plugd › Show Charging Screen. Want only the Lock Screen timer? Add Plugd › Start Charge Timer instead; Plugd stays closed."),
+                    ("powerplug", "Make a second automation: Charger › Is Disconnected › Plugd › End Charge Timer."),
+                    ("checkmark.seal.fill", "Done. Plug in to test it. The Lock Screen countdown and bar move on their own; the % refreshes whenever Plugd runs.")]
         case .wallpaper:
             return [("bolt.fill", "Open Shortcuts › Automation › +, pick Charger › Is Connected › Run Immediately."),
                     ("photo.fill", "Add Plugd › Get Wallpaper, set it to Charging."),
@@ -312,5 +364,30 @@ struct AutomationGuide: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.large])
+    }
+}
+
+/// CI snapshot "live-activity": the Lock Screen card in each state, and every charge style.
+struct ChargeLiveGallery: View {
+    let theme: PlugdTheme
+    var body: some View {
+        let t = theme.forcedDark
+        let now = Date()
+        VStack(spacing: 12) {
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 0.64, rate: 0.011, charging: true, now: now))
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 1, rate: 0.011, charging: true, now: now))
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 0.64, rate: nil, charging: false, now: now))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                ForEach(ChargeStyle.allCases) { s in
+                    ChargeAnimation(style: s, theme: t, level: 0.64, compact: true)
+                        .frame(height: 62)
+                        .padding(4)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black))
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(ThemeArt(theme: t).blur(radius: 20).ignoresSafeArea())
     }
 }

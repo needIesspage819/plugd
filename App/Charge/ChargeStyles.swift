@@ -6,9 +6,11 @@ struct ChargeAnimation: View {
     let theme: PlugdTheme
     let level: Double
     var compact = false
+    /// Low Power Mode: 30 fps instead of 60.
+    var lowPower = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: compact ? 1 / 30 : 1 / 60)) { tl in
+        TimelineView(.animation(minimumInterval: (compact || lowPower) ? 1 / 30 : 1 / 60)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             switch style {
             case .liquid: LiquidCharge(theme: theme, level: level, t: t)
@@ -26,55 +28,109 @@ struct ChargeAnimation: View {
             case .lava: LavaCharge(theme: theme, level: level, t: t)
             case .candle: CandleCharge(theme: theme, level: level, t: t)
             case .aquarium: AquariumCharge(theme: theme, level: level, t: t)
+            case .aurora: AuroraCharge(theme: theme, level: level, t: t)
+            case .orbit: OrbitCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// Wavy liquid filling a rounded tank.
+/// Glass tank of the theme's colours: three swaying layers, light bands drifting through, a glowing
+/// surface line and bubbles that wobble up to it. Goes calm and still-glossy at 100%.
 private struct LiquidCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
+            let tank = RoundedRectangle(cornerRadius: w * 0.22, style: .continuous)
+            let lv = max(0, min(1, level))
             ZStack {
-                RoundedRectangle(cornerRadius: w * 0.22, style: .continuous).fill(theme.ink.opacity(0.06))
+                tank.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 Canvas { ctx, size in
-                    for layer in 0..<3 {
-                        let amp = size.height * (0.018 + Double(layer) * 0.008)
-                        let speed = 1.4 + Double(layer) * 0.5
-                        let y0 = size.height * (1 - level)
+                    let calm = lv >= 0.995 ? 0.3 : 1.0
+                    let y0 = size.height * (1 - lv)
+                    func surface(_ layer: Int) -> [CGPoint] {
+                        let amp = size.height * (0.014 + Double(layer) * 0.007) * calm
+                        let speed = 1.2 + Double(layer) * 0.45
+                        return stride(from: 0.0, through: size.width + 3, by: 3).map { x in
+                            let u = x / size.width
+                            let y = y0 + sin(u * .pi * 2 * 1.2 + t * speed + Double(layer) * 1.7) * amp
+                                + sin(u * .pi * 2 * 2.7 - t * speed * 0.6) * amp * 0.35
+                            return CGPoint(x: x, y: y)
+                        }
+                    }
+                    func fillPath(_ pts: [CGPoint]) -> Path {
                         var p = Path()
                         p.move(to: CGPoint(x: 0, y: size.height))
-                        for x in stride(from: 0.0, through: size.width, by: 4) {
-                            let y = y0 + sin(x / size.width * .pi * 2 * 1.3 + t * speed + Double(layer)) * amp
-                            p.addLine(to: CGPoint(x: x, y: y))
-                        }
+                        p.addLines(pts)
                         p.addLine(to: CGPoint(x: size.width, y: size.height))
                         p.closeSubpath()
-                        let colors = [theme.c2, theme.accent, theme.c3]
-                        ctx.fill(p, with: .linearGradient(Gradient(colors: [colors[layer].opacity(0.55 + 0.15 * Double(layer)), theme.c1.opacity(0.9)]),
-                                                          startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: size.height)))
+                        return p
                     }
-                    // Bubbles
-                    for i in 0..<14 {
+                    let colors = [theme.c2, theme.c3, theme.accent]
+                    var front: [CGPoint] = []
+                    for layer in 0..<3 {
+                        let pts = surface(layer)
+                        front = pts
+                        ctx.fill(fillPath(pts), with: .linearGradient(
+                            Gradient(colors: [colors[layer].opacity(0.5 + 0.2 * Double(layer)), theme.c1.opacity(0.95)]),
+                            startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: size.height)))
+                    }
+                    // Light bands drifting slowly through the liquid.
+                    var light = ctx
+                    light.clip(to: fillPath(front))
+                    light.blendMode = .plusLighter
+                    for k in 0..<4 {
+                        let phase = (t * 0.035 + Double(k) * 0.27).truncatingRemainder(dividingBy: 1)
+                        let x = -size.width * 0.4 + phase * size.width * 1.8
+                        let bw = size.width * (0.1 + 0.05 * Double(k % 2))
+                        var band = Path()
+                        band.move(to: CGPoint(x: x, y: y0 - 10))
+                        band.addLine(to: CGPoint(x: x + bw, y: y0 - 10))
+                        band.addLine(to: CGPoint(x: x + bw - size.width * 0.35, y: size.height))
+                        band.addLine(to: CGPoint(x: x - size.width * 0.35, y: size.height))
+                        band.closeSubpath()
+                        light.fill(band, with: .linearGradient(Gradient(colors: [.white.opacity(0.11), .white.opacity(0)]),
+                                                               startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: size.height)))
+                    }
+                    // Glowing surface line.
+                    if lv > 0.01 {
+                        var line = Path()
+                        line.addLines(front)
+                        var glow = ctx
+                        glow.blendMode = .plusLighter
+                        glow.addFilter(.blur(radius: 6))
+                        glow.stroke(line, with: .color(theme.accent.opacity(0.9)), lineWidth: 5)
+                        ctx.stroke(line, with: .color(.white.opacity(0.75)), lineWidth: 1.4)
+                    }
+                    // Bubbles wobbling up from the floor, fading out as they reach the surface.
+                    for i in 0..<16 {
                         let seed = Double(i) * 12.9898
-                        let x = (sin(seed) * 0.5 + 0.5) * size.width
-                        let speed = 0.08 + (cos(seed) * 0.5 + 0.5) * 0.12
-                        let phase = (t * speed + Double(i) * 0.137).truncatingRemainder(dividingBy: 1)
-                        let top = size.height * (1 - level)
-                        let y = size.height - phase * (size.height - top)
-                        let r = 2 + (sin(seed * 3) * 0.5 + 0.5) * 4
-                        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.25 * (1 - phase))))
+                        let speed = 0.06 + (cos(seed) * 0.5 + 0.5) * 0.1
+                        let phase = (t * speed * calm + Double(i) * 0.137).truncatingRemainder(dividingBy: 1)
+                        let x = (sin(seed) * 0.45 + 0.5) * size.width + sin(t * 2 + seed) * 4
+                        let y = size.height - phase * (size.height - y0)
+                        let r = 1.5 + (sin(seed * 3) * 0.5 + 0.5) * 3.5
+                        let a = 0.35 * sin(phase * .pi)
+                        let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                        ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(a)), lineWidth: 1)
+                        ctx.fill(Path(ellipseIn: rect.insetBy(dx: r * 0.55, dy: r * 0.55).offsetBy(dx: -r * 0.3, dy: -r * 0.3)),
+                                 with: .color(.white.opacity(a * 1.6)))
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: w * 0.22, style: .continuous))
-                RoundedRectangle(cornerRadius: w * 0.22, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                .clipShape(tank)
+                // Glass: rim and a soft highlight down the left side.
+                tank.strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.06), .white.opacity(0.18)],
+                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                Capsule()
+                    .fill(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: w * 0.045, height: h * 0.46)
+                    .offset(x: -w * 0.37, y: -h * 0.16)
+                    .blur(radius: 1)
             }
             .frame(width: w, height: h)
-            .shadow(color: theme.accent.opacity(0.35), radius: 30)
+            .shadow(color: theme.accent.opacity(0.25 + 0.25 * lv), radius: 30)
         }
     }
 }
@@ -673,6 +729,108 @@ private struct AquariumCharge: View {
             }
         } else {
             LiquidCharge(theme: theme, level: level, t: t)
+        }
+    }
+}
+
+/// Northern lights in the theme's colours: curtains that climb higher as the battery fills, over a
+/// field of slowly twinkling stars.
+private struct AuroraCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let lv = max(0, min(1, level))
+            let w = size.width, h = size.height
+            // Stars, fixed places, each on its own slow twinkle.
+            for i in 0..<46 {
+                let sd = Double(i) * 78.233
+                let x = (sin(sd) * 0.5 + 0.5) * w
+                let y = (cos(sd * 1.7) * 0.5 + 0.5) * h * 0.8
+                let tw = 0.25 + 0.6 * (sin(t * (0.6 + Double(i % 5) * 0.3) + sd) * 0.5 + 0.5)
+                let d = 0.8 + Double(i % 3) * 0.7
+                ctx.fill(Path(ellipseIn: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)), with: .color(.white.opacity(tw * 0.8)))
+            }
+            let palette = [theme.accent, theme.c2, theme.c3, theme.accent]
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: 10))
+            for r in 0..<4 {
+                let k = Double(r)
+                // Lower edge of the curtain, and how tall it hangs: both follow the level.
+                let base = h * (0.92 - 0.12 * k)
+                let tall = h * (0.18 + 0.55 * lv) * (1 - 0.15 * k)
+                var top: [CGPoint] = []
+                var bottom: [CGPoint] = []
+                for x in stride(from: -10.0, through: w + 10, by: 5) {
+                    let u = x / w
+                    let sway = sin(u * 5.2 + t * (0.35 + 0.1 * k) + k * 1.9) * 0.5 + sin(u * 11 - t * 0.5 + k) * 0.18
+                    let fold = 0.65 + 0.35 * sin(u * 7 + t * 0.8 + k * 2.4)
+                    let yb = base + sway * h * 0.06
+                    bottom.append(CGPoint(x: x, y: yb))
+                    top.append(CGPoint(x: x, y: yb - tall * fold))
+                }
+                var curtain = Path()
+                curtain.addLines(bottom)
+                curtain.addLines(Array(top.reversed()))
+                curtain.closeSubpath()
+                let c = palette[r]
+                glow.fill(curtain, with: .linearGradient(Gradient(colors: [c.opacity(0), c.opacity(0.55), c.opacity(0.95)]),
+                                                         startPoint: CGPoint(x: 0, y: base - tall), endPoint: CGPoint(x: 0, y: base)))
+                var edge = Path()
+                edge.addLines(bottom)
+                ctx.stroke(edge, with: .color(.white.opacity(0.18 + 0.2 * lv)), lineWidth: 1)
+            }
+        }
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+/// A ring that lights up to the level, with comets of light racing round it.
+private struct OrbitCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let lv = max(0, min(1, level))
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = min(size.width, size.height) * 0.4
+            let lw = r * 0.09
+            func at(_ a: Double, _ rad: Double) -> CGPoint { CGPoint(x: c.x + cos(a) * rad, y: c.y + sin(a) * rad) }
+            let start = -Double.pi / 2
+            // Track.
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                       with: .color(.white.opacity(0.08)), lineWidth: lw)
+            // Lit arc, glowing.
+            var arc = Path()
+            arc.addArc(center: c, radius: r, startAngle: .radians(start), endAngle: .radians(start + max(0.02, lv) * 2 * .pi), clockwise: false)
+            let shade = GraphicsContext.Shading.conicGradient(Gradient(colors: [theme.c2, theme.accent, theme.c3, theme.c2]),
+                                                               center: c, angle: .radians(start))
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: lw * 0.9))
+            glow.stroke(arc, with: shade, style: StrokeStyle(lineWidth: lw * 1.6, lineCap: .round))
+            ctx.stroke(arc, with: shade, style: StrokeStyle(lineWidth: lw, lineCap: .round))
+            // Comets: a bright head and a fading tail, on three lanes around the ring.
+            var light = ctx
+            light.blendMode = .plusLighter
+            let speed = lv >= 0.995 ? 0.25 : 0.9
+            for i in 0..<9 {
+                let k = Double(i)
+                let lane = r + lw * (Double(i % 3) - 1) * 1.6
+                let head = start + t * speed * (0.6 + 0.15 * Double(i % 4)) + k * 0.7
+                for j in 0..<10 {
+                    let a = head - Double(j) * 0.05
+                    let p = at(a, lane)
+                    let fade = 1 - Double(j) / 10
+                    let d = lw * 0.5 * fade + 1
+                    light.fill(Path(ellipseIn: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)),
+                               with: .color((j == 0 ? Color.white : theme.accent).opacity(0.85 * fade)))
+                }
+            }
+            // Spark at the tip of the arc.
+            let tip = at(start + lv * 2 * .pi, r)
+            let pulse = lw * (1.1 + 0.3 * sin(t * 6))
+            light.fill(Path(ellipseIn: CGRect(x: tip.x - pulse, y: tip.y - pulse, width: pulse * 2, height: pulse * 2)),
+                       with: .radialGradient(Gradient(colors: [.white, theme.accent.opacity(0)]), center: tip, startRadius: 0, endRadius: pulse))
         }
     }
 }

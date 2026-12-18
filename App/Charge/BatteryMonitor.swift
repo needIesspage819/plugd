@@ -11,6 +11,8 @@ final class BatteryMonitor: ObservableObject {
     @Published private(set) var isFull = false
     /// Fraction per minute seen this session; nil until enough data.
     @Published private(set) var rate: Double?
+    /// Low Power Mode: the charging show drops to 30 fps and skips the live background.
+    @Published private(set) var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var samples: [(date: Date, level: Double)] = []
     private var timer: Timer?
@@ -25,6 +27,12 @@ final class BatteryMonitor: ObservableObject {
         observers.append(center.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.read() }
         })
+        observers.append(center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        })
+        #if DEBUG
+        ChargeMath.selfCheck()
+        #endif
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.read() }
         }
@@ -68,19 +76,18 @@ final class BatteryMonitor: ObservableObject {
         if isCharging && !wasCharging { samples.removeAll(); rate = nil }
         guard isCharging, !isFull, raw >= 0 else { return }
         let now = Date()
-        if samples.last?.level != level { samples.append((now, level)) }
-        if samples.count > 60 { samples.removeFirst(samples.count - 60) }
+        guard samples.last?.level != level else { return }
+        samples.append((now, level))
+        if samples.count > 120 { samples.removeFirst(samples.count - 120) }
         learnRate()
     }
 
+    /// Fits the last 15 minutes of readings and blends it into the running rate.
     private func learnRate() {
-        guard let first = samples.first, let last = samples.last else { return }
-        let minutes = last.date.timeIntervalSince(first.date) / 60
-        let gained = last.level - first.level
-        // Need at least 2 minutes and 2% of data before trusting it.
-        guard minutes >= 2, gained >= 0.02 else { return }
-        // Rates above 80% are slower; scale back to the fast-part rate.
-        let r = (first.level >= 0.8) ? (gained / minutes) / 0.4 : gained / minutes
+        let cutoff = Date().addingTimeInterval(-15 * 60)
+        let recent = samples.filter { $0.date >= cutoff }
+        guard let fit = ChargeMath.fitRate(recent.count >= 3 ? recent : samples) else { return }
+        let r = ChargeMath.smooth(old: rate, new: fit)
         rate = r
         UserDefaults.standard.set(r, forKey: "plugd.lastRate")
     }

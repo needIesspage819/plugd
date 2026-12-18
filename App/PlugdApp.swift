@@ -46,7 +46,7 @@ struct PlugdApp: App {
             if opening && app.autoChargeScreen && app.onboarded { app.showCharging = true }
             updateActivity()
         } else {
-            LiveActivityManager.endAll()
+            LiveActivityManager.endUnplugged(level: battery.level)
             ChargeNotifier.cancel()
         }
     }
@@ -88,6 +88,8 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
+            } else if Snapshot.screen == "live-activity" {
+                ChargeLiveGallery(theme: t)
             } else if Snapshot.screen == "preview-lock" {
                 ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {
