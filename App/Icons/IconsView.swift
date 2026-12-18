@@ -116,6 +116,9 @@ struct IconsView: View {
         .accessibilityLabel("See your home screen with these icons")
     }
 
+    // A real app's logo shows each style best (Plugd keeps its own P in every style, so it can't).
+    private var sampleApp: CatalogApp { AppCatalog.all.first { $0.id == "instagram" } ?? AppCatalog.all[0] }
+
     private var styleRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
@@ -125,7 +128,7 @@ struct IconsView: View {
                         store.saved.style = (s == theme.iconStyle) ? nil : s
                     } label: {
                         VStack(spacing: 6) {
-                            ThemedIcon(app: AppCatalog.all[0], theme: theme, style: s, size: 52)
+                            ThemedIcon(app: sampleApp, theme: theme, style: s, size: 52)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 52 * 0.225 + 4, style: .continuous)
                                         .strokeBorder(style == s ? theme.accent : .clear, lineWidth: 2.5)
@@ -558,7 +561,7 @@ struct IconEditSheet: View {
     }
 
     /// Draws the icon in the current style with a letter (nil) or a symbol in place of the logo, and keeps it as this app's picture.
-    private func useGlyph(_ symbol: String?) {
+    @MainActor private func useGlyph(_ symbol: String?) {
         var g = app
         g.id = "glyph-" + app.id   // an id with no prebuilt pack art or logo, so the symbol is drawn
         if let symbol { g.symbol = symbol }
