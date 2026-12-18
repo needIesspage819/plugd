@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     # No compiler on the dev machine: give the type checker more time instead of failing the build.
     OTHER_SWIFT_FLAGS: "$(inherited) -Xfrontend -solver-expression-time-threshold=90"
-    MARKETING_VERSION: "0.6.88"
+    MARKETING_VERSION: "0.6.89"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
