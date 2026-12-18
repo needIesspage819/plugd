@@ -1,0 +1,93 @@
+name: Plugd Mixer saved identity
+on:
+  push:
+    branches: [qa/dot-mixer-identity]
+permissions:
+  contents: read
+jobs:
+  mixer-identity:
+    runs-on: macos-26
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 6
+      - name: Verify patched product and generate test project
+        run: |
+          git merge-base --is-ancestor "02d8de0811a5c02f9e089940a05619705d175b26" HEAD
+          test -z "$(git diff --name-only "02d8de0811a5c02f9e089940a05619705d175b26" HEAD | grep -Ev '^([.]github/workflows/plugd-mixer-identity[.]yml|QA/ApplyUITests/MixerIdentityTests[.]swift|qa-apply[.]yml)$')"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Create true iPhone 12 mini and boot
+        timeout-minutes: 10
+        run: |
+          DEV=$(python3 - <<'PY'
+          import json, subprocess, sys
+          def listing(kind):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"], text=True))[kind]
+          device = next(d for d in listing("devicetypes") if d["name"] == "iPhone 12 mini")
+          runtimes = [r for r in listing("runtimes") if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and int(r["version"].split(".")[0]) >= 26]
+          for runtime in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
+              result = subprocess.run(["xcrun", "simctl", "create", "Plugd Mixer Identity QA iPhone 12 mini", device["identifier"], runtime["identifier"]], text=True, capture_output=True)
+              if result.returncode == 0:
+                  print("Using true iPhone 12 mini " + runtime["name"], file=sys.stderr)
+                  print(result.stdout.strip())
+                  break
+              print(result.stderr.strip(), file=sys.stderr)
+          else:
+              sys.exit("No installed iOS 26+ runtime can create a true 12 mini.")
+          PY
+          )
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Save two mixes and cold-relaunch
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath MixerIdentity.xcresult -only-testing:PlugdApplyUITests/MixerIdentityTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test 2>&1 | tee mixer-identity.log | tail -150
+      - name: Check stored theme IDs, ingredients and charging styles
+        if: always()
+        run: |
+          set -o pipefail
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" <<'PY' | tee saved-mixes.log
+          import json, pathlib, plistlib, sys, uuid
+          root = pathlib.Path(sys.argv[1])
+          with (root / 'Library/Preferences/com.plugd.app.plist').open('rb') as handle:
+              preferences = plistlib.load(handle)
+          by_name = {t['name']: t for t in json.loads(preferences['plugd.customThemes'])}
+          actual = {name: {field: t.get(field) for field in ('id', 'photos', 'iconsFrom', 'objectsFrom', 'chargeStyle')} for name, t in by_name.items()}
+          print('Saved fixture records:', actual)
+          assert preferences['plugd.onboarded'] is True
+          for name, style in [('QA Neon Orb', 'orb'), ('QA Neon Rings', 'rings')]:
+              assert name in actual, ('Missing mix', name)
+              t = actual[name]
+              assert t['id'].startswith('mix-') and uuid.UUID(t['id'][4:]).version == 4, t
+              assert t['iconsFrom'] == t['objectsFrom'] == 'neonVolt', t
+              assert t['photos'] and all(p.startswith('b:neonVolt') for p in t['photos']), t
+              assert t['chargeStyle'] == style, t
+          assert actual['QA Neon Orb']['id'] != actual['QA Neon Rings']['id'], actual
+          assert preferences['plugd.theme'] == actual['QA Neon Rings']['id']
+          print('PASS: same wallpaper/icons/objects, two names/styles and UUIDs; second is active on cold relaunch.')
+          PY
+      - name: Export fixture evidence
+        if: always()
+        run: |
+          if [ -d MixerIdentity.xcresult ]; then
+            xcrun xcresulttool export attachments --path MixerIdentity.xcresult --output-path MixerIdentity-attachments || true
+            xcrun xcresulttool get test-results summary --path MixerIdentity.xcresult > MixerIdentity-summary.json || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-mixer-identity-evidence
+          path: |
+            mixer-identity.log
+            saved-mixes.log
+            MixerIdentity-summary.json
+            MixerIdentity-attachments
