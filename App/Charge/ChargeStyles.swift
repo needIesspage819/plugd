@@ -30,6 +30,9 @@ struct ChargeAnimation: View {
             case .aquarium: AquariumCharge(theme: theme, level: level, t: t)
             case .aurora: AuroraCharge(theme: theme, level: level, t: t)
             case .orbit: OrbitCharge(theme: theme, level: level, t: t)
+            case .glass: GlassCharge(theme: theme, level: level, t: t)
+            case .vortex: VortexCharge(theme: theme, level: level, t: t)
+            case .plasma: PlasmaCharge(theme: theme, level: level, t: t)
             }
         }
         .accessibilityHidden(true)
@@ -224,7 +227,8 @@ private struct RingsCharge: View {
                 let ring: Path = Path(ellipseIn: CGRect(x: -big, y: -big * squash, width: big * 2, height: big * 2 * squash)).applying(xf)
                 ctx.stroke(ring, with: .color(cols[i].opacity(0.16)), lineWidth: 1.2)
                 // A bright arc running round each ring.
-                let spin: Double = t * (0.35 + 0.15 * k) * (i % 2 == 0 ? 1 : -1)
+                let dirSign: Double = i % 2 == 0 ? 1 : -1
+                let spin: Double = t * (0.35 + 0.15 * k) * dirSign
                 let from: CGFloat = CGFloat(spin - floor(spin))
                 let len: CGFloat = 0.26
                 var arc: Path = ring.trimmedPath(from: from, to: min(1, from + len))
@@ -957,6 +961,232 @@ private struct OrbitCharge: View {
             let pulse = lw * (1.1 + 0.3 * sin(t * 6))
             light.fill(Path(ellipseIn: CGRect(x: tip.x - pulse, y: tip.y - pulse, width: pulse * 2, height: pulse * 2)),
                        with: .radialGradient(Gradient(colors: [.white, theme.accent.opacity(0)]), center: tip, startRadius: 0, endRadius: pulse))
+        }
+    }
+}
+
+/// Crystal ball: the theme photo seen through it upside down and magnified, like a real ball lens,
+/// drifting slowly; a glowing liquid of the theme colours fills it to the level, with a caustic below.
+private struct GlassCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        GeometryReader { g in
+            let s: CGFloat = min(g.size.width, g.size.height)
+            let d: CGFloat = s * 0.8
+            let lv: Double = max(0, min(1, level))
+            let driftX: CGFloat = CGFloat(sin(t * 0.13)) * d * 0.07
+            let driftY: CGFloat = CGFloat(cos(t * 0.11)) * d * 0.05
+            let causticA: Double = 0.3 + 0.4 * lv
+            let haloA: Double = 0.25 + 0.3 * lv
+            ZStack {
+                Ellipse()
+                    .fill(RadialGradient(colors: [theme.accent.opacity(causticA), theme.accent.opacity(0)],
+                                         center: .center, startRadius: 0, endRadius: d * 0.4))
+                    .frame(width: d * 0.85, height: d * 0.16)
+                    .offset(y: d * 0.54)
+                ZStack {
+                    Group {
+                        if let img = theme.wallPhoto(0) ?? theme.widgetPhoto(0) {
+                            Image(uiImage: img).resizable().scaledToFill()
+                        } else {
+                            ThemeArt(theme: theme, variant: 2)
+                        }
+                    }
+                    .frame(width: d, height: d)
+                    .scaleEffect(-1.45)
+                    .offset(x: driftX, y: driftY)
+                    .frame(width: d, height: d)
+                    .clipped()
+                    GlassLens(theme: theme, level: lv, t: t)
+                        .frame(width: d, height: d)
+                }
+                .frame(width: d, height: d)
+                .clipShape(Circle())
+                .shadow(color: theme.accent.opacity(haloA), radius: 26)
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
+/// The ball's lens shading, liquid, bubbles and highlights.
+private struct GlassLens: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let w: CGFloat = size.width, h: CGFloat = size.height
+            let rad: CGFloat = w / 2
+            let ball = Path(ellipseIn: CGRect(x: 0, y: 0, width: w, height: h))
+            // Lens darkens towards the edge.
+            ctx.fill(ball, with: .radialGradient(Gradient(colors: [.clear, .black.opacity(0.12), .black.opacity(0.6)]),
+                                                 center: CGPoint(x: w * 0.5, y: h * 0.45), startRadius: 0, endRadius: w * 0.56))
+            // Liquid up to the level, its surface an ellipse seen from slightly above.
+            let y0: CGFloat = h * CGFloat(1 - level)
+            let dy: CGFloat = y0 - rad
+            let half: CGFloat = sqrt(max(0, rad * rad - dy * dy))
+            var lq = ctx
+            lq.clip(to: ball)
+            if level > 0.01 {
+                lq.fill(Path(CGRect(x: 0, y: y0, width: w, height: h - y0)),
+                        with: .linearGradient(Gradient(colors: [theme.accent.opacity(0.5), theme.c2.opacity(0.75), theme.c1.opacity(0.92)]),
+                                              startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: h)))
+                if level < 0.995 {
+                    let wob: CGFloat = CGFloat(1 + 0.15 * sin(t * 1.7))
+                    let eh: CGFloat = max(2, half * 0.16 * wob)
+                    let surf = CGRect(x: rad - half, y: y0 - eh / 2, width: half * 2, height: eh)
+                    var lit = lq
+                    lit.blendMode = .plusLighter
+                    lit.fill(Path(ellipseIn: surf), with: .color(theme.accent.opacity(0.45)))
+                    lit.stroke(Path(ellipseIn: surf), with: .color(.white.opacity(0.6)), lineWidth: 1)
+                }
+                // Bubbles rising through the liquid.
+                for i in 0..<12 {
+                    let sd: Double = Double(i) * 12.9898
+                    let sp: Double = 0.08 + (cos(sd) * 0.5 + 0.5) * 0.08
+                    let ph: Double = (t * sp + Double(i) * 0.173).truncatingRemainder(dividingBy: 1)
+                    let y: CGFloat = h - CGFloat(ph) * (h - y0)
+                    let ry: CGFloat = y - rad
+                    let span: CGFloat = sqrt(max(0, rad * rad - ry * ry)) * 0.8
+                    let x: CGFloat = rad + CGFloat(sin(sd)) * span + CGFloat(sin(t * 2 + sd)) * 3
+                    let br: CGFloat = CGFloat(1.2 + (sin(sd * 3) * 0.5 + 0.5) * 2.4)
+                    let a: Double = 0.45 * sin(ph * Double.pi)
+                    lq.stroke(Path(ellipseIn: CGRect(x: x - br, y: y - br, width: br * 2, height: br * 2)),
+                              with: .color(.white.opacity(a)), lineWidth: 1)
+                }
+            }
+            // Inner glow, fresnel rim, and two highlights.
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: w * 0.03))
+            glow.stroke(ball, with: .color(theme.accent.opacity(0.35)), lineWidth: w * 0.05)
+            ctx.stroke(Path(ellipseIn: CGRect(x: 0.75, y: 0.75, width: w - 1.5, height: h - 1.5)),
+                       with: .linearGradient(Gradient(colors: [.white.opacity(0.65), .white.opacity(0.05), theme.accent.opacity(0.75)]),
+                                             startPoint: CGPoint(x: rad, y: 0), endPoint: CGPoint(x: rad, y: h)),
+                       lineWidth: 1.5)
+            let glossRect = CGRect(x: -w * 0.18, y: -h * 0.11, width: w * 0.36, height: h * 0.22)
+            let glossXf = CGAffineTransform(rotationAngle: -0.6).concatenating(CGAffineTransform(translationX: w * 0.32, y: h * 0.22))
+            let gloss: Path = Path(ellipseIn: glossRect).applying(glossXf)
+            ctx.fill(gloss, with: .linearGradient(Gradient(colors: [.white.opacity(0.6), .white.opacity(0)]),
+                                                  startPoint: CGPoint(x: w * 0.25, y: h * 0.1), endPoint: CGPoint(x: w * 0.4, y: h * 0.34)))
+            let dot: CGFloat = w * 0.022
+            ctx.fill(Path(ellipseIn: CGRect(x: w * 0.72 - dot, y: h * 0.2 - dot, width: dot * 2, height: dot * 2)),
+                     with: .color(.white.opacity(0.8)))
+        }
+    }
+}
+
+/// Particle vortex: a tilted disc of sparks spiralling into a bright core. More sparks and a bigger
+/// core as it fills; slows to a lazy swirl at 100%.
+private struct VortexCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let lv: Double = max(0, min(1, level))
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let big: CGFloat = min(size.width, size.height) * 0.48
+            let tiltY: CGFloat = 0.62
+            let speed: Double = lv >= 0.995 ? 0.12 : 0.32
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - big, y: c.y - big * tiltY, width: big * 2, height: big * 2 * tiltY)),
+                     with: .radialGradient(Gradient(colors: [theme.accent.opacity(0.25), theme.c1.opacity(0.25), theme.c1.opacity(0)]),
+                                           center: c, startRadius: 0, endRadius: big))
+            func spot(_ life: Double, _ f1: Double) -> CGPoint {
+                let rr: Double = pow(1 - life, 1.5)
+                let ang: Double = f1 * 2 * Double.pi + life * 8.0 + t * 0.25
+                let rad: CGFloat = big * CGFloat(0.06 + 0.94 * rr)
+                return CGPoint(x: c.x + CGFloat(cos(ang)) * rad, y: c.y + CGFloat(sin(ang)) * rad * tiltY)
+            }
+            var light = ctx
+            light.blendMode = .plusLighter
+            let cols: [Color] = [theme.accent, theme.c2, theme.c3]
+            let n: Int = 120 + Int(lv * 160)
+            for i in 0..<n {
+                let k = Double(i)
+                let h1: Double = sin(k * 12.9898) * 43_758.5453
+                let h2: Double = sin(k * 78.233) * 12_543.137
+                let f1: Double = h1 - floor(h1)
+                let f2: Double = h2 - floor(h2)
+                let life: Double = (t * speed * (0.6 + 0.6 * f2) + f1).truncatingRemainder(dividingBy: 1)
+                let p: CGPoint = spot(life, f1)
+                let q: CGPoint = spot(max(0, life - 0.03), f1)
+                var trail = Path()
+                trail.move(to: q)
+                trail.addLine(to: p)
+                let fade: Double = sin(life * Double.pi)
+                let lw: CGFloat = CGFloat(0.8 + 1.8 * life)
+                light.stroke(trail, with: .color(cols[i % 3].opacity(0.9 * fade)), style: StrokeStyle(lineWidth: lw, lineCap: .round))
+            }
+            // Core.
+            let coreR: CGFloat = big * CGFloat((0.16 + 0.14 * lv) * (1 + 0.08 * sin(t * 3)))
+            light.fill(Path(ellipseIn: CGRect(x: c.x - coreR * 2, y: c.y - coreR * 2, width: coreR * 4, height: coreR * 4)),
+                       with: .radialGradient(Gradient(colors: [.white, theme.accent.opacity(0.7), theme.accent.opacity(0)]),
+                                             center: c, startRadius: 0, endRadius: coreR * 2))
+        }
+    }
+}
+
+/// Plasma ring: crackling strands of light round the lit part of the ring, more violent as it fills,
+/// with sparks spitting off the tip.
+private struct PlasmaCharge: View {
+    let theme: PlugdTheme; let level: Double; let t: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let lv: Double = max(0, min(1, level))
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r: CGFloat = min(size.width, size.height) * 0.36
+            let start: Double = -Double.pi / 2
+            let sweep: Double = max(0.03, lv) * 2 * Double.pi
+            let energy: Double = 0.45 + 0.55 * lv
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                     with: .radialGradient(Gradient(colors: [theme.accent.opacity(0.16), theme.accent.opacity(0)]),
+                                           center: c, startRadius: 0, endRadius: r))
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                       with: .color(.white.opacity(0.07)), lineWidth: r * 0.06)
+            var glow = ctx
+            glow.blendMode = .plusLighter
+            glow.addFilter(.blur(radius: r * 0.06))
+            var sharp = ctx
+            sharp.blendMode = .plusLighter
+            let cols: [Color] = [theme.accent, theme.c2, theme.c3, theme.accent, theme.c2]
+            let steps = 96
+            for strand in 0..<5 {
+                let k = Double(strand)
+                var p = Path()
+                for j in 0...steps {
+                    let u: Double = Double(j) / Double(steps)
+                    let a: Double = start + sweep * u
+                    let n1: Double = sin(a * 5 + t * (2.1 + 0.4 * k) + k * 1.7)
+                    let n2: Double = sin(a * 11 - t * (3.3 + 0.5 * k) + k * 0.9)
+                    let n3: Double = sin(a * 23 + t * 5.0 + k * 2.3)
+                    let taper: Double = lv >= 0.995 ? 1.0 : min(1.0, min(u, 1 - u) * 6)
+                    let off: Double = (n1 * 0.06 + n2 * 0.035 + n3 * 0.015) * energy * taper
+                    let rr: CGFloat = r * CGFloat(1 + off)
+                    let pt = CGPoint(x: c.x + CGFloat(cos(a)) * rr, y: c.y + CGFloat(sin(a)) * rr)
+                    if j == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                }
+                glow.stroke(p, with: .color(cols[strand].opacity(0.8)), lineWidth: r * 0.06)
+                sharp.stroke(p, with: .color(cols[strand].opacity(0.9)), lineWidth: 1.2)
+            }
+            var core = Path()
+            core.addArc(center: c, radius: r, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
+            sharp.stroke(core, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            // Sparks off the tip.
+            let tipA: Double = start + sweep
+            let tip = CGPoint(x: c.x + CGFloat(cos(tipA)) * r, y: c.y + CGFloat(sin(tipA)) * r)
+            for i in 0..<14 {
+                let k = Double(i)
+                let life: Double = (t * 1.3 + k / 14).truncatingRemainder(dividingBy: 1)
+                let hsh: Double = sin(k * 91.7) * 43_758.5453
+                let f: Double = hsh - floor(hsh)
+                let dir: Double = tipA + (f - 0.5) * 2.2
+                let dist: CGFloat = r * CGFloat(life * 0.45)
+                let sp = CGPoint(x: tip.x + CGFloat(cos(dir)) * dist, y: tip.y + CGFloat(sin(dir)) * dist)
+                let dd: CGFloat = CGFloat(1 + 2.5 * (1 - life))
+                sharp.fill(Path(ellipseIn: CGRect(x: sp.x - dd, y: sp.y - dd, width: dd * 2, height: dd * 2)),
+                           with: .color((i % 2 == 0 ? Color.white : theme.accent).opacity(0.9 * (1 - life))))
+            }
+            let flare: CGFloat = r * CGFloat(0.14 + 0.04 * sin(t * 9))
+            glow.fill(Path(ellipseIn: CGRect(x: tip.x - flare, y: tip.y - flare, width: flare * 2, height: flare * 2)),
+                      with: .color(.white.opacity(0.9)))
         }
     }
 }
