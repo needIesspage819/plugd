@@ -223,7 +223,7 @@ struct HomeLayout {
         }
         let wintry = t.wallStyle == .snow || t.tags.contains("Winter") || t.tags.contains("Christmas")
         if wintry { return winter ? (31, .snow, !night) : (38, .cloudy, !night) }
-        return (winter ? 44 : 72, winter ? .cloudy : .clear, !night)
+        return (winter ? 44 : 72, winter ? Sky.cloudy : Sky.clear, !night)
     }
 
     /// An accessory home screen built from the theme's own words: its spots and objects differ from theme to theme.
