@@ -51,7 +51,9 @@ struct OpenChargeIntent: AppIntent {
 /// shortcut: iOS has no API to list a user's automations, so "seen running" is the only honest signal.
 /// Kept in the App Group (with a local copy) so widgets can read it too; old local-only records still count.
 enum AutoTrack: String, CaseIterable {
-    case wallpaperShortcut, chargerOn, chargerOff, chargingScreen, chargeTimer, daily, setTheme
+    // Older generic Get Wallpaper runs are not evidence that a named shortcut finished.
+    case wallpaperShortcut = "namedWallpaperShortcut"
+    case chargerOn, chargerOff, chargingScreen, chargeTimer, daily, setTheme
     var key: String { "plugd.auto.seen.\(rawValue)" }
     var lastSeen: Date? { SharedStore.object(key) as? Date }
     func mark(_ at: Date = Date()) {

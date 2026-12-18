@@ -14,7 +14,7 @@ struct PlugdApp: App {
                 .onOpenURL { url in
                     switch url.host {
                     case "charge": app.showCharging = true
-                    case "wallset": NotificationCenter.default.post(name: .plugdWallpaperSet, object: url)
+                    case "wallset": AutoSetup.receiveWallpaperCallback(url)
                     case "theme":
                         if let t = PlugdTheme.fromShareURL(url) {
                             app.saveCustomTheme(t); app.apply(t); app.tab = .themes

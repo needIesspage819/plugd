@@ -55,7 +55,7 @@ struct GetWallpaperIntent: AppIntent {
         let plugged = AutoTrack.charging
         let charging: Bool
         switch which {
-        case .normal: charging = false; AutoTrack.wallpaperShortcut.mark()
+        case .normal: charging = false
         case .charging: charging = true; AutoTrack.chargerOn.mark()
         case .auto: charging = plugged; (plugged ? AutoTrack.chargerOn : AutoTrack.chargerOff).mark()
         }

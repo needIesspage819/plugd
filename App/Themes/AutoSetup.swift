@@ -12,32 +12,58 @@ enum AutoSetup {
     static let shortcutName = "Plugd Wallpaper"
     static let readyKey = "plugd.shortcut.ready"
 
-    /// You said you made it, or iOS has run it.
+    /// Explicit user confirmation or a successful return from the named shortcut.
     static var shortcutReady: Bool {
-        get { UserDefaults.standard.bool(forKey: readyKey) || AutoTrack.wallpaperShortcut.lastSeen != nil }
+        get { UserDefaults.standard.bool(forKey: readyKey) }
         set {
             UserDefaults.standard.set(newValue, forKey: readyKey)
             if !newValue { AutoTrack.wallpaperShortcut.reset() }
         }
     }
 
-    /// Runs the shortcut, then Shortcuts brings you straight back to Plugd.
-    /// x-error and x-cancel come back as plugd://wallset?r=error|cancel so the app can fall back.
-    static var runURL: URL {
-        let n = shortcutName.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? shortcutName
-        return URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(n)&x-success=plugd%3A%2F%2Fwallset%3Fr%3Dok&x-error=plugd%3A%2F%2Fwallset%3Fr%3Derror&x-cancel=plugd%3A%2F%2Fwallset%3Fr%3Dcancel")!
-    }
+    enum Callback: String { case ok, error, cancel }
+    @MainActor private static var pendingWallpaperRun: String?
 
-    enum Callback { case ok, error, cancel }
-    /// Reads plugd://wallset?r=... (old links with no r count as ok).
-    static func callback(_ url: URL?) -> Callback {
-        let r = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "r" }?.value
-        switch r {
-        case "error": return .error
-        case "cancel": return .cancel
-        default: return .ok
+    /// Correlate the callback to this app's request, not an unrelated Get Wallpaper action.
+    @MainActor
+    static func openWallpaperShortcut(_ openURL: OpenURLAction, onUnavailable: @escaping () -> Void) {
+        let request = UUID().uuidString
+        pendingWallpaperRun = request
+        let name = shortcutName.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? shortcutName
+        let callback = "plugd%3A%2F%2Fwallset%3Fr%3D"
+        let suffix = "%26request%3D\(request)"
+        let url = URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(name)&x-success=\(callback)ok\(suffix)&x-error=\(callback)error\(suffix)&x-cancel=\(callback)cancel\(suffix)")!
+        openURL(url) { opened in
+            guard !opened, pendingWallpaperRun == request else { return }
+            pendingWallpaperRun = nil
+            onUnavailable()
         }
     }
+
+    @MainActor
+    static func receiveWallpaperCallback(_ url: URL) {
+        guard url.scheme == "plugd", url.host == "wallset",
+              let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let request = pendingWallpaperRun,
+              query.first(where: { $0.name == "request" })?.value == request,
+              let raw = query.first(where: { $0.name == "r" })?.value,
+              let result = Callback(rawValue: raw) else { return }
+        pendingWallpaperRun = nil
+        switch result {
+        case .ok:
+            shortcutReady = true
+            AutoTrack.wallpaperShortcut.mark()
+        case .error:
+            shortcutReady = false
+        case .cancel:
+            break
+        }
+        NotificationCenter.default.post(name: .plugdWallpaperSet, object: result)
+    }
+
+    @MainActor
+    static func abandonWallpaperRun() { pendingWallpaperRun = nil }
+
     static let shortcutsApp = URL(string: "shortcuts://")!
     static let newShortcut = URL(string: "shortcuts://create-shortcut")!
     static let automations = URL(string: "shortcuts://")!
@@ -116,14 +142,16 @@ struct WallpaperShortcutSheet: View {
                                 .buttonStyle(SecondaryButtonStyle(theme: t))
                         }
 
-                        Toggle(isOn: $ready) { Label("I made the shortcut", systemImage: "checkmark.seal.fill") }
+                        Toggle(isOn: Binding(get: { ready }, set: { value in
+                            ready = value
+                            AutoSetup.shortcutReady = value
+                        })) { Label("I made the shortcut", systemImage: "checkmark.seal.fill") }
                             .tint(t.accent)
-                            .onChange(of: ready) { _, v in AutoSetup.shortcutReady = v }
 
                         Button {
                             AutoSetup.target(theme)
-                            AutoSetup.shortcutReady = true; ready = true; testNote = nil
-                            openURL(AutoSetup.runURL)
+                            testNote = nil
+                            AutoSetup.openWallpaperShortcut(openURL) { testNote = "Couldn’t open Shortcuts." }
                         } label: { Label("Test it now", systemImage: "play.fill") }
                         .buttonStyle(PrimaryButtonStyle(theme: t))
                         if let testNote { Text(testNote).font(.footnote).foregroundStyle(t.ink.opacity(0.8)) }
@@ -139,12 +167,13 @@ struct WallpaperShortcutSheet: View {
         }
         .preferredColorScheme(t.scheme)
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
-            switch AutoSetup.callback(n.object as? URL) {
-            case .ok: testNote = "It worked. Your wallpaper is set."
+            guard let result = n.object as? AutoSetup.Callback else { return }
+            ready = AutoSetup.shortcutReady
+            switch result {
+            case .ok: testNote = "Shortcuts finished. Check your Home and Lock Screen."
             case .cancel: testNote = "The shortcut was stopped before it finished."
             case .error:
-                AutoSetup.shortcutReady = false; ready = false
-                testNote = "Shortcuts couldn't find \"\(AutoSetup.shortcutName)\". Check the name matches exactly."
+                testNote = "Shortcuts couldn’t finish \"\(AutoSetup.shortcutName)\". Check the name and its Set Wallpaper action."
             }
         }
     }
@@ -366,12 +395,12 @@ struct AutomationsSheet: View {
         .onAppear { seedSnapshot() }
         .onChange(of: phase) { _, p in if p == .active { refresh += 1 } }
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
-            switch AutoSetup.callback(n.object as? URL) {
-            case .ok: testNote = "It worked. Your wallpaper is set."
+            guard let result = n.object as? AutoSetup.Callback else { return }
+            switch result {
+            case .ok: testNote = "Shortcuts finished. Check your Home and Lock Screen."
             case .cancel: testNote = "The shortcut was stopped before it finished."
             case .error:
-                AutoSetup.shortcutReady = false
-                testNote = "Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Check the name matches exactly."
+                testNote = "Shortcuts couldn’t finish \"\(AutoSetup.shortcutName)\". Check the name and its Set Wallpaper action."
             }
             refresh += 1
         }
@@ -464,7 +493,7 @@ struct AutomationsSheet: View {
                     Button {
                         AutoSetup.target(theme)
                         testNote = nil
-                        openURL(AutoSetup.runURL)
+                        AutoSetup.openWallpaperShortcut(openURL) { testNote = "Couldn’t open Shortcuts." }
                     } label: { Label("Test it now", systemImage: "play.fill") }
                     .buttonStyle(SecondaryButtonStyle(theme: t))
                     if let testNote { Text(testNote).font(.footnote).foregroundStyle(t.ink.opacity(0.75)) }

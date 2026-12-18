@@ -180,13 +180,12 @@ struct ApplyAllSheet: View {
         }
         .preferredColorScheme(theme.scheme)
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
-            guard flow[.wallpaper].isWorking else { return }
-            switch AutoSetup.callback(n.object as? URL) {
+            guard flow[.wallpaper].isWorking, let result = n.object as? AutoSetup.Callback else { return }
+            switch result {
             case .ok:
-                mark(.wallpaper, .done("Set on your Home and Lock Screen by your shortcut."))
+                mark(.wallpaper, .done("Your shortcut finished. Check your Home and Lock Screen."))
             case .error:
-                AutoSetup.shortcutReady = false
-                wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Check its name in Shortcuts.")
+                wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Check its name and Set Wallpaper action in Shortcuts.")
             case .cancel:
                 wallFallback("The shortcut was stopped.")
             }
@@ -508,8 +507,7 @@ struct ApplyAllSheet: View {
         case .photos: Task { await savePhotos() }
         case .icons: openInstaller()
         case .wallpaper:
-            if choices.autoWall && AutoSetup.shortcutReady { runShortcut() }
-            else if choices.autoWall { wallFallback("The wallpaper shortcut isn't ready.") }
+            if choices.autoWall { runShortcut() }
             else { mark(.wallpaper, .needsYou(Self.wallHow(object: choices.objectLock && hasObject))) }
         case .widgets: mark(.widgets, .needsYou(Self.widgetsHow(theme)))
         }
@@ -572,14 +570,14 @@ struct ApplyAllSheet: View {
     }
 
     private func runShortcut() {
+        guard AutoSetup.shortcutReady else { wallFallback("The wallpaper shortcut isn't ready."); return }
         mark(.wallpaper, .working("Running your \"\(AutoSetup.shortcutName)\" shortcut…"))
-        openURL(AutoSetup.runURL) { opened in
-            if !opened { wallFallback("Couldn't open Shortcuts.") }
-        }
+        AutoSetup.openWallpaperShortcut(openURL) { wallFallback("Couldn't open Shortcuts.") }
     }
 
     /// The shortcut didn't set the wallpaper: save it to Photos and hand that step to the user.
     private func wallFallback(_ why: String) {
+        AutoSetup.abandonWallpaperRun()
         mark(.wallpaper, .working("Saving the wallpaper to Photos instead…"))
         Task {
             do {
