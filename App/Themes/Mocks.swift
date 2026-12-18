@@ -686,27 +686,6 @@ struct LockScreenMock: View {
 
 /// Lock Screen clock per theme. A white clock vanishes where the photo is bright behind it, so those themes
 /// get a deep colour from their own palette (picked by eye over each wallpaper, docs/theme-audit.md Round 2).
-enum LockClock {
-    private static let ink: [String: String] = [
-        "kilnCourt": "4A302B",
-        "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
-        "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
-        "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
-        "cherryBlossom": "6E1F3E", "solarized": "073642", "goldenHour": "5A2633", "catppuccinLatte": "4C4F69",
-    ]
-    static func tinted(_ t: PlugdTheme) -> Bool { ink[t.id] != nil }
-    static func color(_ t: PlugdTheme) -> Color { ink[t.id].map { Color(hex: $0) } ?? .white }
-    /// Each font gets its own clock weight, so themes don't all share one bold clock.
-    static func weight(_ t: PlugdTheme) -> Font.Weight {
-        switch t.font {
-        case .serif: return .regular
-        case .mono: return .medium
-        case .rounded: return .heavy
-        case .standard: return .bold
-        }
-    }
-}
-
 /// Phone frame around a preview.
 struct PhoneFrame<Content: View>: View {
     var corner: CGFloat = 34

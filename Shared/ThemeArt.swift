@@ -718,6 +718,28 @@ struct PhotoArt: View {
     }
 }
 
+/// Lock Screen clock style shared by the regular and object depth previews.
+enum LockClock {
+    private static let ink: [String: String] = [
+        "kilnCourt": "4A302B",
+        "paperWhite": "1C1C1C", "candyPop": "8A1C48", "nord": "2E3440", "loveLetter": "9F1239", "arctic": "0F3D7A",
+        "lavenderHaze": "5B21B6", "sunsetDrive": "4A3550", "blockBuilder": "2D5A1B", "evergreen": "0B3D2E",
+        "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
+        "cherryBlossom": "6E1F3E", "solarized": "073642", "goldenHour": "5A2633", "catppuccinLatte": "4C4F69",
+    ]
+    static func tinted(_ t: PlugdTheme) -> Bool { ink[t.id] != nil }
+    static func color(_ t: PlugdTheme) -> Color { ink[t.id].map { Color(hex: $0) } ?? .white }
+    /// Each font gets its own clock weight, so themes don't all share one bold clock.
+    static func weight(_ t: PlugdTheme) -> Font.Weight {
+        switch t.font {
+        case .serif: return .regular
+        case .mono: return .medium
+        case .rounded: return .heavy
+        case .standard: return .bold
+        }
+    }
+}
+
 /// Lock Screen: the theme's wallpaper, soft and dim, with its real-photo object floating large under where the clock sits.
 private struct ObjectLockArt: View {
     let theme: PlugdTheme
@@ -743,7 +765,9 @@ private struct ObjectLockArt: View {
             Ellipse().fill(.black.opacity(0.35)).frame(width: w * 0.5, height: w * 0.06).blur(radius: 12)
                 .position(x: w / 2, y: h * cy + min(w * mw * object.size.height / max(object.size.width, 1), h * mh) / 2 + h * 0.02)
             if clock {
-                Text("9:41").font(.system(size: w * 0.3, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.92))
+                Text("9:41")
+                    .font(.system(size: w * 0.3, weight: LockClock.weight(theme), design: theme.fontDesign))
+                    .foregroundStyle(LockClock.color(theme).opacity(0.92))
                     .position(x: w / 2, y: h * 0.21)
             }
             Image(uiImage: object).resizable().scaledToFit()
