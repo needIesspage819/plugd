@@ -12,13 +12,14 @@ struct ThemeMixerSheet: View {
     @State private var part: Part = .wall
 
     enum Part: String, CaseIterable, Identifiable {
-        case wall = "Wallpaper", icons = "Icons", objects = "Objects"
+        case wall = "Wallpaper", icons = "Icons", objects = "Objects", charge = "Charging"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .wall: "photo"
             case .icons: "square.grid.2x2.fill"
             case .objects: "sparkles"
+            case .charge: "bolt.fill"
             }
         }
     }
@@ -43,8 +44,10 @@ struct ThemeMixerSheet: View {
         t.name = n.isEmpty ? autoName : n
         t.vibe = "\(wall.name) wallpaper, \(icons.name) icons, \(objects.name) objects"
         t.isCustom = true
-        t.iconsFrom = iconID == wallID ? nil : iconID
-        t.objectsFrom = objectID == wallID ? nil : objectID
+        // Always point at the source themes: the mix has its own id, so bundled icon and object art keyed by theme id
+        // would otherwise go missing even when they come from the wallpaper's own theme.
+        t.iconsFrom = iconID
+        t.objectsFrom = objectID
         t.iconStyle = icons.iconStyle
         t.chargeStyle = charge
         t.tags = ["Mine"]
@@ -61,60 +64,22 @@ struct ThemeMixerSheet: View {
         switch part {
         case .wall: $wallID
         case .icons: $iconID
-        case .objects: $objectID
+        case .objects, .charge: $objectID
         }
     }
 
     var body: some View {
         let t = mix
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    MixPreview(theme: t).frame(height: 360).padding(.top, 6)
-
-                    HStack(spacing: 8) {
-                        ForEach(Part.allCases) { p in
-                            Chip(theme: t, label: p.rawValue, symbol: p.symbol, selected: part == p) { withAnimation(.snappy) { part = p } }
-                        }
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 10) {
-                            ForEach(themes) { th in
-                                MixTile(theme: th, part: part, selected: selectedID.wrappedValue == th.id) {
-                                    Haptics.select()
-                                    withAnimation(.snappy) { selectedID.wrappedValue = th.id }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                    }
-                    .frame(height: 132)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Charging screen").font(.headline)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(ChargeStyle.allCases, id: \.self) { c in
-                                    Chip(theme: t, label: c.label, symbol: c.symbol, selected: charge == c) { charge = c }
-                                }
-                            }
-                        }
-                        Text("Name").font(.headline).padding(.top, 6)
-                        TextField(autoName, text: $name)
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.ink.opacity(0.07)))
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .padding(.bottom, 30)
-            }
-            .background(ScreenBackground(theme: t))
-            .navigationTitle("Mix themes")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
+        ZStack {
+            // Full-bleed art like the welcome screens.
+            ThemeArt(theme: t).blur(radius: 36).ignoresSafeArea()
+                .animation(.smooth(duration: 0.5), value: wallID)
+            LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.1), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 14) {
+                HStack {
+                    Button("Cancel") { dismiss() }
+                    Spacer()
                     Button("Save + use") {
                         let m = mix
                         app.saveCustomTheme(m)
@@ -122,46 +87,104 @@ struct ThemeMixerSheet: View {
                         Haptics.success()
                         dismiss()
                     }
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
                 }
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.top, 16)
+
+                MixPreview(theme: t, lock: part == .objects)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 40)
+
+                TextField(autoName, text: $name)
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .submitLabel(.done)
+
+                HStack(spacing: 8) {
+                    ForEach(Part.allCases) { p in
+                        Button { Haptics.select(); withAnimation(.snappy) { part = p } } label: {
+                            Label(p.rawValue, systemImage: p.symbol)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .padding(.horizontal, 12).padding(.vertical, 9)
+                                .background(Capsule().fill(part == p ? Color.white : Color.white.opacity(0.14)))
+                                .foregroundStyle(part == p ? Color.black : Color.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 10) {
+                        if part == .charge {
+                            ForEach(ChargeStyle.allCases, id: \.self) { c in
+                                ChargeTile(style: c, selected: charge == c) {
+                                    Haptics.select()
+                                    withAnimation(.snappy) { charge = c }
+                                }
+                            }
+                        } else {
+                            ForEach(themes) { th in
+                                MixTile(theme: th, part: part, selected: selectedID.wrappedValue == th.id) {
+                                    Haptics.select()
+                                    withAnimation(.snappy) { selectedID.wrappedValue = th.id }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .frame(height: 124)
+                .padding(.bottom, 10)
             }
         }
         .tint(t.accent)
-        .preferredColorScheme(t.scheme)
+        .preferredColorScheme(.dark)
     }
 }
 
-/// A small home screen: the mixed wallpaper, a row of its icons and its floating object.
+/// The mix on a phone at real proportions: the home screen, or the Lock Screen with its floating object.
 private struct MixPreview: View {
     let theme: PlugdTheme
-    private var apps: [CatalogApp] { Array(IconStore.shared.selectedApps.prefix(12)) }
+    var lock = false
 
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height, w = h * 9 / 19.5
-            ZStack {
-                ThemeArt(theme: theme, variant: 0)
-                VStack(spacing: 12) {
-                    Spacer().frame(height: h * 0.1)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
-                        ForEach(apps) { a in ThemedIcon(app: a, theme: theme, size: w * 0.17) }
-                    }
-                    .padding(.horizontal, w * 0.08)
-                    Spacer()
-                    if let obj = Cutouts.trimmed(theme, 1) {
-                        Image(uiImage: obj).resizable().scaledToFit()
-                            .frame(height: h * 0.24)
-                            .shadow(color: .black.opacity(0.45), radius: 10, y: 8)
-                            .padding(.bottom, h * 0.06)
-                    }
+            PhoneFrame(corner: g.size.width * 0.14) {
+                if lock {
+                    ThemeArt(theme: theme, variant: Cutouts.image(theme, 1) != nil ? ThemeArt.objectDepthPreview : 0)
+                } else {
+                    HomeScreenMock(theme: theme)
                 }
             }
-            .frame(width: w, height: h)
-            .clipShape(RoundedRectangle(cornerRadius: w * 0.13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: w * 0.13, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 1))
-            .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
-            .frame(maxWidth: .infinity)
         }
+        .aspectRatio(393.0 / 852.0, contentMode: .fit)
+        .animation(.smooth, value: lock)
+    }
+}
+
+/// One charging screen style to pick.
+private struct ChargeTile: View {
+    let style: ChargeStyle
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: style.symbol)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(selected ? Color.black : Color.white)
+                    .frame(width: 76, height: 100)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Color.white : Color.white.opacity(0.14)))
+                Text(style.label).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1).frame(width: 76)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -186,7 +209,7 @@ private struct MixTile: View {
                                 ForEach(Array(IconStore.shared.selectedApps.prefix(4))) { a in ThemedIcon(app: a, theme: theme, size: 30) }
                             }
                         }
-                    case .objects:
+                    case .objects, .charge:
                         ZStack {
                             theme.base
                             if let o = Cutouts.trimmed(theme, 1) { Image(uiImage: o).resizable().scaledToFit().padding(8) }
@@ -195,8 +218,8 @@ private struct MixTile: View {
                 }
                 .frame(width: 76, height: 100)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? theme.accent : .clear, lineWidth: 3))
-                Text(theme.name).font(.caption2).lineLimit(1).frame(width: 76)
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? Color.white : .clear, lineWidth: 3))
+                Text(theme.name).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1).frame(width: 76)
             }
         }
         .buttonStyle(.plain)
