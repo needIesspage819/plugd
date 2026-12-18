@@ -178,6 +178,7 @@ struct ChargeView: View {
                             toggle(t, "Notify at 80%", "leaf", $app.notify80)
                             Divider().opacity(0.4)
                             toggle(t, "Show seconds", "clock", $app.showSeconds)
+                            Divider().opacity(0.4)
                             toggle(t, "Live background", "sparkles", $app.liveCharging)
                         }
                         .card(t, padding: 6)
