@@ -47,14 +47,17 @@ final class PlugdRuntimeTests: XCTestCase {
         let setupOptions = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Setup options")).firstMatch
         check(setupOptions.isHittable, "Optional setup choices must be visible without opening them.", app: app)
         start.tap()
+        let deniedCopy = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Plugd can't add to Photos.")).firstMatch
+        check(deniedCopy.waitForExistence(timeout: 55), "Denied Photos must expose the in-app permission explanation.", app: app)
         let settings = app.buttons["Open Settings"]
-        check(settings.waitForExistence(timeout: 18), "Denied Photos must lead to Open Settings rather than opening an external app.", app: app)
+        check(settings.waitForExistence(timeout: 25) && settings.isHittable, "The visible permission screen must offer Open Settings without starting it.", app: app)
         check(app.state == .runningForeground && safari.state != .runningForeground, "Apply must stay in Plugd.", app: app)
         shot("01 Apply with disposable simulator Photos denied")
         func skipNext() {
             let skip = app.buttons.matching(NSPredicate(format: "label == %@", "Skip")).firstMatch
-            reveal(skip, app: app)
-            check(skip.isHittable, "The current optional step must expose Skip.", app: app)
+            let safeBottom = app.frame.maxY - 110
+            for _ in 0..<3 where !skip.isHittable || skip.frame.maxY > safeBottom { scroll(app) }
+            check(skip.isHittable && skip.frame.maxY <= safeBottom, "The current Skip control must be above the sticky action.", app: app)
             skip.tap()
         }
         skipNext()
@@ -122,8 +125,8 @@ final class PlugdRuntimeTests: XCTestCase {
         check(rings.waitForExistence(timeout: 15), "Rings must change the preview again.", app: app)
         shot("03 Mixer charging selection on iPhone 12 mini")
 
-        let name = app.textFields["Theme name"]
-        check(name.isHittable, "The mixer name field should be usable.", app: app)
+        let name = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Sunset Glass")).firstMatch
+        check(name.waitForExistence(timeout: 20) && name.isHittable, "The visible Sunset Glass mixer name prompt should be editable.", app: app)
         name.tap()
         name.typeText("QA Coast Mix")
         let keyboardDone = app.keyboards.buttons["Done"].firstMatch
@@ -140,7 +143,7 @@ final class PlugdRuntimeTests: XCTestCase {
         shot("04 Custom theme on Home after unseeded relaunch")
 
         app.tabBars.firstMatch.buttons["Themes"].tap()
-        let search = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", "Search")).firstMatch
+        let search = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search names, moods, colours")).firstMatch
         reveal(search, app: app)
         check(search.isHittable, "Themes search must remain usable after saving and relaunch.", app: app)
         search.tap()
@@ -154,6 +157,8 @@ final class PlugdRuntimeTests: XCTestCase {
         check(lock.waitForExistence(timeout: 20), "The result should open Theme Detail with a labeled Lock Screen preview.", app: app)
         lock.tap()
         check(lock.isSelected, "Theme Detail must actually select the Lock Screen tab.", app: app)
+        let badge = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", " icons", " widgets")).firstMatch
+        if badge.exists { print("Signal Coast theme detail badge: \(badge.label)") }
         shot("05 Signal Coast search result Lock Screen")
     }
 }
