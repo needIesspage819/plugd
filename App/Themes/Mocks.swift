@@ -560,18 +560,29 @@ struct HomeScreenMock: View {
         return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
+    // Use dark ink on the brightest rows of these two curated wallpapers.
+    private func previewLabelInk(row: Int) -> Color? {
+        switch theme.wallPhotos.first {
+        case .some("b:citrusHour") where row < 2 || row == 4:
+            return Color(hex: "1D2513")
+        case .some("b:kilnCourt") where row < 2:
+            return Color(hex: "3D2926")
+        default:
+            return nil
+        }
+    }
+
     private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int) -> some View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // In this mock only, warm ink stays legible on Kiln Court’s pale plaster.
-                let onPlaster = row < 2 && theme.wallPhotos.first == "b:kilnCourt"
+                let lightWallInk = previewLabelInk(row: row)
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
-                    .foregroundStyle(onPlaster ? Color(hex: "3D2926") : .white)
-                    .shadow(color: onPlaster ? Color.white.opacity(0.85) : .black.opacity(0.75),
+                    .foregroundStyle(lightWallInk ?? .white)
+                    .shadow(color: lightWallInk != nil ? Color.white.opacity(0.85) : .black.opacity(0.75),
                             radius: icon * 0.04, y: icon * 0.01)
-                    .shadow(color: onPlaster ? Color.white.opacity(0.48) : .black.opacity(0.35),
+                    .shadow(color: lightWallInk != nil ? Color.white.opacity(0.48) : .black.opacity(0.35),
                             radius: icon * 0.1)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
@@ -585,7 +596,8 @@ struct HomeScreenMock: View {
 struct LockScreenMock: View {
     let theme: PlugdTheme
     var showActivity = true
-    private var clock: Color { LockClock.color(theme) }
+    var wallpaperVariant = 0
+    private var clock: Color { LockClock.color(theme, wallpaperVariant: wallpaperVariant) }
 
     var body: some View {
         GeometryReader { g in
@@ -603,7 +615,7 @@ struct LockScreenMock: View {
                     Text(MockClock.time())
                         .font(.system(size: w * 0.26, weight: LockClock.weight(theme), design: theme.fontDesign))
                         .foregroundStyle(clock)
-                        .shadow(color: LockClock.tinted(theme) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
+                        .shadow(color: LockClock.tinted(theme, wallpaperVariant: wallpaperVariant) ? Color.white.opacity(0.25) : Color.black.opacity(0.2), radius: 10)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     if showActivity { widgets(w).padding(.top, w * 0.01) }
