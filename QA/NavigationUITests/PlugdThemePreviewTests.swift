@@ -2,6 +2,26 @@ import XCTest
 
 final class PlugdThemePreviewTests: XCTestCase {
     @MainActor
+    func testAccessibleHomePrimaryAction() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-snapshot", "home", "-snapTheme", "kilnCourt"]
+        app.launch()
+
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 45), "The real Home screen must appear.")
+        capture("Accessibility large - Kiln Court Home")
+        XCTAssertTrue(settings.isHittable, "Settings must stay reachable.")
+        let apply = app.buttons["Put on my phone"]
+        XCTAssertTrue(apply.isHittable && app.frame.contains(apply.frame),
+                      "Home’s Apply button must be fully visible without scrolling.")
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["Put Kiln Court on your phone"].waitForExistence(timeout: 20),
+                      "Home’s primary button must open the setup sheet.")
+        capture("Accessibility large - Home Apply entry")
+    }
+
+    @MainActor
     func testKilnCourtPreviewSwitchesBothWays() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -33,6 +53,10 @@ final class PlugdThemePreviewTests: XCTestCase {
         XCTAssertFalse(lock.isSelected)
         XCTAssertTrue(apply.isHittable)
         capture("Kiln Court - back to Home Screen")
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["Put Kiln Court on your phone"].waitForExistence(timeout: 20),
+                      "Theme detail’s primary button must open the setup sheet.")
+        capture("Accessibility large - Detail Apply entry")
     }
 
     @MainActor
