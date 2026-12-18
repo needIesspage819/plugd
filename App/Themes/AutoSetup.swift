@@ -249,25 +249,27 @@ struct WidgetGuideSheet: View {
 
     var body: some View {
         let t = theme
-        let names = HomeLayout.pick(for: t).widgetNames
+        let layout = HomeLayout.pick(for: t)
+        let names = layout.widgetGuideNames
+        let framedSticker = layout.usesSecondLookSticker && (!t.isCustom || SharedStore.group != nil) && Cutouts.image(t, 3) != nil
         NavigationStack {
             ZStack {
                 t.c0.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Add your widgets").font(.system(size: 26, weight: .bold, design: t.fontDesign))
-                        Text("iOS never lets an app place widgets itself, so this part is yours. It takes about 30 seconds.")
+                        Text("Add and arrange these widgets yourself on the iPhone Home Screen.")
                             .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
                         GuideCard(title: "Home Screen") {
                             Step(n: 1, title: "Hold an empty spot on the Home Screen until icons wiggle.", detail: "", accent: t.accent, onAccent: t.onAccent)
                             Step(n: 2, title: "Tap Edit (top left) > Add Widget.", detail: "", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 3, title: "Search Plugd. Swipe to the size you want and tap Add Widget.", detail: names.isEmpty ? "" : "For this theme's look add: \(names.joined(separator: ", ")).", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 4, title: "Hold the widget > Edit Widget > pick \(theme.name).", detail: "Stack the same widget on top of itself to make a Smart Stack you can swipe.", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 3, title: "Search Plugd. Swipe to the suggested size, then tap Add Widget.", detail: names.isEmpty ? "" : "For this preview, start with \(names.joined(separator: ", ")).", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 4, title: "Hold each widget, then tap Edit Widget.", detail: Self.themeHint(t) + (framedSticker ? " For the framed Sticker, turn on Second look." : ""), accent: t.accent, onAccent: t.onAccent)
                         }
                         GuideCard(title: "Lock Screen") {
                             Step(n: 1, title: "Hold the Lock Screen > Customize > Lock Screen.", detail: "", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 2, title: "Tap the box under the clock > search Plugd.", detail: "Add the battery and charge time widgets.", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 2, title: "Tap the box under the clock > search Plugd.", detail: "Add Battery for the percentage. The charge countdown is Plugd’s separate Live Activity timer, not an addable widget.", accent: t.accent, onAccent: t.onAccent)
                         }
                         GuideCard(title: "Control Center") {
                             Step(n: 1, title: "Swipe down from the top right, hold the empty area > Add a Control.", detail: "Search Plugd to add the charging screen button.", accent: t.accent, onAccent: t.onAccent)
@@ -280,6 +282,16 @@ struct WidgetGuideSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .preferredColorScheme(t.scheme)
+    }
+
+    static func themeHint(_ t: PlugdTheme) -> String {
+        if t.isCustom {
+            if SharedStore.group == nil {
+                return "This install can’t share custom themes with widgets. Choose a built-in theme instead."
+            }
+            return "Under Theme, choose \(t.name). If it’s missing, your install may not share custom themes with widgets. Choose a built-in theme instead."
+        }
+        return "Under Theme, choose \(t.name). Leave Theme unset only if the widget already follows Plugd’s active theme."
     }
 }
 

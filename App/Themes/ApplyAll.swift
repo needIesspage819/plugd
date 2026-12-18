@@ -326,7 +326,7 @@ struct ApplyAllSheet: View {
             if choices.autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
             return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
         case .widgets:
-            return "Apple only lets you place widgets by hand. About 30 seconds."
+            return "Add widgets manually from the iPhone Home Screen."
         }
     }
 
@@ -648,9 +648,9 @@ struct ApplyAllSheet: View {
     }
 
     static func widgetsHow(_ t: PlugdTheme) -> String {
-        let names = HomeLayout.pick(for: t).widgetNames
-        let add = names.isEmpty ? "" : " To match the preview add \(list(names))."
-        return "Hold the Home Screen, tap Edit, then Add Widget, and search Plugd.\(add) Then hold each one, tap Edit Widget and pick \(t.name)."
+        let names = HomeLayout.pick(for: t).widgetGuideNames
+        let add = names.isEmpty ? "" : " For this preview, start with \(list(names))."
+        return "Hold the Home Screen, tap Edit, then Add Widget, and search Plugd.\(add) Hold each widget and tap Edit Widget. \(WidgetGuideSheet.themeHint(t))"
     }
 
     static func list(_ items: [String]) -> String {

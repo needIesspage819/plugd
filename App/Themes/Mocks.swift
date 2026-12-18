@@ -295,36 +295,48 @@ struct HomeLayout {
         "tokyoNeon": 4, "brainrot": 3, "blockBuilder": 5, "heroSplash": 3, "milkyWay": 2, "goldRush": 0, "auraFarm": 5,
     ]
 
-    /// The Plugd widget names to add to match this layout, in order.
-    var widgetNames: [String] {
-        slots.map { s in
-            switch s.widget {
-            case .acc(let a):
-                switch a {
-                case .window: return "Weather window"
-                case .weatherWide: return "Weather window (wide)"
-                case .tv: return "Retro TV"
-                case .globe: return "Snow globe"
-                case .jar: return "Power jar"
-                case .checklist: return "Checklist"
-                case .camera: return "Instant camera"
-                case .note: return "Sticky note"
-                case .alarm: return "Alarm clock"
-                case .record: return "Record player"
-                case .garland: return "Photo garland"
-                case .neon: return "Neon sign"
-                case .lava: return "Lava lamp"
-                case .advent: return "Advent calendar"
-                case .handheld: return "Handheld"
-                case .fish: return "Fish tank"
-                case .plant: return "Plant"
-                case .candle: return "Candle battery"
-                }
-            case .object: return "Sticker"
-            case .tile: return "Art tile"
-            case .battery: return "Battery"
-            default: return "Theme art"
+    /// Exact gallery names with the iOS size matching each sample slot.
+    var widgetGuideNames: [String] {
+        slots.map { slot in
+            let size = slot.h == 4 ? "Large" : slot.w == 4 ? "Medium" : "Small"
+            return "\(galleryWidgetName(for: slot)) (\(size))"
+        }
+    }
+
+    var usesSecondLookSticker: Bool {
+        slots.contains { slot in
+            if case .object(3) = slot.widget { return true }
+            return false
+        }
+    }
+
+    private func galleryWidgetName(for slot: Slot) -> String {
+        switch slot.widget {
+        case .acc(let a):
+            switch a {
+            case .window, .weatherWide: return "Weather window"
+            case .tv: return "Retro TV"
+            case .globe: return "Snow globe"
+            case .jar: return "Power jar"
+            case .checklist: return "Checklist"
+            case .camera: return "Instant camera"
+            case .note: return "Sticky note"
+            case .alarm: return "Alarm clock"
+            case .record: return "Record player"
+            case .garland: return "Photo garland"
+            case .neon: return "Neon sign"
+            case .lava: return "Lava lamp"
+            case .advent: return "Advent calendar"
+            case .handheld: return "Handheld"
+            case .fish: return "Fish tank"
+            case .plant: return "Plant"
+            case .candle: return "Candle battery"
             }
+        case .object: return "Sticker"
+        case .tile: return "Art tile"
+        case .battery: return "Battery"
+        case .photoDate where slot.w == 2: return "Date"
+        default: return "Theme art"
         }
     }
 
