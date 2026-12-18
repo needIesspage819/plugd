@@ -1,0 +1,308 @@
+name: Plugd Windows preview
+on:
+  push:
+    branches: [qa/windows-preview-v0.1.0]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugd-windows-preview-v0.1.0
+  cancel-in-progress: false
+
+env:
+  PREVIEW_SOURCE: 5326b50113404846d612bb17b0860bfbadd44029
+  PREVIEW_TREE: 235f7b3e34adebb0c9e20b00a1630ce6b0791bcd
+  PREVIEW_BASE: f00f41f27f231eae5e068f663847b22ad7f2bf56
+  PREVIEW_BRANCH: qa/windows-preview-v0.1.0
+  PREVIEW_WORKFLOW: .github/workflows/windows-preview-release.yml
+  PREVIEW_APPROVAL: .github/windows-preview-v0.1.0.approval.json
+  PREVIEW_TAG: windows-preview-v0.1.0
+  PREVIEW_EXE: PlugdPreview.exe
+  PREVIEW_WINDOW: Plugd Windows Preview
+  GO_VERSION: "1.27.5"
+
+jobs:
+  guard:
+    name: Validate branch, source and any prior Windows review
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.guard.outputs.mode }}
+      exe_sha256: ${{ steps.guard.outputs.exe_sha256 }}
+      tested_run: ${{ steps.guard.outputs.tested_run }}
+      artifact_id: ${{ steps.guard.outputs.artifact_id }}
+      tested_review_sha: ${{ steps.guard.outputs.tested_review_sha }}
+      source_tree: ${{ steps.guard.outputs.source_tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - name: Prove the one-file trigger and verify any approved Windows test
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REPOSITORY,,}" = "neediesspage819/plugd"
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "refs/heads/$PREVIEW_BRANCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$PREVIEW_SOURCE" != "$PREVIEW_BASE"
+          [[ "$PREVIEW_SOURCE" =~ ^[0-9a-f]{40}$ && "$PREVIEW_BASE" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git log -1 --format=%P "$PREVIEW_SOURCE")" = "$PREVIEW_BASE"
+          test "$(git rev-parse "$PREVIEW_SOURCE^{tree}")" = "$PREVIEW_TREE"
+          git diff --quiet "$PREVIEW_BASE" "$PREVIEW_SOURCE" -- . ':(exclude)tools/windows-preview/**'
+          test -n "$(git diff --name-only "$PREVIEW_BASE" "$PREVIEW_SOURCE" -- tools/windows-preview)"
+          git cat-file -e "$PREVIEW_SOURCE:tools/windows-preview/go.mod"
+          solely_adds() {
+            test "$(git log -1 --format=%P "$2")" = "$1"
+            test "$(git diff --no-renames --name-status "$1" "$2")" = "$(printf 'A\t%s' "$3")"
+          }
+          parent=$(git log -1 --format=%P HEAD)
+          if [[ "$parent" == "$PREVIEW_SOURCE" ]]; then
+            solely_adds "$PREVIEW_SOURCE" "$GITHUB_SHA" "$PREVIEW_WORKFLOW"
+            test ! -e "$PREVIEW_APPROVAL"
+            echo 'mode=review' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          [[ "$parent" =~ ^[0-9a-f]{40}$ ]]
+          solely_adds "$PREVIEW_SOURCE" "$parent" "$PREVIEW_WORKFLOW"
+          solely_adds "$parent" "$GITHUB_SHA" "$PREVIEW_APPROVAL"
+          jq -e --arg tag "$PREVIEW_TAG" --arg source "$PREVIEW_SOURCE" '
+            type == "object" and
+            (keys == ["artifact_id","exe_sha256","source_sha","tag","tested_run"]) and
+            (.tag == $tag and .source_sha == $source) and
+            (.tested_run | type == "string" and test("^[1-9][0-9]{0,17}$")) and
+            (.artifact_id | type == "string" and test("^[1-9][0-9]{0,17}$")) and
+            (.exe_sha256 | type == "string" and test("^[0-9a-f]{64}$"))
+          ' "$PREVIEW_APPROVAL" >/dev/null
+          tested_run=$(jq -r .tested_run "$PREVIEW_APPROVAL")
+          artifact_id=$(jq -r .artifact_id "$PREVIEW_APPROVAL")
+          exe_sha256=$(jq -r .exe_sha256 "$PREVIEW_APPROVAL")
+
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$api/runs/$tested_run" |
+            jq -e --arg review "$parent" --arg branch "$PREVIEW_BRANCH" --arg workflow "$PREVIEW_WORKFLOW" '
+              .event == "push" and .status == "completed" and .conclusion == "success" and
+              .head_sha == $review and .head_branch == $branch and .path == $workflow and .run_attempt == 1
+            ' >/dev/null
+          gh api "$api/runs/$tested_run/jobs" |
+            jq -e 'any(.jobs[]; .name == "Windows x64 build and native smoke" and .conclusion == "success" and
+              any(.steps[]; .name == "Run self-test and open and close the native window" and .conclusion == "success"))' >/dev/null
+          gh api "$api/artifacts/$artifact_id" |
+            jq -e --arg run "$tested_run" --arg review "$parent" --arg name "windows-preview-tested-$tested_run" '
+              (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $review and
+              .name == $name and .expired == false and (.digest | test("^sha256:[0-9a-f]{64}$"))
+            ' >/dev/null
+          source_tree=$(git rev-parse "$PREVIEW_SOURCE^{tree}")
+          printf 'mode=publish\nexe_sha256=%s\ntested_run=%s\nartifact_id=%s\ntested_review_sha=%s\nsource_tree=%s\n' \
+            "$exe_sha256" "$tested_run" "$artifact_id" "$parent" "$source_tree" >> "$GITHUB_OUTPUT"
+
+  windows-smoke:
+    name: Windows x64 build and native smoke
+    needs: guard
+    if: needs.guard.outputs.mode == 'review'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: "0"
+      GOTOOLCHAIN: local
+      GOENV: "off"
+      GOPROXY: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PREVIEW_SOURCE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          check-latest: false
+          cache: false
+      - name: Build the pinned native Go executable
+        shell: pwsh
+        working-directory: tools/windows-preview
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -cne $env:PREVIEW_SOURCE) { throw 'Unexpected product checkout' }
+          if ($LASTEXITCODE -ne 0) { throw 'git failed' }
+          if ((git rev-parse 'HEAD^{tree}') -cne $env:PREVIEW_TREE) { throw 'Unexpected product tree' }
+          if ((go version) -cne "go version go$($env:GO_VERSION) windows/amd64") { throw 'Unexpected Go toolchain' }
+          if ($LASTEXITCODE -ne 0) { throw 'go version failed' }
+          go test -mod=readonly ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          New-Item -ItemType Directory -Path $dist | Out-Null
+          $exe = Join-Path $dist $env:PREVIEW_EXE
+          go build -mod=readonly -trimpath -buildvcs=false -ldflags '-H windowsgui' -o "$exe" .
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Build failed' }
+          $meta = go version -m "$exe" | Out-String
+          if ($LASTEXITCODE -ne 0 -or $meta -notmatch 'GOOS=windows' -or $meta -notmatch 'GOARCH=amd64') {
+            throw 'Expected native windows/amd64 build metadata'
+          }
+          Write-Output $meta
+
+      - name: Run self-test and open and close the native window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          $exe = Join-Path $dist $env:PREVIEW_EXE
+          $builtSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+          $report = Join-Path $dist 'self-test.txt'
+          $self = Start-Process -FilePath $exe -WorkingDirectory $dist -ArgumentList '--self-test=self-test.txt' -PassThru
+          try {
+            if (!$self.WaitForExit(15000) -or $self.ExitCode -ne 0) { throw 'Self-test failed or timed out' }
+          } finally {
+            if (!$self.HasExited) { $self.Kill() }
+            $self.Dispose()
+          }
+
+          $selfTestText = Get-Content -LiteralPath $report -Raw
+          if ($selfTestText -cnotmatch '^PASS: 3 frame profiles, 10 evidence images,') { throw 'Self-test did not verify the bundled evidence' }
+          $reportHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $report).Hash.ToLowerInvariant()
+
+          $app = Start-Process -FilePath $exe -WorkingDirectory $dist -PassThru
+          try {
+            $window = $false
+            for ($attempt = 0; $attempt -lt 60; $attempt++) {
+              $app.Refresh()
+              if ($app.HasExited) { throw "GUI exited early ($($app.ExitCode))" }
+              if ($app.MainWindowHandle -ne [IntPtr]::Zero -and $app.MainWindowTitle -ceq $env:PREVIEW_WINDOW) {
+                $window = $true
+                break
+              }
+              Start-Sleep -Milliseconds 250
+            }
+            if (!$window) { throw "No native window titled '$($env:PREVIEW_WINDOW)' was found" }
+            if (!$app.CloseMainWindow()) { throw 'Native close request failed' }
+            if (!$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'GUI did not close cleanly' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+            $app.Dispose()
+          }
+
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+          if ($sha -cne $builtSha) { throw 'The executable changed during smoke tests' }
+          [IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), ("$sha  $($env:PREVIEW_EXE)" + [char]10))
+          $proof = [ordered]@{
+            source_sha = $env:PREVIEW_SOURCE
+            source_tree = (git rev-parse 'HEAD^{tree}')
+            review_sha = $env:GITHUB_SHA
+            run_id = $env:GITHUB_RUN_ID
+            runner = 'windows-2025 x64'
+            go = (go version)
+            exe = $env:PREVIEW_EXE
+            exe_sha256 = $sha
+            self_test_exit = 0
+            self_test_report_sha256 = $reportHash
+            native_window_title = $env:PREVIEW_WINDOW
+            native_close_exit = 0
+            hardware_or_ios_tested = $false
+          }
+          [IO.File]::WriteAllText((Join-Path $dist 'provenance.json'), ($proof | ConvertTo-Json))
+          Write-Output "Reviewed EXE SHA-256: $sha"
+
+      - name: Upload the tested Windows candidate
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-preview-tested-${{ github.run_id }}
+          path: |
+            dist/PlugdPreview.exe
+            dist/SHA256SUMS.txt
+            dist/provenance.json
+            dist/self-test.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish approved Windows prerelease only
+    needs: guard
+    if: needs.guard.outputs.mode == 'publish' && github.ref == 'refs/heads/qa/windows-preview-v0.1.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Retrieve exactly the approved completed-run artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.guard.outputs.artifact_id }}
+          run-id: ${{ needs.guard.outputs.tested_run }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: dist
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Rehash the reviewed executable before any write, then create and verify the Windows prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA256: ${{ needs.guard.outputs.exe_sha256 }}
+          TESTED_RUN: ${{ needs.guard.outputs.tested_run }}
+          TESTED_REVIEW_SHA: ${{ needs.guard.outputs.tested_review_sha }}
+          APPROVED_SOURCE_TREE: ${{ needs.guard.outputs.source_tree }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/$PREVIEW_BRANCH"
+          test "$PREVIEW_TAG" = windows-preview-v0.1.0
+          [[ "$APPROVED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          (cd dist; printf '%s  %s\n' "$APPROVED_SHA256" "$PREVIEW_EXE" | sha256sum -c -)
+          test "$(cat dist/SHA256SUMS.txt)" = "$(printf '%s  %s' "$APPROVED_SHA256" "$PREVIEW_EXE")"
+          expected_report=$(jq -er '.self_test_report_sha256 | select(test("^[0-9a-f]{64}$"))' dist/provenance.json)
+          (cd dist; printf '%s  self-test.txt\n' "$expected_report" | sha256sum -c -)
+          grep -Fq 'PASS: 3 frame profiles, 10 evidence images,' dist/self-test.txt
+          jq -e --arg src "$PREVIEW_SOURCE" --arg run "$TESTED_RUN" --arg sha "$APPROVED_SHA256" \
+            --arg exe "$PREVIEW_EXE" --arg title "$PREVIEW_WINDOW" --arg review "$TESTED_REVIEW_SHA" \
+            --arg tree "$APPROVED_SOURCE_TREE" --arg go "go version go$GO_VERSION windows/amd64" '
+              .source_sha == $src and .source_tree == $tree and .review_sha == $review and
+              .go == $go and .run_id == $run and .exe == $exe and .exe_sha256 == $sha and
+              .self_test_exit == 0 and .native_window_title == $title and .native_close_exit == 0
+            ' dist/provenance.json >/dev/null
+
+          latest_before=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$PREVIEW_TAG" <<< "$existing"; then
+            echo "Refusing to replace $PREVIEW_TAG" >&2
+            exit 1
+          fi
+          cat > release-notes.md <<EOF
+          **Windows x64 companion preview, not Plugd for iPhone.** Unsigned; Windows may show an unknown-publisher warning.
+          This is not an iOS emulator, installer or signing tool. It does not install an IPA, run live iOS UI, or sign into an Apple Account.
+
+          Automated checks: self-test and visible native window open/close on a GitHub Windows Server 2025 x64 runner.
+          A physical Windows PC and Windows ARM64 were not tested. Any recorded iPhone screenshots are references, not an emulated iPhone.
+
+          Source: $PREVIEW_SOURCE
+          Tested workflow: https://github.com/$GITHUB_REPOSITORY/actions/runs/$TESTED_RUN
+          EXE SHA-256: $APPROVED_SHA256
+          EOF
+          # Create-only: never update a pre-existing ref. A failure after this point can leave the dedicated tag.
+          created=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$PREVIEW_TAG" -f "sha=$PREVIEW_SOURCE" --jq '.object.sha')
+          test "$created" = "$PREVIEW_SOURCE"
+          gh release create "$PREVIEW_TAG" "dist/$PREVIEW_EXE" dist/SHA256SUMS.txt dist/provenance.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title 'Plugd Windows Preview v0.1.0' --notes-file release-notes.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PREVIEW_TAG" |
+            jq -e --arg tag "$PREVIEW_TAG" --arg exe "$PREVIEW_EXE" --arg digest "sha256:$APPROVED_SHA256" '
+              .tag_name == $tag and .prerelease and (.draft | not) and
+              ([.assets[].name] | sort) == ([$exe,"SHA256SUMS.txt","provenance.json"] | sort) and
+              any(.assets[]; .name == $exe and .digest == $digest)
+            ' >/dev/null
+          latest_after=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          test "$latest_after" != "$PREVIEW_TAG"
+          printf 'Latest before: %s\nLatest after: %s\n' "$latest_before" "$latest_after"
