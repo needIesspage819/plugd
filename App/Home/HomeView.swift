@@ -26,63 +26,59 @@ struct HomeView: View {
     @ObservedObject var battery = BatteryMonitor.shared
     @ObservedObject var icons = IconStore.shared
     @State private var showSettings = false
-    @State private var tipIndex = 0
     @State private var seasonOpen: PlugdTheme?
     @State private var photoMaker = false
     @State private var studio = false
     @State private var mixer = false
+    @State private var applyAll = false
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
-
-    private let tips = [
-        ("hand.tap.fill", "Hold any theme to save or apply it fast."),
-        ("eye.slash.fill", "Turn on Hide names in Icons for a clean home screen."),
-        ("bolt.fill", "Add the plug-in automation so Plugd opens when you charge."),
-        ("photo.on.rectangle.angled", "Pick a charging wallpaper and it swaps when you plug in."),
-        ("square.grid.2x2.fill", "Your own apps work too: tap Add app in Icons."),
-        ("paintpalette.fill", "Tap + on Themes to make your own in a minute.")
-    ]
 
     var body: some View {
         let t = app.theme
         NavigationStack {
-            ZStack {
-                ScreenBackground(theme: t)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        header(t)
-                        currentTheme(t)
-                        HStack(spacing: 12) {
-                            batteryCard(t)
-                            signingCard(t)
+            GeometryReader { geo in
+                ZStack(alignment: .top) {
+                    ScreenBackground(theme: t)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 34) {
+                            hero(t, top: geo.safeAreaInsets.top)
+                            VStack(alignment: .leading, spacing: 34) {
+                                statusStrip(t)
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: "Create")
+                                    createRow(t)
+                                }
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: seasonTitle, action: "All") { app.tab = .themes }
+                                    seasonRow(t)
+                                }
+                                if !recentThemes.isEmpty {
+                                    VStack(alignment: .leading, spacing: 14) {
+                                        SectionHeader(theme: t, title: "Recent")
+                                        themeStrip(t, recentThemes)
+                                    }
+                                }
+                                if !favoriteThemes.isEmpty {
+                                    VStack(alignment: .leading, spacing: 14) {
+                                        SectionHeader(theme: t, title: "Saved", action: "All") { app.tab = .themes }
+                                        themeStrip(t, favoriteThemes)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                            Spacer(minLength: 100)
                         }
-                        SectionHeader(theme: t, title: "Create")
-                        createRow(t)
-                        SectionHeader(theme: t, title: "Quick actions")
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            action(t, "Shuffle theme", "shuffle", "Try a random look") { shuffle() }
-                            action(t, "Icon pack", "square.grid.2x2.fill", "\(icons.saved.selected.count) apps picked") { app.tab = .icons }
-                            action(t, "Wallpapers", "photo.fill", "Made for \(t.name)") { app.tab = .walls }
-                            action(t, "Charging", "bolt.fill", app.chargeStyle.label) { app.showCharging = true }
-                        }
-                        SectionHeader(theme: t, title: seasonTitle, action: "All") { app.tab = .themes }
-                        seasonRow(t)
-                        if !recentThemes.isEmpty {
-                            SectionHeader(theme: t, title: "Recent", action: nil) {}
-                            themeStrip(t, recentThemes)
-                        }
-                        SectionHeader(theme: t, title: "Favorites", action: app.favorites.isEmpty ? nil : "All") { app.tab = .themes }
-                        favorites(t)
-                        tip(t)
-                        Spacer(minLength: 90)
                     }
-                    .padding(.horizontal, 20).padding(.top, 8)
+                    .scrollIndicators(.hidden)
+                    .ignoresSafeArea(edges: .top)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
             .sheet(isPresented: $photoMaker) { PhotoThemeMaker().environmentObject(app) }
             .sheet(isPresented: $mixer) { ThemeMixerSheet(start: t).environmentObject(app) }
+            .sheet(isPresented: $applyAll) { ApplyAllSheet(theme: t).environmentObject(app) }
             .sheet(item: $setPhoto) { p in PhotoSetSheet(photo: p.image, store: icons, theme: t) }
             .fullScreenCover(isPresented: $studio) { ObjectStudio().environmentObject(app) }
             .onChange(of: setPick) { _, item in
@@ -98,56 +94,176 @@ struct HomeView: View {
         }
     }
 
+    // MARK: Hero
+
+    /// The theme in use, full-bleed under the status bar, like the onboarding pages.
+    private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
+                .animation(.smooth(duration: 0.6), value: t.id)
+                // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
+                .visualEffect { content, proxy in
+                    let y = proxy.frame(in: .scrollView).minY
+                    return content
+                        .offset(y: y < 0 ? -y * 0.35 : -y)
+                        .scaleEffect(y > 0 ? 1 + y / 300 : 1, anchor: .top)
+                }
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
+                                   .init(color: .clear, location: 0.22),
+                                   .init(color: .clear, location: 0.42),
+                                   .init(color: .black.opacity(0.6), location: 0.86),
+                                   .init(color: t.c0, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+
+            PhoneFrame(corner: 22) { HomeScreenMock(theme: t, showLabels: false) }
+                .frame(width: 122, height: 264)
+                .rotationEffect(.degrees(6))
+                .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, top + 86)
+                .padding(.trailing, 26)
+
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Kicker(text: "Now using")
+                    Text(t.name)
+                        .font(.system(size: 44, weight: .bold, design: t.fontDesign))
+                        .foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.6)
+                    Text(t.vibe).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                }
+                .shadow(color: .black.opacity(0.35), radius: 12)
+                HStack(spacing: 10) {
+                    Button { Haptics.tap(.medium); applyAll = true } label: {
+                        Label("Put on my phone", systemImage: "wand.and.stars")
+                    }
+                    .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark))
+                    Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 52) }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Random theme")
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 40)
+
+            HStack {
+                Image("PlugdLogo").resizable().frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                Text(greeting).font(.system(size: 16, weight: .semibold, design: t.fontDesign)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.4), radius: 6)
+                Spacer()
+                Button { Haptics.tap(); showSettings = true } label: { GlassIcon(symbol: "gearshape.fill") }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Settings")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, top + 6)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(height: top + 560)
+        // Clip the sides and bottom only, so the stretch can reach above the top.
+        .mask(Rectangle().padding(.top, -800))
+    }
+
+    private var greeting: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+    }
+
+    // MARK: Status
+
+    /// Battery and sideload days in one quiet strip.
+    private func statusStrip(_ t: PlugdTheme) -> some View {
+        let days = ProvisionInfo.daysLeft
+        let warn = (days ?? 9) <= 1
+        return HStack(spacing: 0) {
+            Button { Haptics.tap(); app.tab = .charge } label: {
+                statusCell(t, symbol: battery.isCharging ? "bolt.fill" : "battery.75", tint: t.accent,
+                           value: "\(Int((battery.level * 100).rounded()))%",
+                           label: battery.minutesToFull.map { "Full in " + ChargeMath.timeText(minutes: $0) } ?? (battery.isFull ? "Full" : "Battery"))
+            }
+            .buttonStyle(PressStyle())
+            Rectangle().fill(t.ink.opacity(0.1)).frame(width: 1, height: 44)
+            statusCell(t, symbol: "signature", tint: warn ? .orange : t.accent,
+                       value: days.map { "\(max($0, 0))d" } ?? "OK",
+                       label: days == nil ? "No expiry found" : warn ? "Re-sign in Sideloadly" : "Until re-sign")
+                .accessibilityElement(children: .combine)
+        }
+        .card(t, padding: 18, radius: 26)
+    }
+
+    private func statusCell(_ t: PlugdTheme, symbol: String, tint: Color, value: String, label: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(tint.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(value).font(.system(size: 24, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink).monospacedDigit()
+                Text(label).font(.caption.weight(.medium)).foregroundStyle(t.inkSoft).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+    }
+
+    // MARK: Create
+
     /// Big photo cards for the making tools.
     private func createRow(_ t: PlugdTheme) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                createCard(t, "Object Studio", "Lift anyone out of a photo and float them on your wallpaper.", object: t, art: t) { studio = true }
-                createCard(t, "Mix themes", "Wallpaper, icons and objects from different themes.", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
+            HStack(spacing: 14) {
+                createCard(t, "Object Studio", symbol: "person.crop.rectangle.stack.fill", object: t, art: t) { studio = true }
+                createCard(t, "Mix themes", symbol: "square.stack.3d.up.fill", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
                 PhotosPicker(selection: $setPick, matching: .images) {
-                    createFace(t, "Photo icons", "One of your photos behind every app's real logo.", object: nil, art: t)
+                    createFace(t, "Photo icons", symbol: "photo.fill", object: nil, art: t)
                 }
                 .buttonStyle(PressStyle())
-                createCard(t, "Theme from anything", "Type a word or pick pics: wallpaper, icons, widgets, floating object.", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                createCard(t, "Theme from anything", symbol: "wand.and.stars", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
     }
 
-    private func createCard(_ t: PlugdTheme, _ title: String, _ text: String, object: PlugdTheme?, art: PlugdTheme, action: @escaping () -> Void) -> some View {
-        Button { Haptics.tap(); action() } label: { createFace(t, title, text, object: object, art: art) }
+    private func createCard(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme, action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); action() } label: { createFace(t, title, symbol: symbol, object: object, art: art) }
             .buttonStyle(PressStyle())
     }
 
-    private func createFace(_ t: PlugdTheme, _ title: String, _ text: String, object: PlugdTheme?, art: PlugdTheme) -> some View {
+    private func createFace(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme) -> some View {
         ZStack(alignment: .bottomLeading) {
             ThemeArt(theme: art, variant: 0)
             if let object, let o = Cutouts.trimmed(object, object.id == "heroSplash" ? 3 : 1) {
                 Image(uiImage: o).resizable().scaledToFit()
-                    .frame(width: 120, height: 110)
-                    .shadow(color: .black.opacity(0.5), radius: 10, y: 8)
+                    .frame(width: 150, height: 140)
+                    .shadow(color: .black.opacity(0.5), radius: 14, y: 10)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 14)
+                    .padding(.top, 22)
             } else if object == nil, title == "Photo icons" {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     ForEach(Array(icons.selectedApps.prefix(3))) { a in
-                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 34)
+                .padding(.top, 48)
             }
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 16, weight: .bold, design: t.fontDesign))
-                Text(text).font(.system(size: 11.5)).opacity(0.85).lineLimit(2).multilineTextAlignment(.leading)
+            LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .bold))
+                Text(title).font(.system(size: 18, weight: .bold, design: t.fontDesign)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(.white)
-            .padding(12)
+            .padding(16)
         }
-        .frame(width: 170, height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .frame(width: 210, height: 270)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
     }
 
     /// What's in season right now, by month.
@@ -176,156 +292,41 @@ struct HomeView: View {
                     Button { Haptics.tap(); seasonOpen = th } label: {
                         ZStack(alignment: .bottomLeading) {
                             LiveSceneView(scene: th.liveScene, theme: th, fps: 15)
-                            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-                            Text(th.name).font(.system(size: 13, weight: .bold, design: th.fontDesign)).foregroundStyle(.white).padding(10)
+                            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                            Text(th.name).font(.system(size: 17, weight: .bold, design: th.fontDesign)).foregroundStyle(.white)
+                                .lineLimit(2).padding(14)
                         }
-                        .frame(width: 120, height: 160)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .frame(width: 150, height: 250)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
                 }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .sheet(item: $seasonOpen) { th in ThemeDetailView(theme: th).environmentObject(app) }
-    }
-
-    private func header(_ t: PlugdTheme) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image("PlugdLogo").resizable().frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(greeting).font(.system(size: 14, weight: .medium, design: t.fontDesign)).foregroundStyle(t.inkSoft)
-                Text("Plugd").font(.system(size: 30, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink)
-            }
-            Spacer()
-            Button { Haptics.tap(); showSettings = true } label: {
-                Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(t.ink.opacity(0.08)))
-                    .foregroundStyle(t.ink)
-            }
-            .accessibilityLabel("Settings")
-        }
-    }
-
-    private var greeting: String {
-        let h = Calendar.current.component(.hour, from: Date())
-        return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
-    }
-
-    private func currentTheme(_ t: PlugdTheme) -> some View {
-        Button { app.tab = .themes } label: {
-            ZStack(alignment: .bottomLeading) {
-                ThemeArt(theme: t).frame(height: 210)
-                LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black.opacity(0.45), location: 0.6), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("NOW USING").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.7))
-                        Text(t.name).font(.system(size: 28, weight: .bold, design: t.fontDesign)).foregroundStyle(.white)
-                        Text(t.vibe).font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                    }
-                    Spacer()
-                    HomeScreenMock(theme: t, showWallpaper: false, showLabels: false)
-                        .frame(width: 92, height: 150)
-                        .background(Color.black.opacity(0.15))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.3), lineWidth: 1))
-                }
-                .padding(18)
-                .shadow(color: .black.opacity(0.35), radius: 10)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        }
-        .buttonStyle(PressStyle())
-    }
-
-    private func batteryCard(_ t: PlugdTheme) -> some View {
-        Button { app.tab = .charge } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: battery.isCharging ? "bolt.fill" : "battery.75").foregroundStyle(t.accent)
-                    Spacer()
-                    Text(battery.isCharging ? ChargeMath.speed(rate: battery.rate).rawValue : "Battery")
-                        .font(.caption.weight(.semibold)).foregroundStyle(t.inkSoft)
-                }
-                Text("\(Int((battery.level * 100).rounded()))%")
-                    .font(.system(size: 34, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink).monospacedDigit()
-                ProgressView(value: battery.level).tint(t.accent)
-                Text(battery.minutesToFull.map { "Full in " + ChargeMath.timeText(minutes: $0) } ?? (battery.isFull ? "Full" : "Not charging"))
-                    .font(.caption).foregroundStyle(t.inkSoft).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(t)
-        }
-        .buttonStyle(PressStyle())
-    }
-
-    private func signingCard(_ t: PlugdTheme) -> some View {
-        let days = ProvisionInfo.daysLeft
-        let warn = (days ?? 9) <= 1
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: "signature").foregroundStyle(warn ? Color.orange : t.accent)
-                Spacer()
-                Text("Sideload").font(.caption.weight(.semibold)).foregroundStyle(t.inkSoft)
-            }
-            Text(days.map { "\(max($0, 0))d" } ?? "OK")
-                .font(.system(size: 34, weight: .bold, design: t.fontDesign)).foregroundStyle(warn ? Color.orange : t.ink)
-            ProgressView(value: Double(max(0, min(days ?? 7, 7))), total: 7).tint(warn ? .orange : t.accent)
-            Text(days == nil ? "No expiry found" : warn ? "Re-sign in Sideloadly" : "until re-sign")
-                .font(.caption).foregroundStyle(t.inkSoft).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(t)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func action(_ t: PlugdTheme, _ title: String, _ symbol: String, _ sub: String, _ run: @escaping () -> Void) -> some View {
-        Button { Haptics.tap(); run() } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                IconBadge(theme: t, symbol: symbol)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(.subheadline, design: t.fontDesign, weight: .semibold)).foregroundStyle(t.ink)
-                    Text(sub).font(.caption).foregroundStyle(t.inkSoft).lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(t, padding: 14)
-        }
-        .buttonStyle(PressStyle())
     }
 
     private var recentThemes: [PlugdTheme] {
         app.recent.compactMap { id in app.allThemes.first { $0.id == id } }
     }
 
-    @ViewBuilder
-    private func favorites(_ t: PlugdTheme) -> some View {
-        let favs = app.allThemes.filter { app.favorites.contains($0.id) }
-        if favs.isEmpty {
-            Text("Hold a theme and tap Save to keep it here.")
-                .font(.subheadline).foregroundStyle(t.inkSoft)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card(t)
-        } else {
-            themeStrip(t, favs)
-        }
-    }
+    private var favoriteThemes: [PlugdTheme] { app.allThemes.filter { app.favorites.contains($0.id) } }
 
     private func themeStrip(_ t: PlugdTheme, _ favs: [PlugdTheme]) -> some View {
         Group {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(spacing: 14) {
                     ForEach(favs) { f in
-                        Button { app.apply(f) } label: {
+                        Button { Haptics.tap(); app.apply(f) } label: {
                             VStack(spacing: 6) {
-                                ThemeArt(theme: f).frame(width: 84, height: 120)
-                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .strokeBorder(f.id == app.themeID ? t.accent : .clear, lineWidth: 2.5))
-                                Text(f.name).font(.caption.weight(.semibold)).foregroundStyle(t.ink).lineLimit(1).frame(width: 84)
+                                ThemeArt(theme: f).frame(width: 110, height: 190)
+                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                        .strokeBorder(f.id == app.themeID ? t.accent : Color.white.opacity(0.1), lineWidth: f.id == app.themeID ? 3 : 1))
+                                Text(f.name).font(.system(size: 14, weight: .semibold, design: t.fontDesign)).foregroundStyle(t.ink).lineLimit(1).frame(width: 110)
                             }
                         }
                         .buttonStyle(PressStyle())
@@ -333,21 +334,6 @@ struct HomeView: View {
                 }
             }
         }
-    }
-
-    private func tip(_ t: PlugdTheme) -> some View {
-        let tip = tips[tipIndex % tips.count]
-        return Button { withAnimation(.snappy) { tipIndex += 1 } } label: {
-            HStack(spacing: 12) {
-                Image(systemName: tip.0).font(.system(size: 18)).foregroundStyle(t.accent).frame(width: 28)
-                Text(tip.1).font(.subheadline).foregroundStyle(t.ink).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.right.circle").foregroundStyle(t.inkSoft)
-            }
-            .card(t, padding: 14)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityHint("Next tip")
     }
 
     private func shuffle() {

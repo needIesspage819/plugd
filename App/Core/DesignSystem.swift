@@ -92,7 +92,7 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 20, weight: .bold, design: theme.fontDesign))
+                .font(.system(size: 24, weight: .bold, design: theme.fontDesign))
                 .foregroundStyle(theme.ink)
             Spacer()
             if let action, let onAction {
@@ -114,12 +114,14 @@ extension PlugdTheme {
 struct PrimaryButtonStyle: ButtonStyle {
     let theme: PlugdTheme
     var wide = true
+    /// Taller, bolder: the one main action on a screen.
+    var big = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold, design: theme.fontDesign))
+            .font(.system(size: big ? 19 : 17, weight: big ? .bold : .semibold, design: theme.fontDesign))
             .foregroundStyle(theme.onAccent)
             .frame(maxWidth: wide ? .infinity : nil)
-            .padding(.vertical, 15)
+            .padding(.vertical, big ? 19 : 15)
             .padding(.horizontal, 22)
             .background(Capsule().fill(theme.accent))
             .shadow(color: theme.accent.opacity(theme.isDark ? 0.45 : 0.25), radius: 16, y: 6)
@@ -151,6 +153,33 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(duration: 0.22), value: configuration.isPressed)
+    }
+}
+
+/// Round frosted button for icons that sit on top of art.
+struct GlassIcon: View {
+    let symbol: String
+    var size: CGFloat = 42
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.38, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Circle().fill(.ultraThinMaterial))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Small spaced caps label above a big title, like "NOW USING".
+struct Kicker: View {
+    let text: String
+    var color: Color = .white.opacity(0.72)
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 12, weight: .heavy))
+            .tracking(1.6)
+            .foregroundStyle(color)
     }
 }
 

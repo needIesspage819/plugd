@@ -99,6 +99,8 @@ struct RootView: View {
                     Tab("Charge", systemImage: "bolt.fill", value: AppTab.charge) { ChargeView() }
                 }
                 .tint(t.accent)
+                // Glass tab bar shrinks while you scroll, so the art gets the screen.
+                .tabBarMinimizeBehavior(.onScrollDown)
                 .onChange(of: app.tab) { _, _ in Haptics.select() }
             } else {
                 OnboardingView().transition(.opacity)
