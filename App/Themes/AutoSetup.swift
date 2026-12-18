@@ -58,7 +58,7 @@ private struct Step: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                 if !detail.isEmpty {
-                    Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).font(.footnote).foregroundStyle(Color.primary.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -75,7 +75,7 @@ private struct GuideCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.primary.opacity(0.07)))
     }
 }
 
@@ -88,7 +88,7 @@ struct WallpaperShortcutSheet: View {
     @State private var testNote: String?
 
     var body: some View {
-        let t = theme.forcedDark
+        let t = theme
         NavigationStack {
             ZStack {
                 t.c0.ignoresSafeArea()
@@ -96,7 +96,7 @@ struct WallpaperShortcutSheet: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Wallpaper by itself").font(.system(size: 26, weight: .bold, design: t.fontDesign))
                         Text("Make one shortcut, once. After that Plugd sets your Home and Lock Screen wallpaper itself every time you apply a theme, and swaps it when you plug in.")
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                            .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
                         GuideCard(title: "1. Make the shortcut (one time, about a minute)") {
                             Step(n: 1, title: "Tap Open Shortcuts below, then + (new shortcut).", detail: "", accent: t.accent, onAccent: t.onAccent)
@@ -125,18 +125,18 @@ struct WallpaperShortcutSheet: View {
                             openURL(AutoSetup.runURL)
                         } label: { Label("Test it now", systemImage: "play.fill") }
                         .buttonStyle(PrimaryButtonStyle(theme: t))
-                        if let testNote { Text(testNote).font(.footnote).foregroundStyle(.white.opacity(0.8)) }
+                        if let testNote { Text(testNote).font(.footnote).foregroundStyle(t.ink.opacity(0.8)) }
 
                         Text("Apple doesn't let any app set the wallpaper on its own. A shortcut you made is the one allowed way, and it runs with no prompts once Show Preview is off.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
+                            .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(t.scheme)
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
             switch AutoSetup.callback(n.object as? URL) {
             case .ok: testNote = "It worked. Your wallpaper is set."
@@ -158,7 +158,7 @@ struct ShortcutIconsSheet: View {
     @State private var saved = 0
 
     var body: some View {
-        let t = theme.forcedDark
+        let t = theme
         NavigationStack {
             ZStack {
                 t.c0.ignoresSafeArea()
@@ -166,7 +166,7 @@ struct ShortcutIconsSheet: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Icons with no prompt").font(.system(size: 26, weight: .bold, design: t.fontDesign))
                         Text("These open the real app right away. No Safari, no \"Open this app?\" box. iOS only shows a small banner for a second.")
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                            .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
                         Button { saveIcons() } label: {
                             Label(saved > 0 ? "Saved \(saved) icons to Photos" : "Save \(store.selectedApps.count) icons to Photos", systemImage: "square.and.arrow.down.fill")
@@ -183,15 +183,15 @@ struct ShortcutIconsSheet: View {
                         }
 
                         Text("Why not all at once? Only a profile can add many icons in one go, and iOS makes profile icons go through Safari with a prompt. Apple has no way for any app, WallPics included, to add Shortcuts icons for you.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
+                            .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(t.scheme)
     }
 
     private func saveIcons() {
@@ -214,7 +214,7 @@ struct WidgetGuideSheet: View {
     let theme: PlugdTheme
 
     var body: some View {
-        let t = theme.forcedDark
+        let t = theme
         let names = HomeLayout.pick(for: t).widgetNames
         NavigationStack {
             ZStack {
@@ -223,7 +223,7 @@ struct WidgetGuideSheet: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Add your widgets").font(.system(size: 26, weight: .bold, design: t.fontDesign))
                         Text("iOS never lets an app place widgets itself, so this part is yours. It takes about 30 seconds.")
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                            .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
                         GuideCard(title: "Home Screen") {
                             Step(n: 1, title: "Hold an empty spot on the Home Screen until icons wiggle.", detail: "", accent: t.accent, onAccent: t.onAccent)
@@ -239,13 +239,13 @@ struct WidgetGuideSheet: View {
                             Step(n: 1, title: "Swipe down from the top right, hold the empty area > Add a Control.", detail: "Search Plugd to add the charging screen button.", accent: t.accent, onAccent: t.onAccent)
                         }
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(t.scheme)
     }
 }
 
@@ -291,7 +291,7 @@ struct AutomationsSheet: View {
     ]
 
     var body: some View {
-        let t = theme.forcedDark
+        let t = theme
         let done = Self.items.filter { $0.track.lastSeen != nil }.count
         NavigationStack {
             ZStack {
@@ -300,7 +300,7 @@ struct AutomationsSheet: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Automations").font(.system(size: 26, weight: .bold, design: t.fontDesign))
                         Text("\(done) of \(Self.items.count) running")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(done > 0 ? t.accent : .white.opacity(0.7))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(done > 0 ? t.accent : t.ink.opacity(0.7))
                         ProgressView(value: Double(done), total: Double(Self.items.count)).tint(t.accent)
 
                         ForEach(Self.items, id: \.track) { item in row(item, t) }
@@ -309,16 +309,16 @@ struct AutomationsSheet: View {
                             .buttonStyle(PrimaryButtonStyle(theme: t))
 
                         Text("Apple doesn't let apps make shortcuts or automations, or see yours, so you build each one once. Every row ticks itself after its first run. In each automation, turn off Notify When Run to hide the banner.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
+                            .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
                     .id(refresh)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(t.scheme)
         .onChange(of: phase) { _, p in if p == .active { refresh += 1 } }
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
             switch AutoSetup.callback(n.object as? URL) {
@@ -343,17 +343,17 @@ struct AutomationsSheet: View {
                 HStack(spacing: 12) {
                     Image(systemName: seen != nil ? "checkmark.circle.fill" : item.symbol)
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(seen != nil ? t.accent : .white.opacity(0.75))
+                        .foregroundStyle(seen != nil ? t.accent : t.ink.opacity(0.75))
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.system(size: 15, weight: .semibold))
                         Text(caption)
-                            .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                            .font(.footnote).foregroundStyle(t.ink.opacity(0.6))
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.footnote.weight(.bold))
-                        .rotationEffect(.degrees(isOpen ? 180 : 0)).foregroundStyle(.white.opacity(0.5))
+                        .rotationEffect(.degrees(isOpen ? 180 : 0)).foregroundStyle(t.ink.opacity(0.5))
                 }
                 .contentShape(Rectangle())
             }
@@ -370,11 +370,11 @@ struct AutomationsSheet: View {
                         openURL(AutoSetup.runURL)
                     } label: { Label("Test it now", systemImage: "play.fill") }
                     .buttonStyle(SecondaryButtonStyle(theme: t))
-                    if let testNote { Text(testNote).font(.footnote).foregroundStyle(.white.opacity(0.75)) }
+                    if let testNote { Text(testNote).font(.footnote).foregroundStyle(t.ink.opacity(0.75)) }
                 }
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(t.ink.opacity(0.07)))
     }
 }

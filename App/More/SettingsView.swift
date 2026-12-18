@@ -405,7 +405,7 @@ struct WidgetGallery: View {
             }
             .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(theme.ink.opacity(0.1)))
             .scaleEffect(0.7)
             .frame(width: width * 0.7, height: height * 0.7)
             Text(name).font(.system(size: 14, weight: .semibold, design: theme.fontDesign)).foregroundStyle(theme.ink.opacity(0.85))

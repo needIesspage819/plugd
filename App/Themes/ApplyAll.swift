@@ -30,7 +30,7 @@ struct ApplyAllSheet: View {
     private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
 
     var body: some View {
-        let t = theme.forcedDark
+        let t = theme
         NavigationStack {
             ZStack {
                 t.c0.ignoresSafeArea()
@@ -39,7 +39,7 @@ struct ApplyAllSheet: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Put \(theme.name) on your phone").font(.system(size: 26, weight: .bold, design: t.fontDesign))
                         Text("One tap does the work. Apple then asks you to confirm the icons, that part takes about 20 seconds.")
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                            .font(.subheadline).foregroundStyle(theme.ink.opacity(0.7))
 
                         VStack(alignment: .leading, spacing: 12) {
                             row(done: stage > 0, "Theme set in Plugd", "Charging screen, widgets and app colors.")
@@ -49,7 +49,7 @@ struct ApplyAllSheet: View {
                             row(done: widgetsShown, "Widgets", "When you're back, the 30-second guide opens. Apple only lets you place widgets by hand.")
                         }
                         .padding(16)
-                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
 
                         Toggle(isOn: $autoWall) {
                             Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays")
@@ -72,7 +72,7 @@ struct ApplyAllSheet: View {
                         if stage == 1 {
                             VStack(alignment: .leading, spacing: 6) {
                                 ProgressView(value: progress).tint(t.accent)
-                                Text(note).font(.footnote).foregroundStyle(.white.opacity(0.75))
+                                Text(note).font(.footnote).foregroundStyle(theme.ink.opacity(0.75))
                             }
                         }
                         if let error { Text(error).font(.footnote).foregroundStyle(.red) }
@@ -93,12 +93,12 @@ struct ApplyAllSheet: View {
 
                         if !store.missingApps.isEmpty {
                             Text("Skipped \(store.missingApps.count) apps that aren't on this phone: \(store.missingApps.prefix(4).map { $0.name }.joined(separator: ", "))\(store.missingApps.count > 4 ? "…" : "").")
-                                .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                                .font(.footnote).foregroundStyle(theme.ink.opacity(0.6))
                         }
 
                         promptsCard(t)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.ink)
                     .padding(20)
                 }
             }
@@ -112,7 +112,7 @@ struct ApplyAllSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(theme.scheme)
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
             guard waitingForWall else { return }
             switch AutoSetup.callback(n.object as? URL) {
@@ -166,13 +166,13 @@ struct ApplyAllSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Automations").font(.system(size: 15, weight: .semibold))
                     Text("\(done) of \(AutomationsSheet.items.count) running: charger swap, theme of the day, Focus.")
-                        .font(.footnote).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.leading)
+                        .font(.footnote).foregroundStyle(theme.ink.opacity(0.6)).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(theme.ink.opacity(0.5))
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
         }
         .buttonStyle(PressStyle())
     }
@@ -184,7 +184,7 @@ struct ApplyAllSheet: View {
                 Text(title).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.09)))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.ink.opacity(0.09)))
         }
         .buttonStyle(PressStyle())
     }
@@ -192,10 +192,10 @@ struct ApplyAllSheet: View {
     private func row(done: Bool, _ title: String, _ sub: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 20)).foregroundStyle(done ? theme.accent : .white.opacity(0.4))
+                .font(.system(size: 20)).foregroundStyle(done ? theme.accent : theme.ink.opacity(0.4))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 15, weight: .semibold))
-                Text(sub).font(.footnote).foregroundStyle(.white.opacity(0.6))
+                Text(sub).font(.footnote).foregroundStyle(theme.ink.opacity(0.6))
             }
         }
     }
@@ -210,10 +210,10 @@ struct ApplyAllSheet: View {
             prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.",
                    "Search Plugd. To match the preview, add: \(HomeLayout.pick(for: t).widgetNames.joined(separator: ", ")). Then hold each one, tap Edit Widget and pick this theme.")
             Text("Remove all icons at once any time: Settings > General > VPN & Device Management.")
-                .font(.caption).foregroundStyle(.white.opacity(0.55))
+                .font(.caption).foregroundStyle(theme.ink.opacity(0.55))
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
     }
 
     private func prompt(_ n: Int, _ title: String, _ action: String) -> some View {
@@ -222,7 +222,7 @@ struct ApplyAllSheet: View {
                 .background(Circle().fill(theme.accent)).foregroundStyle(theme.onAccent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text(action).font(.footnote).foregroundStyle(.white.opacity(0.65))
+                Text(action).font(.footnote).foregroundStyle(theme.ink.opacity(0.65))
             }
         }
     }
