@@ -434,12 +434,10 @@ struct AutomationGuide: View {
     private var steps: [(String, String)] {
         switch kind {
         case .charging:
-            return [("info.circle", "iOS never lets an app open itself when you plug in, so a Shortcuts automation does it for Plugd."),
-                    ("bolt.fill", "Open Shortcuts, tap Automation, then +."),
-                    ("powerplug.fill", "Pick Charger, choose Is Connected, set Run Immediately."),
-                    ("app.badge", "Add Plugd › Plugged In (Lock Screen timer and charging wallpaper), then Set Wallpaper with Show Preview off. Add Plugd › Show Charging Screen at the end for the animation."),
-                    ("powerplug", "Make a second automation: Charger › Is Disconnected › Plugd › Unplugged, then Set Wallpaper."),
-                    ("checkmark.seal.fill", "Done. Plug in to test it. The Lock Screen countdown and bar move on their own; the % refreshes whenever Plugd runs.")]
+            return [("bolt.fill", "Open Shortcuts › Automation. Create a personal automation, or edit the Charger › Is Connected automation you already have."),
+                    ("powerplug.fill", "For a new automation, pick Charger › Is Connected › Run Immediately. Tap Next and start with a blank automation."),
+                    ("app.badge", "Search for Show Charging Screen under Plugd and add it. If this automation already has actions, add it last. Tap Done."),
+                    ("checkmark.seal.fill", "Plug in while your iPhone is unlocked to test. This opens Plugd, not a Lock Screen animation. You don’t need the wallpaper or timer actions.")]
         case .wallpaper:
             return [("bolt.fill", "Open Shortcuts › Automation › +, pick Charger › Is Connected › Run Immediately."),
                     ("photo.fill", "Add Plugd › Plugged In. Pick a Charging theme if you want a different look."),

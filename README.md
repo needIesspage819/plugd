@@ -29,9 +29,12 @@ Icons tab > pick apps > **Build icon pack** > **Install with Safari** > Settings
 
 ## Automations (Shortcuts)
 
-- **Charging screen on plug-in:** Automation > Charger > Is Connected > Run Immediately > *Show Charging Screen*.
-- **Charging wallpaper:** same trigger > *Get Wallpaper (Charging)* > *Set Wallpaper*. Second automation for Is Disconnected with Normal.
-- **Theme schedule:** Time of Day > *Set Plugd Theme*.
+In Shortcuts, [create a personal automation](https://support.apple.com/guide/shortcuts/create-a-new-personal-automation-apdfbdbd7123/9.0/ios/26). Choose the trigger, select **Run Immediately**, tap **Next**, then start with a blank automation to add actions. If you already have an automation for that trigger, you can edit it instead.
+
+- **Charging screen only:** **Charger → Is Connected**, then **Show Charging Screen** (under Plugd). If you also swap wallpaper, add **Show Charging Screen** last. Test while your iPhone is unlocked; this opens Plugd rather than changing the Lock Screen.
+- **Charging wallpaper:** **Charger → Is Connected**, add **Plugd Plugged In**, then **Set Wallpaper** using its image. For **Is Disconnected**, use **Plugd Unplugged**, then **Set Wallpaper** using that image. Turn off **Show Preview** in both wallpaper actions. Leave the timer options on if you also want the Lock Screen charge timer.
+- **Charge timer only:** Use Plugd’s **Start Charge Timer** on **Is Connected** and **End Charge Timer** on **Is Disconnected**. No wallpaper action needed.
+- **Theme schedule:** **Time of Day**, then **Set Plugd Theme**. This changes the in-app theme. Add **Set Wallpaper** using the returned image if you want the phone wallpaper to change too.
 
 ## Share a theme
 
