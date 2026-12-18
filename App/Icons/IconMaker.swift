@@ -64,7 +64,7 @@ struct IconMakerFace: View {
             case .duo:
                 fill(photo).grayscale(1).contrast(1.25)
                     .colorMultiply(theme.accent)
-                    .overlay(theme.accent.opacity(0.15).blendMode(.screen))
+                    .overlay { (theme.accent.opacity(0.15) as Color).blendMode(.screen) }
                 glyph.frame(width: side * 0.44, height: side * 0.44)
                     .shadow(color: .black.opacity(0.45), radius: side * 0.025)
             }
