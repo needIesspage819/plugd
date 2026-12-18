@@ -36,8 +36,8 @@ struct IconMakerFace: View {
                 glyph.frame(width: side * 0.46, height: side * 0.46)
                     .shadow(color: .black.opacity(0.55), radius: side * 0.03, y: side * 0.012)
             case .cutout:
-                // Real backdrop: the theme's own wallpaper, soft and dimmed, lit from behind the object.
-                fill(theme.wallPhoto(0) ?? photo).blur(radius: side * 0.035)
+                // Real backdrop: the theme's subject photo (never the wallpaper), soft and dimmed, lit from behind.
+                fill(theme.widgetPhoto(0) ?? photo).blur(radius: side * 0.035)
                 LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                 RadialGradient(colors: [theme.accent.opacity(0.45), .clear], center: UnitPoint(x: 0.5, y: 0.42),
                                startRadius: 0, endRadius: side * 0.5)

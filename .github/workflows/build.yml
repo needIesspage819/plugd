@@ -165,6 +165,8 @@ jobs:
           shoot theme-sections northPole 6
           shoot icons northPole
           shoot walls borealis
+          shoot icons-home tokyoNeon
+          shoot wall-detail borealis
           shoot photo-icons neonVolt 7
           shoot apply-all tokyoNeon 6
           shoot automations tokyoNeon
