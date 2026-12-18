@@ -1,0 +1,177 @@
+name: Plugd Wave 2 Intel device package (8b89952)
+on:
+  push:
+    branches: [qa/wave2-intel-package-8b89952]
+permissions:
+  contents: read
+
+jobs:
+  package-only:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    env:
+      PRODUCT_SOURCE: 8b899528d8c837bcb1a527b7eda7a912840f8dcb
+      PRODUCT_TREE: 8b9bfa819604c06ecb0174607d2d0b9e0e91b9bd
+      VALIDATOR_SOURCE: 71142ee2f132c9d17c7a234d9315bd77106104cd
+      VALIDATOR_SHA256: cf1dd4cd01095ec45bbf64d6cea94cb85413bc6af9b4db9bca08b12bf91a7da3
+      VALIDATOR_TEST_SHA256: bd6bf2b79f2cd5a5601c55e2cc5243f599d0f3bd163532a38d7ec3a658964985
+      MIRROR_PATH: .github/workflows/plugd-wave2-intel-package-8b89952.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, tested Intel resolution
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Require a one-file scratch trigger and detach to exact source
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = needIesspage819/plugd
+          test "$GITHUB_REF" = "refs/heads/qa/wave2-intel-package-8b89952"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P)" = "$PRODUCT_SOURCE"
+          test "$(git diff --name-status --no-renames "$PRODUCT_SOURCE" HEAD)" = "$(printf 'A\t%s' "$MIRROR_PATH")"
+          test -z "$(git status --porcelain)"
+          git checkout --detach "$PRODUCT_SOURCE"
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PRODUCT_TREE"
+          test -z "$(git status --porcelain)"
+          mkdir -p release-evidence
+          printf 'trigger=%s\nsource=%s\ntree=%s\nrun=%s\nrun_number=%s\n' \
+            "$GITHUB_SHA" "$PRODUCT_SOURCE" "$PRODUCT_TREE" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" | tee release-evidence/source.txt
+
+      - name: Select the same Xcode and iPhoneOS SDK on Intel
+        run: |
+          set -euo pipefail
+          host=$(uname -m)
+          printf 'host=%s\n' "$host" | tee release-evidence/toolchain.txt
+          test "$host" = x86_64
+          XCODE=/Applications/Xcode_26.6.app
+          test -d "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version | tee -a release-evidence/toolchain.txt
+          grep -Fx 'Xcode 26.6' release-evidence/toolchain.txt
+          grep -Fx 'Build version 17F113' release-evidence/toolchain.txt
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          printf 'iphoneos_sdk=%s\n' "$sdk" | tee -a release-evidence/toolchain.txt
+          test "$sdk" = 26.5
+
+      - name: Fetch hash-pinned package checks outside the product tree
+        run: |
+          set -euo pipefail
+          vendor="$RUNNER_TEMP/plugd-ipa-validator-8b89952"
+          origin="https://raw.githubusercontent.com/needIesspage819/plugd/$VALIDATOR_SOURCE/tools"
+          mkdir "$vendor"
+          record="$PWD/release-evidence/validator-source.txt"
+          printf 'source=%s\n' "$VALIDATOR_SOURCE" | tee "$record"
+          fetch() {
+            local file="$1" sha="$2" blob="$3"
+            curl --fail --silent --show-error --retry 2 --connect-timeout 10 --max-time 45 --proto '=https' \
+              "$origin/$file" -o "$vendor/$file"
+            test "$(shasum -a 256 "$vendor/$file" | awk '{print $1}')" = "$sha"
+            test "$(git hash-object "$vendor/$file")" = "$blob"
+            printf '%s\t%s\t%s\n' "$sha" "$blob" "$file" | tee -a "$record"
+          }
+          fetch preflight_ipa.py "$VALIDATOR_SHA256" 22c4c8693ea30bd965067b00a088d4376cdbb641
+          fetch test_preflight_ipa.py "$VALIDATOR_TEST_SHA256" 05fb0686302829d1137c9b6a202903980c4aab08
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install xcodegen
+
+      - name: Pack icon packs
+        # One file per icon pack instead of ~20k tiny JPEGs: ~40 MB less on the phone. Same bytes; loose files still load if skipped.
+        run: python3 tools/pack_iconpacks.py
+
+      - name: Make Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set +e
+          xcodebuild \
+            -project Plugd.xcodeproj \
+            -scheme Plugd \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1
+          code=$?
+          tail -5 build.log
+          grep -n -A30 "error:" build.log | grep -v "^[0-9]*-\s*$" | cut -c1-400 | head -120 || true
+          ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
+          if [ "$code" -ne 0 ] || [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
+            [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
+            MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
+            echo "::error title=Build errors::$MSG"
+            exit 1
+          fi
+          grep -E "warning: " build.log | grep -E "/(App|Shared|Widgets)/" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -30 > warnings.txt
+          if [ -s warnings.txt ]; then
+            MSG=$(python3 -c "import sys;print(open('warnings.txt').read().replace('%','%25').replace('\n','%0A'))")
+            echo "::warning title=Build warnings::$MSG"
+          fi
+
+      - name: Pack IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
+          ls Payload/Plugd.app/PlugIns || true
+          # Unsigned build drops entitlements; ad-hoc sign so the IPA carries the App Group for the sideload signer.
+          codesign -f -s - --entitlements Widgets/PlugdWidgets.entitlements Payload/Plugd.app/PlugIns/PlugdWidgets.appex \
+            && codesign -f -s - --entitlements App/Plugd.entitlements Payload/Plugd.app \
+            || echo "::warning title=Entitlements::ad-hoc sign failed, IPA has no App Group (widgets use fallback theme)"
+          # -1: the art is already jpg/webp, max compression only burns CPU
+          zip -qry -1 Plugd.ipa Payload
+          unzip -tq Plugd.ipa
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/Info.plist"
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/PlugIns/PlugdWidgets.appex/Info.plist"
+          ls -lh Plugd.ipa
+
+      - name: Verify exact device package and strictly check both App Groups
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PRODUCT_TREE"
+          # The checked-in packer replaces tracked loose icon JPEGs with pack files.
+          git diff --quiet "$PRODUCT_SOURCE" -- . ':(exclude,glob)Resources/IconPacks/**'
+          vendor="$RUNNER_TEMP/plugd-ipa-validator-8b89952"
+          test "$(shasum -a 256 "$vendor/preflight_ipa.py" | awk '{print $1}')" = "$VALIDATOR_SHA256"
+          test "$(shasum -a 256 "$vendor/test_preflight_ipa.py" | awk '{print $1}')" = "$VALIDATOR_TEST_SHA256"
+          evidence="$PWD/release-evidence"
+          test -s Plugd.ipa
+          shasum -a 256 Plugd.ipa | tee "$evidence/package-sha256.txt"
+          version=$(awk -F'"' '/^[[:space:]]*MARKETING_VERSION:/ { print $2; exit }' project.yml)
+          ipa_hash=$(awk '$2 == "Plugd.ipa" { print $1 }' "$evidence/package-sha256.txt")
+          test -n "$version"
+          test -n "$ipa_hash"
+          python3 -B "$vendor/test_preflight_ipa.py" | tee "$evidence/ipa-validator-tests.log"
+          python3 -B "$vendor/preflight_ipa.py" Plugd.ipa --version "$version" --build "$GITHUB_RUN_NUMBER" \
+            --sha256 "$ipa_hash" --require-app-group | tee "$evidence/ipa-preflight.json"
+          python3 - "$evidence/ipa-preflight.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              result = json.load(f)
+          assert result["ok"], result
+          for bundle in ("app", "widget"):
+              assert result[bundle]["app_group"] == "matched", result
+              assert not result[bundle]["embedded_profile_present"], result
+          PY
+          printf '%s\n' 'Intel package-only checks passed. Simulator, provisioning, physical install and widget sync were not tested.' | tee "$evidence/result.txt"
+
+      - name: Upload package-only diagnostics, not an IPA
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, tested Intel resolution
+        with:
+          name: wave2-intel-package-8b89952-evidence
+          path: |
+            release-evidence
+            build.log
+          if-no-files-found: warn
