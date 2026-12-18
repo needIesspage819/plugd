@@ -39,6 +39,11 @@ enum LiveExporter {
         let movURL = dir.appendingPathComponent("plugd-live-\(id).mov")
         let jpgURL = dir.appendingPathComponent("plugd-live-\(id).jpg")
         try? FileManager.default.removeItem(at: movURL)
+        // Temp files go whether the save works or throws.
+        defer {
+            try? FileManager.default.removeItem(at: movURL)
+            try? FileManager.default.removeItem(at: jpgURL)
+        }
 
         let writer = try AVAssetWriter(outputURL: movURL, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -87,12 +92,15 @@ enum LiveExporter {
         }
 
         var stillImage: CGImage?
+        var lastFrame: CGImage?
         for f in 0..<frames {
             let t = Double(f) / Double(fps)
             let view = frame(t).frame(width: points.width, height: points.height)
             let r = ImageRenderer(content: view)
             r.scale = scale
-            guard let cg = r.cgImage else { continue }
+            // A frame that fails to render repeats the last one, so the video doesn't skip and the still exists.
+            guard let cg = r.cgImage ?? lastFrame else { continue }
+            lastFrame = cg
             if f == frames / 2 { stillImage = cg }
             while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 5_000_000) }
             if let pool = adaptor.pixelBufferPool, let buf = makeBuffer(pool: pool, image: cg, w: pw, h: ph) {
@@ -123,8 +131,6 @@ enum LiveExporter {
                 req.addResource(with: .video, fileURL: movURL, options: nil)
             }
         }
-        try? FileManager.default.removeItem(at: movURL)
-        try? FileManager.default.removeItem(at: jpgURL)
     }
 
     private static func makeBuffer(pool: CVPixelBufferPool, image: CGImage, w: Int, h: Int) -> CVPixelBuffer? {
