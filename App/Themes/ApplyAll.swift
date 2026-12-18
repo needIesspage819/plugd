@@ -46,11 +46,27 @@ enum StepState: Codable, Equatable {
     }
 }
 
+/// Choices made before setup started, carried with the saved steps.
+struct ApplyOptions: Codable, Equatable {
+    var includeLive: Bool
+    var photoIcons: Bool
+    var objectLock: Bool
+    var autoWall: Bool
+
+    static func fresh(shortcutReady: Bool) -> Self {
+        Self(includeLive: true, photoIcons: true, objectLock: true, autoWall: shortcutReady)
+    }
+
+    // Older progress did not record choices. Do only the basic setup on retry.
+    static let legacy = Self(includeLive: false, photoIcons: false, objectLock: false, autoWall: false)
+}
+
 /// Saved after every change, so leaving for Safari, Settings or Shortcuts (even if iOS closes Plugd)
 /// picks up at the same step. App-only state, so plain UserDefaults (widgets never read it).
 struct ApplyProgress: Codable, Equatable {
     var themeID: String
     var states: [String: StepState] = [:]
+    var options: ApplyOptions? = nil
     var installerOpened = false
     var widgetGuideSeen = false
     var updated = Date()
@@ -104,10 +120,7 @@ struct ApplyAllSheet: View {
 
     @State private var flow: ApplyProgress
     @State private var resumed: Bool
-    @State private var includeLive = true
-    @State private var photoIcons = true
-    @State private var objectLock = true
-    @State private var autoWall = AutoSetup.shortcutReady
+    @State private var choices: ApplyOptions
     @State private var liveProgress = 0.0
     @State private var guide: Guide?
     @State private var away = false
@@ -119,6 +132,8 @@ struct ApplyAllSheet: View {
         let saved: ApplyProgress? = Snapshot.screen == "apply-progress" ? Self.demo(theme) : ApplyProgress.resume(theme.id)
         _flow = State(initialValue: saved ?? ApplyProgress(themeID: theme.id))
         _resumed = State(initialValue: saved != nil)
+        let initialChoices = saved?.options ?? (saved == nil ? ApplyOptions.fresh(shortcutReady: AutoSetup.shortcutReady) : .legacy)
+        _choices = State(initialValue: initialChoices)
     }
 
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
@@ -230,7 +245,7 @@ struct ApplyAllSheet: View {
 
     private func stepRow(_ s: ApplyStep, _ t: PlugdTheme) -> some View {
         let st = flow[s]
-        let showBar = s == .photos && st.isWorking && includeLive
+        let showBar = s == .photos && st.isWorking && choices.includeLive
         return HStack(alignment: .top, spacing: 12) {
             statusIcon(st, t)
                 .frame(width: 28, height: 28)
@@ -297,15 +312,15 @@ struct ApplyAllSheet: View {
         case .theme:
             return "Charging screen (\(theme.chargeStyle.label)), widgets and app colors."
         case .photos:
-            var parts: [String] = autoWall ? [] : ["the wallpaper"]
-            if objectLock && hasObject { parts.append("the floating object Lock Screen") }
-            if includeLive { parts.append("a live Lock Screen") }
+            var parts: [String] = choices.autoWall ? [] : ["the wallpaper"]
+            if choices.objectLock && hasObject { parts.append("the floating object Lock Screen") }
+            if choices.includeLive { parts.append("a live Lock Screen") }
             if parts.isEmpty { return "Nothing to save, your shortcut sets the wallpaper." }
             return "Saves \(Self.list(parts)) so you can pick them."
         case .icons:
             return "Open the installer when you're ready. iOS asks you to review a profile before it adds the icons."
         case .wallpaper:
-            if autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
+            if choices.autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
             return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
         case .widgets:
             return "Apple only lets you place widgets by hand. About 30 seconds."
@@ -322,7 +337,7 @@ struct ApplyAllSheet: View {
             HStack(spacing: 16) {
                 if s == .icons && flow.installerOpened { link("Open installer again", t) { openInstaller() } }
                 if s == .icons && !flow.installerOpened { link("No-prompt icons instead", t) { openGuide(.icons) } }
-                if s == .wallpaper && !autoWall { link("Set it for me next time", t) { openGuide(.wallpaper) } }
+                if s == .wallpaper && !choices.autoWall { link("Set it for me next time", t) { openGuide(.wallpaper) } }
                 if s == .widgets && flow.widgetGuideSeen { link("Show me again", t) { openGuide(.widgets) } }
                 if s == .photos && st.isNeedsYou { link("Try again", t) { Task { await savePhotos() } } }
                 link("Skip", t) { skip(s) }
@@ -340,14 +355,14 @@ struct ApplyAllSheet: View {
 
     private func options(_ t: PlugdTheme) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: $autoWall) { Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays") }
-                .onChange(of: autoWall) { _, v in if v && !AutoSetup.shortcutReady { guide = .wallpaper; autoWall = false } }
-            Toggle(isOn: $includeLive) { Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto") }
+            Toggle(isOn: $choices.autoWall) { Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays") }
+                .onChange(of: choices.autoWall) { _, v in if v && !AutoSetup.shortcutReady { guide = .wallpaper; choices.autoWall = false } }
+            Toggle(isOn: $choices.includeLive) { Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto") }
             if hasObject {
-                Toggle(isOn: $objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
+                Toggle(isOn: $choices.objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
             }
             if IconPack.hasPhotos(theme) {
-                Toggle(isOn: $photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
+                Toggle(isOn: $choices.photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
             }
         }
         .tint(t.accent)
@@ -444,8 +459,11 @@ struct ApplyAllSheet: View {
     private func run() {
         guard !flow.busy else { return }
         resumed = false
+        flow.options = choices
         app.apply(theme)
-        if photoIcons, IconPack.hasPhotos(theme) { store.saved.style = .photo }
+        if IconPack.hasPhotos(theme) {
+            store.saved.style = choices.photoIcons ? .photo : .theme
+        }
         if store.selectedApps.isEmpty { store.setPicked(apps.map(\.id), true) }
         AutoSetup.target(theme)
         mark(.theme, .done("\(theme.name) is active in Plugd. Charging style: \(theme.chargeStyle.label)."))
@@ -455,10 +473,10 @@ struct ApplyAllSheet: View {
             mark(.icons, .needsYou("Open the icon installer when you're ready to continue in your browser."))
         }
         mark(.widgets, .needsYou(Self.widgetsHow(theme)))
-        if !autoWall { mark(.wallpaper, .needsYou(Self.wallHow(object: objectLock && hasObject))) }
+        if !choices.autoWall { mark(.wallpaper, .needsYou(Self.wallHow(object: choices.objectLock && hasObject))) }
         Task {
             await savePhotos()
-            if autoWall { runShortcut() }
+            if choices.autoWall { runShortcut() }
         }
     }
 
@@ -468,8 +486,8 @@ struct ApplyAllSheet: View {
         case .photos: Task { await savePhotos() }
         case .icons: openInstaller()
         case .wallpaper:
-            if autoWall && AutoSetup.shortcutReady { runShortcut() }
-            else { mark(.wallpaper, .needsYou(Self.wallHow(object: objectLock && hasObject))) }
+            if choices.autoWall && AutoSetup.shortcutReady { runShortcut() }
+            else { mark(.wallpaper, .needsYou(Self.wallHow(object: choices.objectLock && hasObject))) }
         case .widgets: mark(.widgets, .needsYou(Self.widgetsHow(theme)))
         }
     }
@@ -483,9 +501,9 @@ struct ApplyAllSheet: View {
 
     private func savePhotos() async {
         guard !flow[.photos].isWorking else { return }
-        let still = !autoWall
-        let object = objectLock && hasObject
-        guard still || object || includeLive else {
+        let still = !choices.autoWall
+        let object = choices.objectLock && hasObject
+        guard still || object || choices.includeLive else {
             mark(.photos, .skipped("Nothing to save, your shortcut sets the wallpaper."))
             return
         }
@@ -507,7 +525,7 @@ struct ApplyAllSheet: View {
             if a || b { saved.append("the floating object Lock Screen") }
         }
         var liveError: String? = nil
-        if includeLive {
+        if choices.includeLive {
             mark(.photos, .working("Making live Lock Screen…"))
             liveProgress = 0
             do {
@@ -541,7 +559,7 @@ struct ApplyAllSheet: View {
             var ok = false
             if allowed { ok = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
             let saved = ok ? " The wallpaper is in Photos instead." : ""
-            mark(.wallpaper, .needsYou(why + saved + " " + Self.wallHow(object: objectLock && hasObject)))
+            mark(.wallpaper, .needsYou(why + saved + " " + Self.wallHow(object: choices.objectLock && hasObject)))
         }
     }
 
@@ -585,7 +603,7 @@ struct ApplyAllSheet: View {
     }
 
     private func guideClosed() {
-        if !flow.started { autoWall = AutoSetup.shortcutReady }
+        if !flow.started { choices.autoWall = AutoSetup.shortcutReady }
     }
 
     // MARK: - Words
