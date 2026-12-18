@@ -146,7 +146,7 @@ struct ChargingScreenView: View {
     }
 }
 
-/// Charge tab: style picker, live preview, history and automation.
+/// Charge tab: full-bleed live preview, style picker, history and options.
 struct ChargeView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject var battery = BatteryMonitor.shared
@@ -155,49 +155,49 @@ struct ChargeView: View {
     var body: some View {
         let t = app.theme
         NavigationStack {
-            ZStack {
-                ScreenBackground(theme: t)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        ScreenTitle(theme: t, title: "Charging", subtitle: "Animation, Lock Screen timer and history.")
-                        hero(t)
-                        SectionHeader(theme: t, title: "Animation")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
-                            ForEach(ChargeStyle.allCases) { s in styleTile(s, t) }
-                        }
-                        SectionHeader(theme: t, title: "Last 48 hours")
-                        historyCard(t)
-                        SectionHeader(theme: t, title: "Options")
-                        VStack(spacing: 0) {
-                            toggle(t, "Live Activity on Lock Screen", "lock.iphone", $app.liveActivity)
-                            Divider().opacity(0.4)
-                            toggle(t, "Keep screen on while showing", "sun.max", $app.keepAwake)
-                            Divider().opacity(0.4)
-                            toggle(t, "Notify when full", "bell.badge", $app.notifyFull)
-                            Divider().opacity(0.4)
-                            toggle(t, "Notify at 80%", "leaf", $app.notify80)
-                            Divider().opacity(0.4)
-                            toggle(t, "Show seconds", "clock", $app.showSeconds)
-                            Divider().opacity(0.4)
-                            toggle(t, "Live background", "sparkles", $app.liveCharging)
-                        }
-                        .card(t, padding: 6)
-                        Button { showGuide = true } label: {
-                            HStack(spacing: 14) {
-                                IconBadge(theme: t, symbol: "bolt.badge.automatic")
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Open on plug-in").font(.headline).foregroundStyle(t.ink)
-                                    Text("2-minute Shortcuts setup").font(.subheadline).foregroundStyle(t.inkSoft)
+            GeometryReader { geo in
+                ZStack(alignment: .top) {
+                    ScreenBackground(theme: t)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 34) {
+                            hero(t, top: geo.safeAreaInsets.top)
+                            VStack(alignment: .leading, spacing: 34) {
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: "Animation")
+                                    styleRow(t)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(t.inkSoft)
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: "Last 48 hours")
+                                    historyCard(t)
+                                }
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: "Lock Screen")
+                                    SettingsCard(theme: t) {
+                                        SettingToggle(theme: t, title: "Live Activity timer", symbol: "lock.iphone", isOn: $app.liveActivity)
+                                        SettingDivider(theme: t)
+                                        SettingToggle(theme: t, title: "Notify when full", symbol: "bell.badge.fill", isOn: $app.notifyFull)
+                                        SettingDivider(theme: t)
+                                        SettingToggle(theme: t, title: "Notify at 80%", symbol: "leaf.fill", isOn: $app.notify80)
+                                    }
+                                }
+                                VStack(alignment: .leading, spacing: 14) {
+                                    SectionHeader(theme: t, title: "Charging screen")
+                                    SettingsCard(theme: t) {
+                                        SettingToggle(theme: t, title: "Live background", symbol: "sparkles", isOn: $app.liveCharging)
+                                        SettingDivider(theme: t)
+                                        SettingToggle(theme: t, title: "Keep screen on", symbol: "sun.max.fill", isOn: $app.keepAwake)
+                                        SettingDivider(theme: t)
+                                        SettingToggle(theme: t, title: "Show seconds", symbol: "clock.fill", isOn: $app.showSeconds)
+                                    }
+                                }
+                                plugInCard(t)
                             }
-                            .card(t)
+                            .padding(.horizontal, 20)
+                            Spacer(minLength: 100)
                         }
-                        .buttonStyle(PressStyle())
-                        Spacer(minLength: 90)
                     }
-                    .padding(.horizontal, 20).padding(.top, 8)
+                    .scrollIndicators(.hidden)
+                    .ignoresSafeArea(edges: .top)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -205,59 +205,160 @@ struct ChargeView: View {
         }
     }
 
-    private func hero(_ t: PlugdTheme) -> some View {
-        let dark = t.forcedDark
-        return ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black)
-            ThemeArt(theme: dark).opacity(0.3).blur(radius: 30).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            HStack(spacing: 18) {
-                ChargeAnimation(style: app.chargeStyle, theme: dark, level: battery.level, compact: true)
-                    .frame(width: 110, height: 140)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(Int((battery.level * 100).rounded()))%")
-                        .font(.system(size: 44, weight: .heavy, design: t.fontDesign)).foregroundStyle(.white).monospacedDigit()
-                    Text(battery.isCharging ? (battery.minutesToFull.map { "Full in " + ChargeMath.timeText(minutes: $0) } ?? "Charging") : "On battery")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
-                    Button {
-                        Haptics.tap(); app.showCharging = true
-                    } label: { Label("Show now", systemImage: "play.fill") }
-                        .buttonStyle(PrimaryButtonStyle(theme: dark, wide: false))
-                        .padding(.top, 4)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(18)
+    private var statusLine: String {
+        if battery.isCharging {
+            if battery.isFull || battery.level >= 0.995 { return "Fully charged" }
+            return battery.minutesToFull.map { "Full in " + ChargeMath.timeText(minutes: $0) } ?? "Charging"
         }
-        .frame(height: 180)
+        return "On battery"
+    }
+
+    // MARK: Hero
+
+    /// The theme's art edge to edge with the chosen animation live on it, like the onboarding pages.
+    private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
+        let dark = t.forcedDark
+        let pct = Int((battery.level * 100).rounded())
+        return ZStack(alignment: .bottomLeading) {
+            ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
+                .animation(.smooth(duration: 0.6), value: t.id)
+                // Same parallax and pull-down stretch as the Home hero.
+                .visualEffect { content, proxy in
+                    let y = proxy.frame(in: .scrollView).minY
+                    return content
+                        .offset(y: y < 0 ? -y * 0.35 : -y)
+                        .scaleEffect(y > 0 ? 1 + y / 300 : 1, anchor: .top)
+                }
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
+                                   .init(color: .clear, location: 0.22),
+                                   .init(color: .clear, location: 0.42),
+                                   .init(color: .black.opacity(0.6), location: 0.86),
+                                   .init(color: t.c0, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+
+            ChargeAnimation(style: app.chargeStyle, theme: dark, level: battery.level, lowPower: battery.lowPower)
+                .frame(width: 170, height: 230)
+                .saturation(battery.isCharging ? 1 : 0.5)
+                .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, top + 80)
+                .padding(.trailing, 20)
+                .animation(.smooth, value: app.chargeStyle)
+
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Kicker(text: statusLine)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(pct)")
+                            .font(.system(size: 96, weight: .heavy, design: t.fontDesign))
+                            .contentTransition(.numericText(value: battery.level))
+                        Text("%")
+                            .font(.system(size: 40, weight: .bold, design: t.fontDesign))
+                            .opacity(0.85)
+                    }
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(pct) percent")
+                }
+                .shadow(color: .black.opacity(0.35), radius: 12)
+                .animation(.smooth, value: battery.level)
+                Button { Haptics.tap(.medium); app.showCharging = true } label: {
+                    Label("Show charging screen", systemImage: "play.fill")
+                }
+                .buttonStyle(PrimaryButtonStyle(theme: dark))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 40)
+
+            HStack {
+                Text("Charge")
+                    .font(.system(size: 34, weight: .bold, design: t.fontDesign))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.4), radius: 8)
+                Spacer()
+                Button { Haptics.tap(); showGuide = true } label: { GlassIcon(symbol: "bolt.badge.automatic") }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Open on plug-in setup")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, top + 6)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(height: top + 500)
+        // Clip the sides and bottom only, so the stretch can reach above the top.
+        .mask(Rectangle().padding(.top, -800))
+    }
+
+    // MARK: Styles
+
+    private func styleRow(_ t: PlugdTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            // Lazy: only the visible tiles run their animation.
+            LazyHStack(spacing: 12) {
+                ForEach(ChargeStyle.allCases) { s in styleTile(s, t) }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
     }
 
     private func styleTile(_ s: ChargeStyle, _ t: PlugdTheme) -> some View {
         let on = app.chargeStyle == s
+        let dark = t.forcedDark
         return Button {
             Haptics.select(); withAnimation(.snappy) { app.chargeStyle = s }
         } label: {
-            VStack(spacing: 8) {
-                ChargeAnimation(style: s, theme: t.forcedDark, level: 0.64, compact: true)
-                    .frame(height: 70)
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.black))
-                Text(s.label).font(.footnote.weight(.semibold)).foregroundStyle(on ? t.accent : t.ink)
+            ZStack(alignment: .bottomLeading) {
+                Color.black
+                ChargeAnimation(style: s, theme: dark, level: 0.64, compact: true)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 18)
+                    .padding(.bottom, 56)
+                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                Text(s.label)
+                    .font(.system(size: 17, weight: .bold, design: t.fontDesign))
+                    .foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .padding(14)
             }
-            .padding(8)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? t.accent : .clear, lineWidth: 2))
+            .frame(width: 140, height: 210)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(on ? t.accent : Color.white.opacity(0.1), lineWidth: on ? 3 : 1))
+            .overlay(alignment: .topTrailing) {
+                if on {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(t.onAccent)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(t.accent))
+                        .padding(10)
+                }
+            }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(s.label + (on ? ", selected" : ""))
     }
 
+    // MARK: History
+
     private func historyCard(_ t: PlugdTheme) -> some View {
         let pts = battery.history
         let charges = zip(pts, pts.dropFirst()).filter { !$0.0.charging && $0.1.charging }.count
         let low = pts.map(\.level).min() ?? battery.level
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top) {
+                stat(t, "Charges", "\(charges)")
+                stat(t, "Lowest", "\(Int(low * 100))%")
+                stat(t, "Charger", ChargeMath.speed(rate: battery.rate).rawValue)
+            }
             if pts.count < 2 {
                 Text("Plugd starts drawing your battery here after a few hours of use.")
-                    .font(.subheadline).foregroundStyle(t.inkSoft)
+                    .font(.system(size: 16, weight: .medium, design: t.fontDesign))
+                    .foregroundStyle(t.ink.opacity(0.8))
                     .frame(maxWidth: .infinity, minHeight: 120)
             } else {
                 Chart(pts) { p in
@@ -272,31 +373,48 @@ struct ChargeView: View {
                 .chartYScale(domain: 0...100)
                 .chartYAxis { AxisMarks(values: [0, 50, 100]) { v in AxisGridLine().foregroundStyle(t.ink.opacity(0.08)); AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%").foregroundStyle(t.inkSoft) } } }
                 .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 6)) { _ in AxisValueLabel(format: .dateTime.hour()).foregroundStyle(t.inkSoft) } }
-                .frame(height: 150)
-            }
-            HStack {
-                stat(t, "\(charges)", "charges")
-                stat(t, "\(Int(low * 100))%", "lowest")
-                stat(t, ChargeMath.speed(rate: battery.rate).rawValue, "charger")
+                .frame(height: 160)
             }
         }
-        .card(t)
+        .card(t, padding: 20, radius: 28)
     }
 
-    private func stat(_ t: PlugdTheme, _ v: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(v).font(.system(.headline, design: t.fontDesign)).foregroundStyle(t.ink)
-            Text(label).font(.caption).foregroundStyle(t.inkSoft)
+    /// Caps label above a big value.
+    private func stat(_ t: PlugdTheme, _ label: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Kicker(text: label, color: t.inkSoft)
+            Text(v)
+                .font(.system(size: 26, weight: .bold, design: t.fontDesign))
+                .foregroundStyle(t.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func toggle(_ t: PlugdTheme, _ title: String, _ symbol: String, _ on: Binding<Bool>) -> some View {
-        Toggle(isOn: on) {
-            Label { Text(title).foregroundStyle(t.ink) } icon: { Image(systemName: symbol).foregroundStyle(t.accent) }
+    // MARK: Plug-in
+
+    private func plugInCard(_ t: PlugdTheme) -> some View {
+        Button { Haptics.tap(); showGuide = true } label: {
+            ZStack(alignment: .bottomLeading) {
+                ThemeArt(theme: t, variant: 1)
+                LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Kicker(text: "2-minute setup")
+                        Text("Open on plug-in")
+                            .font(.system(size: 28, weight: .bold, design: t.fontDesign))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    GlassIcon(symbol: "arrow.right")
+                }
+                .padding(20)
+            }
+            .frame(height: 170)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
         }
-        .tint(t.accent)
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .buttonStyle(PressStyle())
     }
 }
 

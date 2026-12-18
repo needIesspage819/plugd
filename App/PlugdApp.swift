@@ -143,6 +143,7 @@ struct RootView: View {
         case "icons", "icons-export", "icons-home": app.tab = .icons
         case "walls", "wall-detail", "live-detail", "object-studio": app.tab = .walls
         case "charge": app.tab = .charge
+        case "settings": app.tab = .home // HomeView opens the Settings sheet
         case "charging": app.showCharging = true
         default: app.tab = .home
         }
