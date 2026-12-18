@@ -64,10 +64,8 @@ struct ThemeMixerSheet: View {
     var body: some View {
         let t = mix
         ZStack {
-            // Full-bleed art like the welcome screens.
-            ThemeArt(theme: t).blur(radius: 36).ignoresSafeArea()
-                .animation(.smooth(duration: 0.5), value: wallID)
-            LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.1), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [t.c2.opacity(0.48), t.c0.opacity(0.20), .clear], center: .top, startRadius: 18, endRadius: 430)
+                .background(Color.black)
                 .ignoresSafeArea()
             VStack(spacing: 14) {
                 HStack {
@@ -153,14 +151,16 @@ private struct MixPreview: View {
         GeometryReader { g in
             PhoneFrame(corner: g.size.width * 0.14) {
                 switch part {
-                case .wall, .icons:
+                case .wall:
+                    MixerPoster(theme: theme, maxPixel: 1024)
+                case .icons:
                     HomeScreenMock(theme: theme)
                 case .objects:
                     ThemeArt(theme: theme, variant: Cutouts.image(theme, 1) != nil ? ThemeArt.objectDepthPreview : 0)
                 case .charge:
                     ZStack {
                         Color.black
-                        ThemeArt(theme: theme.forcedDark).blur(radius: 14).opacity(0.28)
+                        MixerPoster(theme: theme, maxPixel: 640).opacity(0.22)
                         ChargeAnimation(style: theme.chargeStyle, theme: theme.forcedDark, level: 0.64, compact: true)
                             .padding(.horizontal, g.size.width * 0.15)
                             .padding(.vertical, g.size.height * 0.23)
@@ -171,6 +171,26 @@ private struct MixPreview: View {
         .aspectRatio(393.0 / 852.0, contentMode: .fit)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(part == .charge ? "Charging preview: \(theme.chargeStyle.label)" : "\(part.rawValue) preview")
+    }
+}
+
+/// The picker only needs a bounded bitmap, not a second live Home Screen.
+private struct MixerPoster: View {
+    let theme: PlugdTheme
+    let maxPixel: CGFloat
+
+    var body: some View {
+        GeometryReader { g in
+            if let photo = theme.wallPhoto(0, maxPixel: maxPixel) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: g.size.width, height: g.size.height)
+                    .clipped()
+            } else {
+                LinearGradient(colors: [theme.c0, theme.c1, theme.c2], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
     }
 }
 
@@ -210,7 +230,7 @@ private struct MixTile: View {
                 ZStack {
                     switch part {
                     case .wall:
-                        ThemeArt(theme: theme, variant: 0)
+                        MixerPoster(theme: theme, maxPixel: 320)
                     case .icons:
                         ZStack {
                             if let p = theme.widgetPhoto(0) { Image(uiImage: p).resizable().scaledToFill().blur(radius: 6) } else { theme.base }
