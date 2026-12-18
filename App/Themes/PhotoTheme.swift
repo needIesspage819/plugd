@@ -307,8 +307,8 @@ struct PhotoThemeMaker: View {
         loading = true
         var imgs: [UIImage] = []
         for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                imgs.append(PhotoBank.downscale(img, maxSide: 1600))
+            if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 1600) {
+                imgs.append(img)
             }
         }
         store(imgs)

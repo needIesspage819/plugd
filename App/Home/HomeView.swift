@@ -85,8 +85,8 @@ struct HomeView: View {
             .onChange(of: setPick) { _, item in
                 guard let item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        setPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 1600) {
+                        setPhoto = IdentifiedPhoto(image: img)
                     }
                     setPick = nil
                 }

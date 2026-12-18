@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import ImageIO
 
 /// Stores the photos behind photo themes, small and cached, so previews stay fast.
 enum PhotoBank {
@@ -49,6 +50,17 @@ enum PhotoBank {
             cache.removeObject(forKey: n as NSString)
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(n))
         }
+    }
+
+    /// Decodes straight to a small size (orientation applied), never the full camera bitmap.
+    static func thumbnail(_ data: Data, maxSide: CGFloat) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceShouldCacheImmediately: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: maxSide]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 
     static func downscale(_ img: UIImage, maxSide: CGFloat) -> UIImage {

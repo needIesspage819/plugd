@@ -438,7 +438,7 @@ struct ObjectStudio: View {
         guard let item else { return }
         working = true
         defer { working = false; objPick = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else {
+        guard let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 2000) else {
             flash("Couldn't open that photo"); return
         }
         if let cut = await SubjectLift.lift(img) {
@@ -455,8 +455,8 @@ struct ObjectStudio: View {
     private func loadBackground(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         defer { bgPick = nil }
-        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-            myBackground = PhotoBank.downscale(img, maxSide: 2000)
+        if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 2000) {
+            myBackground = img
         }
     }
 

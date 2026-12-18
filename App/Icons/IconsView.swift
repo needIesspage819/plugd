@@ -53,8 +53,8 @@ struct IconsView: View {
             .onChange(of: setPick) { _, item in
                 guard let item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        setPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 1600) {
+                        setPhoto = IdentifiedPhoto(image: img)
                     }
                     setPick = nil
                 }
@@ -546,8 +546,8 @@ struct IconEditSheet: View {
             .onChange(of: pick) { _, item in
                 guard let item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        makerPhoto = IdentifiedPhoto(image: PhotoBank.downscale(img, maxSide: 1600))
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 1600) {
+                        makerPhoto = IdentifiedPhoto(image: img)
                     }
                     pick = nil
                 }
