@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 4
+          fetch-depth: 6
       - name: Confirm exact 0.6.93 candidate and prepare
         run: |
           git merge-base --is-ancestor "161ef3835692f2088b4868d13f600b0002a44f61" HEAD

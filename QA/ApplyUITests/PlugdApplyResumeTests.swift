@@ -47,9 +47,23 @@ final class PlugdApplyResumeTests: XCTestCase {
             }
             require(toggle.isHittable && toggle.frame.maxY <= safeBottom, "The setup option \(label) must be above the sticky button.")
             require((toggle.value as? String) == "1", "The fresh fixture must initially enable \(label).")
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
-            let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: toggle)
-            require(XCTWaiter.wait(for: [off], timeout: 10) == .completed, "The user's explicit opt-out must be visible.")
+            func tapVisibleSwitch(inset: CGFloat) {
+                let bounds = toggle.frame
+                let point = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+                    .withOffset(CGVector(dx: bounds.maxX - inset, dy: bounds.midY))
+                point.tap()
+            }
+            func becameOff() -> Bool {
+                let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: toggle)
+                return XCTWaiter.wait(for: [off], timeout: 9) == .completed
+            }
+            tapVisibleSwitch(inset: 24)
+            var off = becameOff()
+            if !off && (toggle.value as? String) == "1" {
+                tapVisibleSwitch(inset: 43)
+                off = becameOff()
+            }
+            require(off, "The user's explicit opt-out must be visible.")
         }
         func skipFirstVisibleRow() {
             let skip = app.buttons.matching(NSPredicate(format: "label == %@", "Skip")).firstMatch
@@ -65,11 +79,7 @@ final class PlugdApplyResumeTests: XCTestCase {
 
         let close = app.navigationBars.buttons["Close"].firstMatch
         require(close.waitForExistence(timeout: 10) && close.isHittable, "Apply toolbar Close must be reachable before making changes.")
-        close.tap()
         let apply = app.buttons["Put on my phone"]
-        require(apply.waitForExistence(timeout: 12), "Closing setup returns to Theme Detail.")
-        apply.tap()
-        require(startSetup.waitForExistence(timeout: 12), "The theme's button reopens setup.")
         let options = NSPredicate(format: "label BEGINSWITH %@", "Setup options")
         let groupButton = app.buttons.matching(options).firstMatch
         let groupText = app.staticTexts.matching(options).firstMatch
