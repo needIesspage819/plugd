@@ -159,6 +159,7 @@ jobs:
             shoot "$s" tokyoNeon
           done
           shoot clocks northPole 5
+          shoot live-activity tokyoNeon 5
           for t in northPole tokyoNeon brainrot citySnow skiLodge borealis sakuraNight milkyWay candyCane volcano koiPond cherryBlossom; do
             shoot preview-home "$t"
           done

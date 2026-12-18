@@ -366,3 +366,28 @@ struct AutomationGuide: View {
         .presentationDetents([.large])
     }
 }
+
+/// CI snapshot "live-activity": the Lock Screen card in each state, and every charge style.
+struct ChargeLiveGallery: View {
+    let theme: PlugdTheme
+    var body: some View {
+        let t = theme.forcedDark
+        let now = Date()
+        VStack(spacing: 12) {
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 0.64, rate: 0.011, charging: true, now: now))
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 1, rate: 0.011, charging: true, now: now))
+            ChargeLockFace(theme: t, state: ChargeMath.state(level: 0.64, rate: nil, charging: false, now: now))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                ForEach(ChargeStyle.allCases) { s in
+                    ChargeAnimation(style: s, theme: t, level: 0.64, compact: true)
+                        .frame(height: 62)
+                        .padding(4)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black))
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(ThemeArt(theme: t).blur(radius: 20).ignoresSafeArea())
+    }
+}
