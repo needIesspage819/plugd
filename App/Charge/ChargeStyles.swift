@@ -1116,7 +1116,9 @@ private struct VortexCharge: View {
                 light.stroke(trail, with: .color(cols[i % 3].opacity(0.9 * fade)), style: StrokeStyle(lineWidth: lw, lineCap: .round))
             }
             // Core.
-            let coreR: CGFloat = big * CGFloat((0.16 + 0.14 * lv) * (1 + 0.08 * sin(t * 3)))
+            let coreBase: Double = 0.16 + 0.14 * lv
+            let corePulse: Double = 1 + 0.08 * sin(t * 3)
+            let coreR: CGFloat = big * CGFloat(coreBase * corePulse)
             light.fill(Path(ellipseIn: CGRect(x: c.x - coreR * 2, y: c.y - coreR * 2, width: coreR * 4, height: coreR * 4)),
                        with: .radialGradient(Gradient(colors: [.white, theme.accent.opacity(0.7), theme.accent.opacity(0)]),
                                              center: c, startRadius: 0, endRadius: coreR * 2))
