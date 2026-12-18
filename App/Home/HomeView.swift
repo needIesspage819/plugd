@@ -33,6 +33,7 @@ struct HomeView: View {
     @State private var applyAll = false
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
+    @State private var createPage: Int? = 0
     @Namespace private var zoom
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -44,9 +45,9 @@ struct HomeView: View {
                     ScreenBackground(theme: t)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 34) {
-                            hero(t, top: geo.safeAreaInsets.top)
-                            VStack(alignment: .leading, spacing: 34) {
-                                statusStrip(t)
+                            // Fills the screen like an onboarding page, leaving the next header peeking.
+                            hero(t, top: geo.safeAreaInsets.top, screen: geo.size.height)
+                            VStack(alignment: .leading, spacing: 40) {
                                 VStack(alignment: .leading, spacing: 14) {
                                     SectionHeader(theme: t, title: "Create")
                                     createRow(t)
@@ -98,12 +99,17 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    /// The theme in use, full-bleed under the status bar, like the onboarding pages.
-    private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
+    /// The theme in use as a full-screen poster, paced like the onboarding pages:
+    /// slow-breathing art, one big name, one main button. A new theme slides in from the right.
+    private func hero(_ t: PlugdTheme, top: CGFloat, screen: CGFloat) -> some View {
+        let full: CGFloat = screen + top - 64
+        let height: CGFloat = max(full, 600)
         let still = reduceMotion
+        let page: Animation? = still ? nil : Animation.smooth(duration: 0.55)
         return ZStack(alignment: .bottomLeading) {
             ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
                 .animation(.smooth(duration: 0.6), value: t.id)
+                .breathing(!still && !Snapshot.isOn)
                 // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
                 // Reduce Motion: the art scrolls with the page, but still fills a pull-down.
                 .visualEffect { content, proxy in
@@ -112,43 +118,51 @@ struct HomeView: View {
                     let s: CGFloat = y > 0 ? 1 + y / 300 : 1
                     return content.offset(y: dy).scaleEffect(s, anchor: .top)
                 }
-            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
-                                   .init(color: .clear, location: 0.22),
-                                   .init(color: .clear, location: 0.42),
-                                   .init(color: .black.opacity(0.6), location: 0.86),
-                                   .init(color: t.c0, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: heroStops(t), startPoint: .top, endPoint: .bottom)
 
-            PhoneFrame(corner: 22) { HomeScreenMock(theme: t, showLabels: false) }
-                .frame(width: 122, height: 264)
-                .rotationEffect(.degrees(6))
-                .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, top + 86)
-                .padding(.trailing, 26)
+            ZStack {
+                PhoneFrame(corner: 24) { HomeScreenMock(theme: t, showLabels: false) }
+                    .frame(width: 136, height: 294)
+                    .rotationEffect(.degrees(6))
+                    .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
+                    .id(t.id)
+                    .transition(.posterPage)
+            }
+            .animation(page, value: t.id)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, top + 90)
+            .padding(.trailing, 26)
+            .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Kicker(text: "Now using")
-                    Text(t.name)
-                        .font(.system(size: 44, weight: .bold, design: t.fontDesign))
-                        .foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.6)
-                    Text(t.vibe).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 22) {
+                ZStack(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Kicker(text: "Now using")
+                        Text(t.name)
+                            .font(PosterType.display(t.fontDesign))
+                            .foregroundStyle(.white)
+                            .lineLimit(2).minimumScaleFactor(0.55)
+                        Text(t.vibe).font(PosterType.lede).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    }
+                    .id(t.id)
+                    .transition(.posterPage)
                 }
+                .animation(page, value: t.id)
                 .shadow(color: .black.opacity(0.35), radius: 12)
+                .accessibilityElement(children: .combine)
+                statusLine(t)
                 HStack(spacing: 10) {
                     Button { Haptics.tap(.medium); applyAll = true } label: {
                         Label("Put on my phone", systemImage: "wand.and.stars")
                     }
-                    .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark))
-                    Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 52) }
+                    .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark, big: true))
+                    Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 58) }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Random theme")
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 40)
+            .padding(.bottom, 34)
 
             HStack {
                 Image("PlugdLogo").resizable().frame(width: 40, height: 40)
@@ -165,9 +179,23 @@ struct HomeView: View {
             .padding(.top, top + 6)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(height: top + 560)
+        .frame(height: height)
         // Clip the sides and bottom only, so the stretch can reach above the top.
         .mask(Rectangle().padding(.top, -800))
+    }
+
+    /// Dark scrim behind the white text. Light themes fade from the art straight into the page,
+    /// so the scrim never mixes with a pale background into grey.
+    private func heroStops(_ t: PlugdTheme) -> [Gradient.Stop] {
+        let top: [Gradient.Stop] = [.init(color: .black.opacity(0.45), location: 0),
+                                    .init(color: .clear, location: 0.2),
+                                    .init(color: .clear, location: 0.42)]
+        if t.isDark {
+            return top + [.init(color: .black.opacity(0.65), location: 0.8), .init(color: t.c0, location: 1)]
+        }
+        return top + [.init(color: .black.opacity(0.6), location: 0.78),
+                      .init(color: .black.opacity(0.25), location: 0.93),
+                      .init(color: t.c0, location: 1)]
     }
 
     private var greeting: String {
@@ -177,28 +205,33 @@ struct HomeView: View {
 
     // MARK: Status
 
-    /// Battery and sideload days in one quiet strip.
-    private func statusStrip(_ t: PlugdTheme) -> some View {
+    /// Battery and sideload days as one quiet line on the poster, not a box.
+    private func statusLine(_ t: PlugdTheme) -> some View {
         let days = ProvisionInfo.daysLeft
         let warn = (days ?? 9) <= 1
-        return HStack(spacing: 0) {
+        let pct = "\(Int((battery.level * 100).rounded()))%"
+        let label = batteryLabel
+        let power = label == "Battery" ? pct : "\(pct) · \(label)"
+        let sign = days.map { warn ? "Re-sign now" : "\(max($0, 0))d to re-sign" } ?? "No expiry"
+        let signTint: Color = warn ? Color.orange : Color.white.opacity(0.8)
+        return HStack(spacing: 18) {
             Button { Haptics.tap(); app.tab = .charge } label: {
-                statusCell(t, symbol: battery.isCharging ? "bolt.fill" : "battery.75", tint: t.accent,
-                           value: "\(Int((battery.level * 100).rounded()))%",
-                           label: batteryLabel)
+                Label(power, systemImage: battery.isCharging ? "bolt.fill" : "battery.75").hitTarget()
             }
             .buttonStyle(PressStyle())
-            Rectangle().fill(t.ink.opacity(0.1)).frame(width: 1, height: 44)
-            statusCell(t, symbol: "signature", tint: warn ? .orange : t.accent,
-                       value: days.map { "\(max($0, 0))d" } ?? "OK",
-                       label: days == nil ? "No expiry" : warn ? "Re-sign now" : "to re-sign")
-                .accessibilityElement(children: .combine)
+            .accessibilityLabel("Battery \(power)")
+            Label(sign, systemImage: "signature").foregroundStyle(signTint)
         }
-        .card(t, padding: 18, radius: 26)
+        .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
+        .foregroundStyle(Color.white.opacity(0.8))
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.vertical, -10) // keep the line tight; the battery tap area stays 44pt
     }
 
     private var batteryLabel: String {
-        // Short form ("Full 1h 20m") so wide theme fonts still fit half the strip.
+        // Short form ("Full 1h 20m") so wide theme fonts still fit the line.
         if let m = battery.minutesToFull {
             let mins = Int(m.rounded())
             return mins < 60 ? "Full in \(mins)m" : "Full \(mins / 60)h \(mins % 60)m"
@@ -206,44 +239,39 @@ struct HomeView: View {
         return battery.isFull ? "Full" : "Battery"
     }
 
-    private func statusCell(_ t: PlugdTheme, symbol: String, tint: Color, value: String, label: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(tint.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value).font(.system(size: 24, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink).monospacedDigit()
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(t.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
-    }
-
     // MARK: Create
 
-    /// Big photo cards for the making tools.
+    /// The making tools as full-width posters you page through, with onboarding's dots under them.
     private func createRow(_ t: PlugdTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                createCard(t, "Object Studio", symbol: "person.crop.rectangle.stack.fill", object: t, art: t) { studio = true }
-                createCard(t, "Mix themes", symbol: "square.stack.3d.up.fill", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
-                PhotosPicker(selection: $setPick, matching: .images) {
-                    createFace(t, "Photo icons", symbol: "photo.fill", object: nil, art: t)
+        VStack(spacing: 16) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    createCard(t, "Object Studio", symbol: "person.crop.rectangle.stack.fill", object: t, art: t) { studio = true }
+                        .id(0)
+                    createCard(t, "Mix themes", symbol: "square.stack.3d.up.fill", object: ThemeLibrary.theme(id: "goldRush"), art: ThemeLibrary.theme(id: "tokyoNeon")) { mixer = true }
+                        .id(1)
+                    PhotosPicker(selection: $setPick, matching: .images) {
+                        createFace(t, "Photo icons", symbol: "photo.fill", object: nil, art: t)
+                    }
+                    .buttonStyle(PressStyle())
+                    .containerRelativeFrame(.horizontal)
+                    .id(2)
+                    createCard(t, "Theme from anything", symbol: "wand.and.stars", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                        .id(3)
                 }
-                .buttonStyle(PressStyle())
-                createCard(t, "Theme from anything", symbol: "wand.and.stars", object: nil, art: ThemeLibrary.theme(id: "northPole")) { photoMaker = true }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $createPage)
+            .scrollClipDisabled()
+            PageDots(count: 4, index: createPage ?? 0, color: t.ink)
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
     }
 
     private func createCard(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme, action: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); action() } label: { createFace(t, title, symbol: symbol, object: object, art: art) }
             .buttonStyle(PressStyle())
+            .containerRelativeFrame(.horizontal)
     }
 
     private func createFace(_ t: PlugdTheme, _ title: String, symbol: String, object: PlugdTheme?, art: PlugdTheme) -> some View {
@@ -251,32 +279,34 @@ struct HomeView: View {
             ThemeArt(theme: art, variant: 0)
             if let object, let o = Cutouts.trimmed(object, object.id == "heroSplash" ? 3 : 1) {
                 Image(uiImage: o).resizable().scaledToFit()
-                    .frame(width: 150, height: 140)
-                    .shadow(color: .black.opacity(0.5), radius: 14, y: 10)
+                    .frame(width: 210, height: 190)
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 22)
+                    .padding(.top, 28)
             } else if object == nil, title == "Photo icons" {
-                HStack(spacing: 10) {
+                HStack(spacing: 14) {
                     ForEach(Array(icons.selectedApps.prefix(3))) { a in
-                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                        IconMakerFace(look: .logo, photo: art.widgetPhoto(0) ?? UIImage(), cutout: nil, app: a, theme: art, side: 70)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 48)
+                .padding(.top, 64)
             }
             LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-            HStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .bold))
-                Text(title).font(.system(size: 18, weight: .bold, design: t.fontDesign)).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .bold))
+                Text(title).font(PosterType.card(t.fontDesign)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.system(size: 16, weight: .heavy)).opacity(0.8)
             }
             .foregroundStyle(.white)
-            .padding(16)
+            .padding(22)
         }
-        .frame(width: 210, height: 270)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .frame(maxWidth: .infinity)
+        .frame(height: 320)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
 
     /// What's in season right now, by month.
@@ -306,10 +336,10 @@ struct HomeView: View {
                         ZStack(alignment: .bottomLeading) {
                             LiveSceneView(scene: th.liveScene, theme: th, fps: 15)
                             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                            Text(th.name).font(.system(size: 17, weight: .bold, design: th.fontDesign)).foregroundStyle(.white)
-                                .lineLimit(2).padding(14)
+                            Text(th.name).font(.system(size: 19, weight: .bold, design: th.fontDesign)).foregroundStyle(.white)
+                                .lineLimit(2).padding(16)
                         }
-                        .frame(width: 150, height: 250)
+                        .frame(width: 176, height: 300)
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
@@ -343,7 +373,7 @@ struct HomeView: View {
                                 ThemeArt(theme: f).frame(width: 110, height: 190)
                                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                        .strokeBorder(f.id == app.themeID ? t.accent : Color.white.opacity(0.1), lineWidth: f.id == app.themeID ? 3 : 1))
+                                        .strokeBorder(t.accent, lineWidth: f.id == app.themeID ? 3 : 0))
                                 Text(f.name).font(.system(size: 14, weight: .semibold, design: t.fontDesign)).foregroundStyle(t.ink).lineLimit(1).frame(width: 110)
                             }
                             .animation(Animation.select(reduceMotion), value: app.themeID)
