@@ -28,10 +28,13 @@ def lum(c): return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 def sat(c): return 0 if max(c) == 0 else (max(c) - min(c)) / max(c)
 
 
+XMAS_FROST = {'northPole', 'silentNight', 'skiLodge'}
+
+
 def card_colour(t):
     """The theme's richest mid colour (Christmas red, koi orange...), or its darkest colour lifted a little."""
     cols = [hx(h) for h in COL.get(t, {}).get('pal', []) + [COL.get(t, {}).get('acc', '8A2A2A')]]
-    mids = sorted([c for c in cols if 35 < lum(c) < 170 and sat(c) > 0.35], key=sat, reverse=True)
+    mids = sorted([c for c in cols if 40 < lum(c) < 170 and sat(c) > 0.35], key=sat, reverse=True)
     if mids: c = mids[0]
     else:
         c = min(cols, key=lum); k = 62 / max(lum(c), 4); c = tuple(min(255, v * k) for v in c)
@@ -45,6 +48,7 @@ def board(t):
     seed = sum(map(ord, t)); f = FINISH.get(t, 'white')
     frame = {'lights': (150, 28, 34), 'frost': (150, 28, 34), 'rose': (236, 206, 206), 'neon': (30, 30, 38),
              'slime': (30, 30, 38), 'gold': (96, 28, 30), 'chrome': (60, 62, 70)}.get(f)
+    if f == 'frost' and t not in XMAS_FROST: frame = (178, 196, 212)  # ice themes get frosted silver, not Christmas red
     out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), 22, fill=255)
     card = card_colour(t)
