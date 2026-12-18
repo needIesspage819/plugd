@@ -183,6 +183,7 @@ jobs:
           shoot photo-maker tokyoNeon 8
           shoot theme-mixer northPole 5
           shoot apply-all tokyoNeon 6
+          shoot apply-progress tokyoNeon 5
           shoot automations tokyoNeon
           for t in tokyoNeon northPole cherryBlossom; do
             for p in 1 2 3 4 5 6 7 8 9 10 lock; do

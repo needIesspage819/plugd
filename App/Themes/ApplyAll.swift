@@ -1,7 +1,93 @@
 import SwiftUI
+import Photos
+import UIKit
 
-/// One tap puts a whole theme on the phone: sets it in Plugd, saves the wallpaper,
-/// and opens the icon installer. Lists the exact Apple prompts that follow.
+/// The steps of putting a theme on the phone, in the order the user meets them.
+enum ApplyStep: String, CaseIterable, Codable {
+    case theme, photos, icons, wallpaper, widgets
+}
+
+/// Where one step stands. The text says what happened, or what to tap in iOS and why.
+enum StepState: Codable, Equatable {
+    case waiting
+    case working(String)
+    case done(String)
+    case needsYou(String)
+    case skipped(String)
+    case failed(String)
+
+    var finished: Bool {
+        switch self {
+        case .done, .skipped: return true
+        default: return false
+        }
+    }
+
+    var isWorking: Bool {
+        if case .working = self { return true }
+        return false
+    }
+
+    var isNeedsYou: Bool {
+        if case .needsYou = self { return true }
+        return false
+    }
+
+    var isFailed: Bool {
+        if case .failed = self { return true }
+        return false
+    }
+
+    var text: String? {
+        switch self {
+        case .waiting: return nil
+        case .working(let s), .done(let s), .needsYou(let s), .skipped(let s), .failed(let s): return s
+        }
+    }
+}
+
+/// Saved after every change, so leaving for Safari, Settings or Shortcuts (even if iOS closes Plugd)
+/// picks up at the same step. App-only state, so plain UserDefaults (widgets never read it).
+struct ApplyProgress: Codable, Equatable {
+    var themeID: String
+    var states: [String: StepState] = [:]
+    var installerOpened = false
+    var widgetGuideSeen = false
+    var updated = Date()
+
+    static let key = "plugd.apply.progress"
+
+    subscript(_ step: ApplyStep) -> StepState {
+        get { states[step.rawValue] ?? .waiting }
+        set { states[step.rawValue] = newValue }
+    }
+
+    var started: Bool { !states.isEmpty }
+    var allFinished: Bool { ApplyStep.allCases.allSatisfy { self[$0].finished } }
+    var busy: Bool { ApplyStep.allCases.contains { self[$0].isWorking } }
+
+    func save() {
+        var copy = self
+        copy.updated = Date()
+        if let data = try? JSONEncoder().encode(copy) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+
+    /// An unfinished setup of this theme from the last 3 days, or nil.
+    static func resume(_ themeID: String) -> ApplyProgress? {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              var saved = try? JSONDecoder().decode(ApplyProgress.self, from: data),
+              saved.themeID == themeID, saved.started, !saved.allFinished,
+              Date().timeIntervalSince(saved.updated) < 3 * 86_400 else { return nil }
+        // Plugd was closed mid-step: say so instead of spinning forever.
+        for s in ApplyStep.allCases where saved[s].isWorking {
+            saved[s] = .failed("Stopped when Plugd closed. Tap Try again.")
+        }
+        return saved
+    }
+}
+
+/// One tap does Plugd's part (theme, charging screen, Photos, icon installer), then each step Apple
+/// keeps for the user is shown with what to tap and why. Progress survives leaving the app.
 struct ApplyAllSheet: View {
     @EnvironmentObject var app: AppState
     @ObservedObject var store = IconStore.shared
@@ -10,100 +96,56 @@ struct ApplyAllSheet: View {
     @Environment(\.scenePhase) private var phase
     let theme: PlugdTheme
 
+    @State private var flow: ApplyProgress
+    @State private var resumed: Bool
     @State private var includeLive = true
     @State private var photoIcons = true
     @State private var objectLock = true
-    @State private var stage = 0          // 0 ready, 1 working, 2 done
-    @State private var progress = 0.0
-    @State private var note = ""
-    @State private var error: String?
-    @State private var guide: Guide?
     @State private var autoWall = AutoSetup.shortcutReady
-    @State private var waitingForWall = false
-    @State private var installerOpened = false
-    @State private var away = false            // left the app (Shortcuts or Safari) since the last step
-    @State private var widgetsShown = false
+    @State private var liveProgress = 0.0
+    @State private var guide: Guide?
+    @State private var away = false
 
     enum Guide: String, Identifiable { case wallpaper, icons, widgets, automations; var id: String { rawValue } }
 
+    init(theme: PlugdTheme) {
+        self.theme = theme
+        let saved: ApplyProgress? = Snapshot.screen == "apply-progress" ? Self.demo(theme) : ApplyProgress.resume(theme.id)
+        _flow = State(initialValue: saved ?? ApplyProgress(themeID: theme.id))
+        _resumed = State(initialValue: saved != nil)
+    }
+
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
+    /// First step that still needs something.
+    private var next: ApplyStep? { ApplyStep.allCases.first { !flow[$0].finished } }
 
     var body: some View {
         let t = theme
         NavigationStack {
             ZStack {
                 t.c0.ignoresSafeArea()
-                ThemeArt(theme: theme).opacity(0.25).blur(radius: 50).ignoresSafeArea()
+                ThemeArt(theme: t).opacity(0.25).blur(radius: 50).ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text("Put \(theme.name) on your phone").font(.system(size: 26, weight: .bold, design: t.fontDesign))
-                        Text("One tap does the work. Apple then asks you to confirm the icons, that part takes about 20 seconds.")
-                            .font(.subheadline).foregroundStyle(theme.ink.opacity(0.7))
-
-                        VStack(alignment: .leading, spacing: 12) {
-                            row(done: stage > 0, "Theme set in Plugd", "Charging screen, widgets and app colors.")
-                            row(done: stage == 2, autoWall ? "Wallpaper set by your shortcut" : "Wallpaper saved to Photos",
-                                autoWall ? "Home and Lock Screen, no taps." : (hasObject ? "Plus the floating object Lock Screen and a Live Photo if on." : "Plus a Live Photo version if on."))
-                            row(done: installerOpened, "\(apps.count) icons ready to install", "Opens Apple's installer in Safari.")
-                            row(done: widgetsShown, "Widgets", "When you're back, the 30-second guide opens. Apple only lets you place widgets by hand.")
-                        }
-                        .padding(16)
-                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
-
-                        Toggle(isOn: $autoWall) {
-                            Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays")
-                        }
-                        .tint(t.accent)
-                        .onChange(of: autoWall) { _, v in if v && !AutoSetup.shortcutReady { guide = .wallpaper; autoWall = false } }
-                        Toggle(isOn: $includeLive) {
-                            Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto")
-                        }
-                        .tint(t.accent)
-                        if hasObject {
-                            Toggle(isOn: $objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
-                                .tint(t.accent)
-                        }
-                        if IconPack.hasPhotos(theme) {
-                            Toggle(isOn: $photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
-                                .tint(t.accent)
-                        }
-
-                        if stage == 1 {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ProgressView(value: progress).tint(t.accent)
-                                Text(note).font(.footnote).foregroundStyle(theme.ink.opacity(0.75))
-                            }
-                        }
-                        if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-
-                        Button { run() } label: {
-                            Label(stage == 2 ? "Open installer again" : "Do it all", systemImage: "wand.and.stars")
-                        }
-                        .buttonStyle(PrimaryButtonStyle(theme: t))
-                        .disabled(stage == 1)
-
-                        HStack(spacing: 10) {
-                            guideButton("Auto wallpaper", "wand.and.rays", .wallpaper, t)
-                            guideButton("No-prompt icons", "app.badge.checkmark", .icons, t)
-                            guideButton("Widgets", "square.grid.2x2", .widgets, t)
-                        }
-
-                        automationsCard(t)
-
-                        if !store.missingApps.isEmpty {
-                            Text("Skipped \(store.missingApps.count) apps that aren't on this phone: \(store.missingApps.prefix(4).map { $0.name }.joined(separator: ", "))\(store.missingApps.count > 4 ? "…" : "").")
-                                .font(.footnote).foregroundStyle(theme.ink.opacity(0.6))
-                        }
-
-                        promptsCard(t)
+                        header(t)
+                        stepsCard(t)
+                        if !flow.started { options(t) }
+                        if flow.allFinished { automationsCard(t) }
+                        Text("Remove Plugd icons any time: Settings > General > VPN & Device Management.")
+                            .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
-                    .foregroundStyle(theme.ink)
+                    .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
-            .sheet(item: $guide, onDismiss: { autoWall = AutoSetup.shortcutReady }) { g in
+            .safeAreaInset(edge: .bottom) { primary(t) }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !flow.allFinished { Button("Close") { dismiss() } }
+                }
+            }
+            .sheet(item: $guide, onDismiss: { guideClosed() }) { g in
                 switch g {
                 case .wallpaper: WallpaperShortcutSheet(theme: theme)
                 case .icons: ShortcutIconsSheet(theme: theme)
@@ -114,173 +156,445 @@ struct ApplyAllSheet: View {
         }
         .preferredColorScheme(theme.scheme)
         .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
-            guard waitingForWall else { return }
+            guard flow[.wallpaper].isWorking else { return }
             switch AutoSetup.callback(n.object as? URL) {
             case .ok:
-                waitingForWall = false
-                note = "Wallpaper set. Opening icon installer…"
-                openInstaller()
+                mark(.wallpaper, .done("Set on your Home and Lock Screen by your shortcut."))
+                if !flow.installerOpened { openInstaller() }
             case .error:
                 AutoSetup.shortcutReady = false
-                autoWall = false
-                wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Saved the wallpaper to Photos instead.")
+                wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Check its name in Shortcuts.")
             case .cancel:
-                wallFallback("The shortcut was stopped. Saved the wallpaper to Photos instead.")
+                wallFallback("The shortcut was stopped.")
             }
         }
-        .onChange(of: phase) { _, p in
-            if p == .background { away = true }
-            guard p == .active, away else { return }
+        .onChange(of: phase) { _, ph in
+            if ph == .background { away = true }
+            guard ph == .active, away else { return }
             away = false
-            if waitingForWall {
-                // No callback came (shortcut edited, Shortcuts closed by hand): don't leave the flow stuck.
+            if flow[.wallpaper].isWorking {
+                // Back with no word from Shortcuts (edited, or closed by hand): don't hang on a spinner.
                 Task {
                     try? await Task.sleep(for: .seconds(2))
-                    guard waitingForWall else { return }
-                    waitingForWall = false
-                    note = "Back from Shortcuts. Opening icon installer…"
-                    openInstaller()
+                    if flow[.wallpaper].isWorking { wallFallback("No word back from Shortcuts.") }
                 }
-            } else if installerOpened && !widgetsShown && guide == nil {
-                widgetsShown = true
-                note = "Icons done? Last step: widgets."
-                guide = .widgets
+            }
+            // Back from Settings after turning on Photos: try again by itself.
+            if flow[.photos].isNeedsYou { Task { await savePhotos() } }
+        }
+    }
+
+    // MARK: - Pieces
+
+    private func header(_ t: PlugdTheme) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(flow.allFinished ? "\(theme.name) is on your phone" : "Put \(theme.name) on your phone")
+                .font(.system(size: 26, weight: .bold, design: t.fontDesign))
+            Text(subtitle).font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var subtitle: String {
+        if flow.allFinished { return "All set. Change any part later from the Icons, Walls and Charge tabs." }
+        if resumed { return "Picking up where you left off. Progress is saved, so leave Plugd whenever Apple needs you." }
+        if flow.started { return "Plugd does what it can. Steps marked Needs you are ones Apple only lets you do." }
+        return "One tap does Plugd's part. Then Apple asks you to confirm a few things, about a minute in all."
+    }
+
+    private func stepsCard(_ t: PlugdTheme) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(ApplyStep.allCases, id: \.self) { s in
+                stepRow(s, t)
+                if s != .widgets {
+                    Rectangle().fill(t.ink.opacity(0.08)).frame(height: 1).padding(.leading, 40)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(t.ink.opacity(0.07)))
+    }
+
+    private func stepRow(_ s: ApplyStep, _ t: PlugdTheme) -> some View {
+        let st = flow[s]
+        let showBar = s == .photos && st.isWorking && includeLive
+        return HStack(alignment: .top, spacing: 12) {
+            statusIcon(st, t)
+                .frame(width: 28, height: 28)
+                .accessibilityLabel(badge(st))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(title(s)).font(.system(size: 15, weight: .semibold))
+                    Spacer(minLength: 0)
+                    Text(badge(st)).font(.caption.weight(.semibold)).foregroundStyle(badgeColor(st, t))
+                }
+                Text(st.text ?? waitingText(s))
+                    .font(.footnote).foregroundStyle(t.ink.opacity(0.65))
+                    .fixedSize(horizontal: false, vertical: true)
+                if showBar { ProgressView(value: liveProgress).tint(t.accent) }
+                extras(s, st, t)
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private func statusIcon(_ st: StepState, _ t: PlugdTheme) -> some View {
+        switch st {
+        case .waiting: Image(systemName: "circle").font(.system(size: 22)).foregroundStyle(t.ink.opacity(0.3))
+        case .working: ProgressView().tint(t.accent)
+        case .done: Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(t.accent)
+        case .needsYou: Image(systemName: "hand.tap.fill").font(.system(size: 19)).foregroundStyle(Color.orange)
+        case .skipped: Image(systemName: "minus.circle").font(.system(size: 22)).foregroundStyle(t.ink.opacity(0.4))
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 19)).foregroundStyle(Color.red)
+        }
+    }
+
+    private func badge(_ st: StepState) -> String {
+        switch st {
+        case .waiting: return "To do"
+        case .working: return "Working"
+        case .done: return "Done"
+        case .needsYou: return "Needs you"
+        case .skipped: return "Skipped"
+        case .failed: return "Didn't work"
+        }
+    }
+
+    private func badgeColor(_ st: StepState, _ t: PlugdTheme) -> Color {
+        switch st {
+        case .done: return t.accent
+        case .needsYou: return .orange
+        case .failed: return .red
+        default: return t.ink.opacity(0.5)
+        }
+    }
+
+    private func title(_ s: ApplyStep) -> String {
+        switch s {
+        case .theme: return "Theme and charging screen"
+        case .photos: return "Pictures to Photos"
+        case .icons: return "\(apps.count) icons"
+        case .wallpaper: return "Wallpaper"
+        case .widgets: return "Widgets"
+        }
+    }
+
+    private func waitingText(_ s: ApplyStep) -> String {
+        switch s {
+        case .theme:
+            return "Charging screen (\(theme.chargeStyle.label)), widgets and app colors."
+        case .photos:
+            var parts: [String] = autoWall ? [] : ["the wallpaper"]
+            if objectLock && hasObject { parts.append("the floating object Lock Screen") }
+            if includeLive { parts.append("a live Lock Screen") }
+            if parts.isEmpty { return "Nothing to save, your shortcut sets the wallpaper." }
+            return "Saves \(Self.list(parts)) so you can pick them."
+        case .icons:
+            return "Apple only adds many icons at once through a profile, so Safari opens and asks you to confirm."
+        case .wallpaper:
+            if autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
+            return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
+        case .widgets:
+            return "Apple only lets you place widgets by hand. About 30 seconds."
+        }
+    }
+
+    /// Small secondary actions under a step. The main next step is always the big button at the bottom.
+    @ViewBuilder private func extras(_ s: ApplyStep, _ st: StepState, _ t: PlugdTheme) -> some View {
+        if s == .icons && !store.missingApps.isEmpty && !st.finished {
+            Text("Left out \(store.missingApps.count) apps that aren't on this phone.")
+                .font(.caption).foregroundStyle(t.ink.opacity(0.5))
+        }
+        if s != .theme && (st.isNeedsYou || st.isFailed) {
+            HStack(spacing: 16) {
+                if s == .icons && flow.installerOpened { link("Open installer again", t) { openInstaller() } }
+                if s == .icons && !flow.installerOpened { link("No-prompt icons instead", t) { openGuide(.icons) } }
+                if s == .wallpaper && !autoWall { link("Set it for me next time", t) { openGuide(.wallpaper) } }
+                if s == .widgets && flow.widgetGuideSeen { link("Show me again", t) { openGuide(.widgets) } }
+                if s == .photos && st.isNeedsYou { link("Try again", t) { Task { await savePhotos() } } }
+                link("Skip", t) { skip(s) }
             }
         }
     }
 
-    /// The shortcut didn't set the wallpaper: save it to Photos and carry on to the icons.
-    private func wallFallback(_ message: String) {
-        waitingForWall = false
-        _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
-        error = message
-        note = "Opening icon installer…"
-        openInstaller()
+    private func link(_ label: String, _ t: PlugdTheme, _ action: @escaping () -> Void) -> some View {
+        Button(label) { Haptics.tap(); action() }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(t.accent)
+            .buttonStyle(.plain)
+            .padding(.vertical, 4)
+    }
+
+    private func options(_ t: PlugdTheme) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $autoWall) { Label("Set the wallpaper for me (Shortcuts)", systemImage: "wand.and.rays") }
+                .onChange(of: autoWall) { _, v in if v && !AutoSetup.shortcutReady { guide = .wallpaper; autoWall = false } }
+            Toggle(isOn: $includeLive) { Label("Also save a live Lock Screen (\(theme.liveScene.label))", systemImage: "livephoto") }
+            if hasObject {
+                Toggle(isOn: $objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
+            }
+            if IconPack.hasPhotos(theme) {
+                Toggle(isOn: $photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
+            }
+        }
+        .tint(t.accent)
     }
 
     private func automationsCard(_ t: PlugdTheme) -> some View {
         let done = AutomationsSheet.items.filter { $0.track.lastSeen != nil }.count
-        return Button { guide = .automations } label: {
+        return Button { openGuide(.automations) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "bolt.badge.automatic.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(t.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Automations").font(.system(size: 15, weight: .semibold))
+                    Text("Extra: automations").font(.system(size: 15, weight: .semibold))
                     Text("\(done) of \(AutomationsSheet.items.count) running: charger swap, theme of the day, Focus.")
-                        .font(.footnote).foregroundStyle(theme.ink.opacity(0.6)).multilineTextAlignment(.leading)
+                        .font(.footnote).foregroundStyle(t.ink.opacity(0.6)).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(theme.ink.opacity(0.5))
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(t.ink.opacity(0.5))
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(t.ink.opacity(0.07)))
         }
         .buttonStyle(PressStyle())
     }
 
-    private func guideButton(_ title: String, _ symbol: String, _ g: Guide, _ t: PlugdTheme) -> some View {
-        Button { guide = g } label: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
-                Text(title).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.ink.opacity(0.09)))
-        }
-        .buttonStyle(PressStyle())
+    // MARK: - The one next step
+
+    private struct NextAction {
+        let title: String
+        let symbol: String
+        let run: () -> Void
     }
 
-    private func row(done: Bool, _ title: String, _ sub: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 20)).foregroundStyle(done ? theme.accent : theme.ink.opacity(0.4))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 15, weight: .semibold))
-                Text(sub).font(.footnote).foregroundStyle(theme.ink.opacity(0.6))
+    private var nextAction: NextAction {
+        if !flow.started { return NextAction(title: "Do it all", symbol: "wand.and.stars", run: { run() }) }
+        if flow.busy { return NextAction(title: "Working…", symbol: "hourglass", run: {}) }
+        guard let s = next else { return NextAction(title: "Done", symbol: "checkmark", run: { dismiss() }) }
+        if flow[s].isFailed { return NextAction(title: "Try again", symbol: "arrow.clockwise", run: { retry(s) }) }
+        switch s {
+        case .theme:
+            return NextAction(title: "Try again", symbol: "arrow.clockwise", run: { run() })
+        case .photos:
+            return NextAction(title: "Open Settings", symbol: "gear", run: { openSettings() })
+        case .icons:
+            if flow.installerOpened {
+                return NextAction(title: "My icons are on", symbol: "checkmark.circle", run: {
+                    mark(.icons, .done("\(apps.count) icons on your Home Screen."))
+                })
             }
+            return NextAction(title: "Install icons", symbol: "square.grid.2x2", run: { openInstaller() })
+        case .wallpaper:
+            return NextAction(title: "My wallpaper is on", symbol: "checkmark.circle", run: {
+                mark(.wallpaper, .done("Wallpaper set."))
+            })
+        case .widgets:
+            if flow.widgetGuideSeen {
+                return NextAction(title: "Widgets added", symbol: "checkmark.circle", run: {
+                    mark(.widgets, .done("Widgets added."))
+                    Haptics.success()
+                })
+            }
+            return NextAction(title: "Show me how to add widgets", symbol: "square.grid.2x2", run: { openGuide(.widgets) })
         }
     }
 
-    private func promptsCard(_ t: PlugdTheme) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("What Apple will show you").font(.headline)
-            prompt(1, "Safari: \"This website is trying to download a configuration profile.\"", "Tap Allow, then Close.")
-            prompt(2, "Open Settings. Tap \"Profile Downloaded\" at the top.", "Tap Install, enter your passcode, tap Install again.")
-            prompt(3, "Tap Done.", "Your new icons are on the Home Screen.")
-            prompt(4, "Wallpaper: hold the Lock Screen, tap + then Photos.", "Pick a Plugd picture, tap Add. For the high object one, tap ... and turn on Depth Effect so it floats over the clock.")
-            prompt(5, "Widgets: hold the Home Screen, tap Edit, then Add Widget.",
-                   "Search Plugd. To match the preview, add: \(HomeLayout.pick(for: t).widgetNames.joined(separator: ", ")). Then hold each one, tap Edit Widget and pick this theme.")
-            Text("Remove all icons at once any time: Settings > General > VPN & Device Management.")
-                .font(.caption).foregroundStyle(theme.ink.opacity(0.55))
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.ink.opacity(0.07)))
+    private func primary(_ t: PlugdTheme) -> some View {
+        let a = nextAction
+        let fade: Color = t.c0
+        return Button { Haptics.tap(.medium); a.run() } label: { Label(a.title, systemImage: a.symbol) }
+            .buttonStyle(PrimaryButtonStyle(theme: t, big: true))
+            .disabled(flow.busy)
+            .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
+            .background(LinearGradient(colors: [fade.opacity(0), fade], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
 
-    private func prompt(_ n: Int, _ title: String, _ action: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(n)").font(.system(size: 13, weight: .bold)).frame(width: 24, height: 24)
-                .background(Circle().fill(theme.accent)).foregroundStyle(theme.onAccent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text(action).font(.footnote).foregroundStyle(theme.ink.opacity(0.65))
-            }
+    // MARK: - Work
+
+    private func mark(_ s: ApplyStep, _ st: StepState) {
+        flow[s] = st
+        flow.save()
+    }
+
+    private func skip(_ s: ApplyStep) {
+        let why: String
+        switch s {
+        case .theme: why = "Skipped."
+        case .photos: why = "Skipped. Save wallpapers any time from the Walls tab."
+        case .icons: why = "Skipped. Install icons any time from the Icons tab."
+        case .wallpaper: why = "Skipped. Your old wallpaper stays."
+        case .widgets: why = "Skipped. The widget guide is in the Icons tab too."
         }
+        mark(s, .skipped(why))
     }
 
     private func run() {
-        error = nil
-        if stage == 2 { openInstaller(); return }
-        stage = 1; progress = 0.05; note = "Setting theme…"
-        Haptics.tap(.medium)
+        guard !flow.busy else { return }
+        resumed = false
         app.apply(theme)
         if photoIcons, IconPack.hasPhotos(theme) { store.saved.style = .photo }
-        if store.selectedApps.isEmpty { for a in apps { store.toggle(a.id) } }
+        if store.selectedApps.isEmpty { store.setPicked(apps.map(\.id), true) }
         AutoSetup.target(theme)
+        mark(.theme, .done("Charging screen (\(theme.chargeStyle.label)), widgets and app colors are now \(theme.name)."))
+        mark(.widgets, .needsYou(Self.widgetsHow(theme)))
+        if !autoWall { mark(.wallpaper, .needsYou(Self.wallHow(object: objectLock && hasObject))) }
         Task {
-            note = "Saving wallpaper…"
-            if !autoWall { _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
-            if objectLock, hasObject {
-                note = "Saving floating object Lock Screen…"
-                _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
-                _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectDepth))
+            await savePhotos()
+            if autoWall { runShortcut() } else { openInstaller() }
+        }
+    }
+
+    private func retry(_ s: ApplyStep) {
+        switch s {
+        case .theme: run()
+        case .photos: Task { await savePhotos() }
+        case .icons: openInstaller()
+        case .wallpaper:
+            if autoWall && AutoSetup.shortcutReady { runShortcut() }
+            else { mark(.wallpaper, .needsYou(Self.wallHow(object: objectLock && hasObject))) }
+        case .widgets: mark(.widgets, .needsYou(Self.widgetsHow(theme)))
+        }
+    }
+
+    /// Asks for Photos access first, so a denied permission shows up instead of failing silently.
+    private func photosAllowed() async -> Bool {
+        var s = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        if s == .notDetermined { s = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
+        return s == .authorized || s == .limited
+    }
+
+    private func savePhotos() async {
+        guard !flow[.photos].isWorking else { return }
+        let still = !autoWall
+        let object = objectLock && hasObject
+        guard still || object || includeLive else {
+            mark(.photos, .skipped("Nothing to save, your shortcut sets the wallpaper."))
+            return
+        }
+        mark(.photos, .working("Checking Photos access…"))
+        let allowed = await photosAllowed()
+        guard allowed else {
+            mark(.photos, .needsYou("Plugd can't add to Photos. Tap Open Settings, then Photos, pick Add Photos Only, and come back."))
+            return
+        }
+        var saved: [String] = []
+        if still {
+            mark(.photos, .working("Saving wallpaper…"))
+            if WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) { saved.append("the wallpaper") }
+        }
+        if object {
+            mark(.photos, .working("Saving floating object Lock Screen…"))
+            let a = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectLock))
+            let b = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: ThemeArt.objectDepth))
+            if a || b { saved.append("the floating object Lock Screen") }
+        }
+        var liveError: String? = nil
+        if includeLive {
+            mark(.photos, .working("Making live Lock Screen…"))
+            liveProgress = 0
+            do {
+                try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto, object: object) { v in liveProgress = v }
+                saved.append("a live Lock Screen")
+            } catch {
+                liveError = error.localizedDescription
             }
-            progress = 0.2
-            if includeLive {
-                note = "Making live Lock Screen…"
-                do {
-                    try await LiveExporter.export(theme.liveScene, theme: theme, kind: .livePhoto, object: objectLock && hasObject) { p in progress = 0.2 + p * 0.7 }
-                } catch { self.error = error.localizedDescription }
-            }
-            progress = 1
-            stage = 2
-            Haptics.success()
-            if autoWall {
-                // The shortcut sets the wallpaper, brings you back, then the icon installer opens.
-                note = "Setting wallpaper…"
-                waitingForWall = true
-                openURL(AutoSetup.runURL) { opened in
-                    if !opened { wallFallback("Couldn't open Shortcuts. Saved the wallpaper to Photos instead.") }
-                }
-            } else {
-                note = "Opening icon installer…"
-                openInstaller()
-            }
+        }
+        if saved.isEmpty {
+            mark(.photos, .failed(liveError ?? "Couldn't make the pictures."))
+        } else if let liveError {
+            mark(.photos, .done("Saved \(Self.list(saved)) to Photos. The live one didn't work: \(liveError)"))
+        } else {
+            mark(.photos, .done("Saved \(Self.list(saved)) to Photos."))
+        }
+    }
+
+    private func runShortcut() {
+        mark(.wallpaper, .working("Running your \"\(AutoSetup.shortcutName)\" shortcut…"))
+        openURL(AutoSetup.runURL) { opened in
+            if !opened { wallFallback("Couldn't open Shortcuts.") }
+        }
+    }
+
+    /// The shortcut didn't set the wallpaper: save it to Photos, hand that step to the user, carry on to the icons.
+    private func wallFallback(_ why: String) {
+        mark(.wallpaper, .working("Saving the wallpaper to Photos instead…"))
+        Task {
+            let allowed = await photosAllowed()
+            var ok = false
+            if allowed { ok = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0)) }
+            let saved = ok ? " The wallpaper is in Photos instead." : ""
+            mark(.wallpaper, .needsYou(why + saved + " " + Self.wallHow(object: objectLock && hasObject)))
+            if !flow.installerOpened { openInstaller() }
         }
     }
 
     private func openInstaller() {
-        if ProfileServer.isSimulator { error = ProfileServer.simulatorNote; return }
+        if ProfileServer.isSimulator {
+            mark(.icons, .skipped(ProfileServer.simulatorNote))
+            return
+        }
+        mark(.icons, .working("Building \(apps.count) icons…"))
         Task {
             guard let data = await IconPackBuilder.build(apps: apps, theme: theme, store: store, fullScreen: false) else {
-                error = "Couldn't build the icons. Try again from the Icons tab."
+                mark(.icons, .failed("Couldn't build the icons."))
                 return
             }
             guard let url = await ProfileServer.shared.serve(data) else {
-                error = "Couldn't start the icon installer. Tap again, or use Save in the Icons tab."
+                mark(.icons, .failed("Couldn't start the installer on this phone."))
                 return
             }
-            installerOpened = true
+            flow.installerOpened = true
+            mark(.icons, .needsYou(Self.iconsHow))
             openURL(url)
         }
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    private func openGuide(_ g: Guide) {
+        if g == .widgets {
+            flow.widgetGuideSeen = true
+            flow.save()
+        }
+        guide = g
+    }
+
+    private func guideClosed() {
+        if !flow.started { autoWall = AutoSetup.shortcutReady }
+    }
+
+    // MARK: - Words
+
+    static let iconsHow = "Safari asks to download a profile: tap Allow, then Close. Open Settings, tap Profile Downloaded at the top, then Install, your passcode, Install, Done. Apple asks because a profile adds icons to your Home Screen."
+
+    static func wallHow(object: Bool) -> String {
+        let base = "Hold the Lock Screen, tap +, then Photos. Pick the Plugd picture, tap Add, then Set as Wallpaper Pair."
+        if !object { return base }
+        return base + " For the floating object one, tap ... and turn on Depth Effect so it floats over the clock."
+    }
+
+    static func widgetsHow(_ t: PlugdTheme) -> String {
+        let names = HomeLayout.pick(for: t).widgetNames
+        let add = names.isEmpty ? "" : " To match the preview add \(list(names))."
+        return "Hold the Home Screen, tap Edit, then Add Widget, and search Plugd.\(add) Then hold each one, tap Edit Widget and pick \(t.name)."
+    }
+
+    static func list(_ items: [String]) -> String {
+        guard items.count > 1, let last = items.last else { return items.joined() }
+        return items.dropLast().joined(separator: ", ") + " and " + last
+    }
+
+    /// Mid-flow state for the "apply-progress" screenshot.
+    static func demo(_ t: PlugdTheme) -> ApplyProgress {
+        var d = ApplyProgress(themeID: t.id)
+        d[.theme] = .done("Charging screen (\(t.chargeStyle.label)), widgets and app colors are now \(t.name).")
+        d[.photos] = .done("Saved the wallpaper and a live Lock Screen to Photos.")
+        d[.icons] = .needsYou(iconsHow)
+        d[.wallpaper] = .needsYou(wallHow(object: false))
+        d[.widgets] = .needsYou(widgetsHow(t))
+        d.installerOpened = true
+        return d
     }
 }
