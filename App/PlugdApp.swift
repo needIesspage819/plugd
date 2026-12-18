@@ -14,7 +14,7 @@ struct PlugdApp: App {
                 .onOpenURL { url in
                     switch url.host {
                     case "charge": app.showCharging = true
-                    case "wallset": NotificationCenter.default.post(name: .plugdWallpaperSet, object: nil)
+                    case "wallset": NotificationCenter.default.post(name: .plugdWallpaperSet, object: url)
                     case "theme":
                         if let t = PlugdTheme.fromShareURL(url) {
                             app.saveCustomTheme(t); app.apply(t); app.tab = .themes
@@ -88,6 +88,8 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
+            } else if Snapshot.screen == "automations" {
+                AutomationsSheet(theme: t)
             } else if Snapshot.screen == "preview-lock" {
                 ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {

@@ -7,6 +7,7 @@ struct ApplyAllSheet: View {
     @ObservedObject var store = IconStore.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
     let theme: PlugdTheme
 
     @State private var includeLive = true
@@ -19,8 +20,11 @@ struct ApplyAllSheet: View {
     @State private var guide: Guide?
     @State private var autoWall = AutoSetup.shortcutReady
     @State private var waitingForWall = false
+    @State private var installerOpened = false
+    @State private var away = false            // left the app (Shortcuts or Safari) since the last step
+    @State private var widgetsShown = false
 
-    enum Guide: String, Identifiable { case wallpaper, icons, widgets; var id: String { rawValue } }
+    enum Guide: String, Identifiable { case wallpaper, icons, widgets, automations; var id: String { rawValue } }
 
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
     private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
@@ -41,7 +45,8 @@ struct ApplyAllSheet: View {
                             row(done: stage > 0, "Theme set in Plugd", "Charging screen, widgets and app colors.")
                             row(done: stage == 2, autoWall ? "Wallpaper set by your shortcut" : "Wallpaper saved to Photos",
                                 autoWall ? "Home and Lock Screen, no taps." : (hasObject ? "Plus the floating object Lock Screen and a Live Photo if on." : "Plus a Live Photo version if on."))
-                            row(done: stage == 2, "\(apps.count) icons ready to install", "Opens Apple's installer in Safari.")
+                            row(done: installerOpened, "\(apps.count) icons ready to install", "Opens Apple's installer in Safari.")
+                            row(done: widgetsShown, "Widgets", "When you're back, the 30-second guide opens. Apple only lets you place widgets by hand.")
                         }
                         .padding(16)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
@@ -84,6 +89,8 @@ struct ApplyAllSheet: View {
                             guideButton("Widgets", "square.grid.2x2", .widgets, t)
                         }
 
+                        automationsCard(t)
+
                         if !store.missingApps.isEmpty {
                             Text("Skipped \(store.missingApps.count) apps that aren't on this phone: \(store.missingApps.prefix(4).map { $0.name }.joined(separator: ", "))\(store.missingApps.count > 4 ? "…" : "").")
                                 .font(.footnote).foregroundStyle(.white.opacity(0.6))
@@ -101,16 +108,73 @@ struct ApplyAllSheet: View {
                 case .wallpaper: WallpaperShortcutSheet(theme: theme)
                 case .icons: ShortcutIconsSheet(theme: theme)
                 case .widgets: WidgetGuideSheet(theme: theme)
+                case .automations: AutomationsSheet(theme: theme)
                 }
             }
         }
         .preferredColorScheme(.dark)
-        .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .plugdWallpaperSet)) { n in
             guard waitingForWall else { return }
-            waitingForWall = false
-            note = "Wallpaper set. Opening icon installer…"
-            openInstaller()
+            switch AutoSetup.callback(n.object as? URL) {
+            case .ok:
+                waitingForWall = false
+                note = "Wallpaper set. Opening icon installer…"
+                openInstaller()
+            case .error:
+                AutoSetup.shortcutReady = false
+                autoWall = false
+                wallFallback("Shortcuts couldn't run \"\(AutoSetup.shortcutName)\". Saved the wallpaper to Photos instead.")
+            case .cancel:
+                wallFallback("The shortcut was stopped. Saved the wallpaper to Photos instead.")
+            }
         }
+        .onChange(of: phase) { _, p in
+            if p == .background { away = true }
+            guard p == .active, away else { return }
+            away = false
+            if waitingForWall {
+                // No callback came (shortcut edited, Shortcuts closed by hand): don't leave the flow stuck.
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard waitingForWall else { return }
+                    waitingForWall = false
+                    note = "Back from Shortcuts. Opening icon installer…"
+                    openInstaller()
+                }
+            } else if installerOpened && !widgetsShown && guide == nil {
+                widgetsShown = true
+                note = "Icons done? Last step: widgets."
+                guide = .widgets
+            }
+        }
+    }
+
+    /// The shortcut didn't set the wallpaper: save it to Photos and carry on to the icons.
+    private func wallFallback(_ message: String) {
+        waitingForWall = false
+        _ = WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+        error = message
+        note = "Opening icon installer…"
+        openInstaller()
+    }
+
+    private func automationsCard(_ t: PlugdTheme) -> some View {
+        let done = AutomationsSheet.items.filter { $0.track.lastSeen != nil }.count
+        return Button { guide = .automations } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bolt.badge.automatic.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(t.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Automations").font(.system(size: 15, weight: .semibold))
+                    Text("\(done) of \(AutomationsSheet.items.count) running: charger swap, theme of the day, Focus.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.07)))
+        }
+        .buttonStyle(PressStyle())
     }
 
     private func guideButton(_ title: String, _ symbol: String, _ g: Guide, _ t: PlugdTheme) -> some View {
@@ -194,7 +258,9 @@ struct ApplyAllSheet: View {
                 // The shortcut sets the wallpaper, brings you back, then the icon installer opens.
                 note = "Setting wallpaper…"
                 waitingForWall = true
-                openURL(AutoSetup.runURL)
+                openURL(AutoSetup.runURL) { opened in
+                    if !opened { wallFallback("Couldn't open Shortcuts. Saved the wallpaper to Photos instead.") }
+                }
             } else {
                 note = "Opening icon installer…"
                 openInstaller()
@@ -213,6 +279,7 @@ struct ApplyAllSheet: View {
                 error = "Couldn't start the icon installer. Tap again, or use Save in the Icons tab."
                 return
             }
+            installerOpened = true
             openURL(url)
         }
     }
