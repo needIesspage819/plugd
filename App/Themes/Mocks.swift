@@ -560,20 +560,23 @@ struct HomeScreenMock: View {
         return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
+    // Use dark ink on the brightest rows of these two curated wallpapers.
+    private func previewLabelInk(row: Int) -> Color? {
+        switch theme.wallPhotos.first {
+        case .some("b:citrusHour") where row < 2 || row == 4:
+            return Color(hex: "1D2513")
+        case .some("b:kilnCourt") where row < 2:
+            return Color(hex: "3D2926")
+        default:
+            return nil
+        }
+    }
+
     private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int) -> some View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // Dark ink on the rows where the curated mock backgrounds are brightest.
-                let lightWallInk: Color?
-                switch theme.wallPhotos.first {
-                case .some("b:citrusHour") where row < 2 || row == 4:
-                    lightWallInk = Color(hex: "1D2513")
-                case .some("b:kilnCourt") where row < 2:
-                    lightWallInk = Color(hex: "3D2926")
-                default:
-                    lightWallInk = nil
-                }
+                let lightWallInk = previewLabelInk(row: row)
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
                     .foregroundStyle(lightWallInk ?? .white)
