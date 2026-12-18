@@ -535,7 +535,7 @@ struct HomeScreenMock: View {
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
                     if i < apps.count {
-                        appCell(apps[i], icon: icon)
+                        appCell(apps[i], icon: icon, row: c.1)
                             .frame(width: colW)
                             .offset(x: pad + CGFloat(c.0) * colW, y: top + CGFloat(c.1) * rowH)
                     }
@@ -560,12 +560,12 @@ struct HomeScreenMock: View {
         return (0..<24).filter { !used.contains($0) }.map { ($0 % 4, $0 / 4) }
     }
 
-    private func appCell(_ app: CatalogApp, icon: CGFloat) -> some View {
+    private func appCell(_ app: CatalogApp, icon: CGFloat, row: Int) -> some View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
                 // In this mock only, warm ink stays legible on Kiln Court’s pale plaster.
-                let onPlaster = theme.wallPhotos.first == "b:kilnCourt"
+                let onPlaster = row < 2 && theme.wallPhotos.first == "b:kilnCourt"
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
                     .foregroundStyle(onPlaster ? Color(hex: "3D2926") : .white)
