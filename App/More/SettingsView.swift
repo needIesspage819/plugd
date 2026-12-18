@@ -42,6 +42,7 @@ struct SettingsView: View {
 
                 Section("Feel") {
                     Toggle("Haptics", isOn: $app.haptics)
+                    Toggle("Charging screen when opened on charger", isOn: $app.autoChargeScreen)
                     Toggle("Keep screen on while charging", isOn: $app.keepAwake)
                     Toggle("Show seconds", isOn: $app.showSeconds)
                 }
@@ -151,7 +152,8 @@ struct WidgetGallery: View {
     var body: some View {
         let state = ChargeMath.state(level: 0.64, rate: 0.011, charging: true)
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            // Lazy: ~35 faces with photos and cutouts all drawn at once is a big memory spike.
+            LazyHStack(spacing: 14) {
                 tile("Battery", 158) { BatterySmallFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Battery wide", 338) { BatteryMediumFace(theme: theme, level: 0.64, charging: true, fullText: "Full in 34 min") }
                 tile("Date", 158) { DateFace(theme: theme, date: Date()) }

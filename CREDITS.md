@@ -1,8 +1,8 @@
 # Credits and licenses
 
-All Plugd art is drawn in code at run time: wallpapers, live screens, icon looks, charging animations and widgets.
-No images from other apps are copied or bundled. Holiday, comic, blocky, pixel and meme themes are original looks
-made for Plugd and are not tied to any game, studio or brand.
+Live screens, charging animations and most widget faces are drawn in code at run time. Theme wallpapers, widget
+photos, floating objects and 3D icon art are bundled images, credited below. No images from other apps are copied.
+Holiday, comic, blocky, pixel and meme themes are original looks made for Plugd and are not tied to any game, studio or brand.
 
 ## Color palettes
 
@@ -31,6 +31,10 @@ App names belong to their owners. Plugd only makes shortcuts that open them.
 ## Photo themes
 
 Photo themes use only pictures you pick on your phone. They stay in the app on your phone and are never uploaded.
+
+## Floating objects
+Widget objects (Resources/Cutouts) are made from Microsoft Fluent Emoji 3D (MIT) and free-license photos; each source is
+listed in Resources/Cutouts/credits.json.
 
 ## 3D icon art
 Icon art comes from Microsoft Fluent Emoji 3D (https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c) Microsoft Corporation.
