@@ -46,7 +46,7 @@ struct PlugdApp: App {
             if opening && app.autoChargeScreen && app.onboarded { app.showCharging = true }
             updateActivity()
         } else {
-            LiveActivityManager.endAll()
+            LiveActivityManager.endUnplugged(level: battery.level)
             ChargeNotifier.cancel()
         }
     }
