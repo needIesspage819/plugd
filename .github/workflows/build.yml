@@ -171,6 +171,8 @@ jobs:
           shoot walls borealis
           shoot icons-home tokyoNeon
           shoot wall-detail borealis
+          shoot live-detail borealis 6
+          shoot live-detail northPole 6
           shoot photo-icons neonVolt 7
           shoot apply-all tokyoNeon 6
           shoot automations tokyoNeon
