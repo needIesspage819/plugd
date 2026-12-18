@@ -72,6 +72,59 @@ struct StickerFace: View {
     }
 }
 
+/// Pop-out: a framed photo card with the theme's object standing in it and rising out over its top edge,
+/// like a 3D sticker on the Home Screen. Medium adds the time, big, on the card's left.
+struct PopOutFace: View {
+    let theme: PlugdTheme
+    var photo = 0
+    var date: Date? = nil
+
+    var body: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height, s = min(W, H)
+            let wide = W > H * 1.4
+            let cardW = W * (wide ? 0.9 : 0.82), cardH = H * 0.6
+            let r = s * 0.13
+            ZStack(alignment: .bottom) {
+                Group {
+                    if let ph = theme.widgetPhoto(photo) {
+                        Image(uiImage: ph).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
+                    } else {
+                        ThemeArt(theme: theme, variant: 2)
+                    }
+                }
+                .frame(width: cardW, height: cardH)
+                .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.4)], startPoint: .top, endPoint: .bottom))
+                .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(.white.opacity(0.75), lineWidth: max(1.5, s * 0.016)))
+                .shadow(color: .black.opacity(0.4), radius: s * 0.05, y: s * 0.03)
+                .overlay(alignment: .bottomLeading) {
+                    if wide, let date {
+                        Text(date, style: .time)
+                            .font(.system(size: cardH * 0.36, weight: .bold, design: theme.fontDesign))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 4)
+                            .frame(maxWidth: cardW * 0.55, alignment: .leading)
+                            .padding(.leading, r * 0.9).padding(.bottom, r * 0.6)
+                    }
+                }
+                .padding(.bottom, H * 0.07)
+                // The object's feet sit inside the card; the rest rises out over its top edge.
+                if let obj = Cutouts.trimmed(theme, 1) {
+                    Image(uiImage: obj).resizable().interpolation(.high).widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                        .frame(maxWidth: wide ? W * 0.4 : W * 0.76, maxHeight: H * 0.86, alignment: .bottom)
+                        .shadow(color: .black.opacity(0.45), radius: s * 0.035, y: s * 0.025)
+                        .frame(maxWidth: .infinity, alignment: wide ? .trailing : .center)
+                        .padding(.trailing, wide ? W * 0.08 : 0)
+                        .padding(.bottom, H * 0.1)
+                }
+            }
+            .frame(width: W, height: H)
+        }
+    }
+}
+
 /// Battery as the theme's real object: grey above the level, full colour below, with the % under it.
 struct ObjectBatteryFace: View {
     let theme: PlugdTheme

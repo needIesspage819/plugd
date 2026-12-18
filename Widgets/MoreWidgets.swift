@@ -23,6 +23,7 @@ struct MoreWidgets: WidgetBundle {
 struct ExtraWidgets: WidgetBundle {
     var body: some Widget {
         InstantCameraWidget()
+        PopOutWidget()
         StickyNoteWidget()
         RetroTVWidget()
         WeatherWindowWidget()
@@ -319,6 +320,26 @@ struct TapIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         TapStore.add(kind)
         return .result()
+    }
+}
+
+// MARK: - Pop-out
+
+/// The theme's object rising out of a framed photo, like an accessory stuck on the Home Screen.
+/// Tap it for the next photo; the wide one keeps the time.
+struct PopOutWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlugdPopOut", intent: StickerIntent.self, provider: MinuteStickerProvider()) { e in
+            Button(intent: TapIntent(kind: "popout")) {
+                PopOutFace(theme: e.theme, photo: Calendar.current.component(.hour, from: e.date) + TapStore.count("popout"), date: e.date)
+            }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) { StickerBackground(entry: e) }
+        }
+        .configurationDisplayName("Pop-out")
+        .description("Your theme's object stepping out of a framed photo. Tap it for the next photo. Pick its spot to blend it into your wallpaper.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
