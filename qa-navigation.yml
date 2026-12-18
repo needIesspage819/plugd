@@ -1,0 +1,26 @@
+include:
+  - path: project.yml
+name: Plugd
+targets:
+  PlugdNavigationUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: QA/NavigationUITests
+    dependencies:
+      - target: Plugd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.plugd.navigationuitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Plugd
+schemes:
+  NavigationQA:
+    build:
+      targets:
+        Plugd: all
+        PlugdNavigationUITests: [test]
+    test:
+      targets:
+        - PlugdNavigationUITests
