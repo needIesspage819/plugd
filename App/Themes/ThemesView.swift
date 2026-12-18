@@ -554,7 +554,7 @@ struct ThemeDetailView: View {
                             if canStep { stepButton("chevron.right", label: "Next theme") { step(1) } }
                         }
 
-                        Text("\(AppCatalog.all.count) icons · \(Cutouts.image(t, 1) != nil ? 20 : 4) widgets · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
+                        Text("\(AppCatalog.all.count) icons · \(t.hasPhotos ? "\(t.wallPhotos.count + 2) wallpapers" : "live wallpaper")")
                             .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
                             .padding(.horizontal, 16).padding(.vertical, 9)
                             .background(Capsule().fill(.white.opacity(0.08)))
