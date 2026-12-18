@@ -682,7 +682,7 @@ struct ThemeDetailView: View {
             Button {
                 Haptics.tap(.medium); applyAll = true
             } label: {
-                Label("Put on my phone", systemImage: "wand.and.stars")
+                Label(ApplyProgress.resume(cur.id) == nil ? "Put on my phone" : "Finish putting it on", systemImage: "wand.and.stars")
             }
             .buttonStyle(PrimaryButtonStyle(theme: cur.forcedDark, big: true))
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 6)

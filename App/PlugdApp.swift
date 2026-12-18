@@ -88,6 +88,8 @@ struct RootView: View {
                 WidgetWall(theme: t, page: WidgetWall.page(Snapshot.screen))
             } else if Snapshot.screen == "automations" {
                 AutomationsSheet(theme: t)
+            } else if Snapshot.screen == "apply-progress" {
+                ApplyAllSheet(theme: t).environmentObject(app)
             } else if Snapshot.screen == "preview-lock" {
                 ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {
