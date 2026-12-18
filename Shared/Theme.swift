@@ -406,6 +406,11 @@ extension PlugdTheme {
         t.id = "custom-" + UUID().uuidString.prefix(8).lowercased()
         t.isCustom = true
         if !t.tags.contains("Mine") { t.tags.append("Mine") }
+        // Links come from anyone: keep only bundled photo names (no paths into the sandbox, which delete would remove)
+        // and borrow only from built-in themes. The sender's own photos don't exist on this phone anyway.
+        t.photos = t.photos?.filter { $0.hasPrefix("b:") && !$0.contains("/") && !$0.contains("..") }
+        if let s = t.iconsFrom, !ThemeLibrary.all.contains(where: { $0.id == s }) { t.iconsFrom = nil }
+        if let s = t.objectsFrom, !ThemeLibrary.all.contains(where: { $0.id == s }) { t.objectsFrom = nil }
         return t
     }
 }
