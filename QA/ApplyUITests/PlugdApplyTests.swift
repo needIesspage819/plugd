@@ -2,7 +2,7 @@ import XCTest
 
 final class PlugdApplyTests: XCTestCase {
     @MainActor
-    func testApplyEntryCloseAndSkipWithoutOpeningSafari() {
+    func testApplyKeepsOptOutsAcrossResumeAndReportsSkippedSteps() {
         continueAfterFailure = false
         let app = XCUIApplication()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -32,6 +32,14 @@ final class PlugdApplyTests: XCTestCase {
             for _ in 0..<3 where !element.isHittable { app.swipeUp() }
             for _ in 0..<3 where !element.isHittable { app.swipeDown() }
         }
+        func turnOff(_ label: String) {
+            let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            bringIntoView(toggle)
+            require(toggle.isHittable, "The setup option \(label) must be reachable.")
+            require((toggle.value as? String) == "1", "The fresh fixture must initially enable \(label).")
+            toggle.tap()
+            require((toggle.value as? String) == "0", "The user's explicit opt-out must be visible.")
+        }
         func skipFirstVisibleRow() {
             let skip = app.buttons.matching(NSPredicate(format: "label == %@", "Skip")).firstMatch
             bringIntoView(skip)
@@ -51,6 +59,9 @@ final class PlugdApplyTests: XCTestCase {
         require(apply.waitForExistence(timeout: 12), "Closing setup returns to Theme Detail.")
         apply.tap()
         require(startSetup.waitForExistence(timeout: 12), "The theme's button reopens setup.")
+        turnOff("Also save a live Lock Screen")
+        turnOff("Use real photo icons")
+        screenshot("02 Explicit opt-outs before setup")
         startSetup.tap()
 
         // The isolated runner normally pre-denies add-only access. Handle a fresh permission
@@ -65,7 +76,21 @@ final class PlugdApplyTests: XCTestCase {
         }
         require(photosHelp.waitForExistence(timeout: 15), "Denied Photos access must lead to Open Settings, not Safari or a stuck spinner.")
         require(app.state == .runningForeground && safari.state != .runningForeground, "Plugd must keep focus without opening Safari.")
-        screenshot("02 Photos denied without browser handoff")
+        screenshot("03 Photos denied without browser handoff")
+
+        close.tap()
+        let resume = app.buttons["Finish putting it on"]
+        require(resume.waitForExistence(timeout: 14) && resume.isHittable, "Theme Detail must surface the unfinished setup.")
+        resume.tap()
+        let resumed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Picking up where you left off.")).firstMatch
+        require(resumed.waitForExistence(timeout: 14), "The setup must reopen as a resume instead of a new setup.")
+        let retry = app.buttons["Try again"].firstMatch
+        bringIntoView(retry)
+        require(retry.isHittable, "Denied Photos must expose its retry control after resume.")
+        retry.tap()
+        require(photosHelp.waitForExistence(timeout: 15), "Retry must still honor the denied Photos permission.")
+        require(app.state == .runningForeground && safari.state != .runningForeground, "Resuming and retrying must not open Safari.")
+        screenshot("04 Resume and retry with Photos still denied")
 
         skipFirstVisibleRow()
         let manualWallpaper = app.buttons["My wallpaper is on"]
@@ -75,12 +100,16 @@ final class PlugdApplyTests: XCTestCase {
         require(widgetGuide.waitForExistence(timeout: 12), "Skipping wallpaper must leave widgets available as the next step.")
         require(app.staticTexts["Skipped. Your old wallpaper stays."].exists, "Skipped wallpaper must report the old wallpaper stays.")
         require(app.state == .runningForeground && safari.state != .runningForeground, "Manually skipping steps must not launch Safari.")
-        screenshot("03 Wallpaper skipped, widgets next")
+        screenshot("05 Wallpaper skipped, widgets next")
 
         skipFirstVisibleRow()
         let done = app.buttons["Done"]
         require(done.waitForExistence(timeout: 12), "Skipping optional widgets must let the user finish.")
-        screenshot("04 Finish optional steps")
+        let completion = app.staticTexts["Setup finished with skipped steps"]
+        bringIntoView(completion)
+        require(completion.isHittable, "Completion must say there were skipped steps.")
+        require(!app.staticTexts["City Neon is on your phone"].exists, "Completion must not claim the theme was wholly installed.")
+        screenshot("06 Completion with honest skipped-step copy")
         done.tap()
         require(apply.waitForExistence(timeout: 12), "Done must return to the same Theme Detail.")
     }
