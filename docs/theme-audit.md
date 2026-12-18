@@ -93,4 +93,4 @@ Also: 24 more themes got their own public-domain quote (Shared/Quotes.swift).
 Not changed:
 - Icon JPGs already q82-86; re-encoding saves only ~4 MB and would add ~120 MB of new blobs to git history, so skipped.
 - Widget mix per theme lives in App/Themes/Mocks.swift (not this area). The quote widget shows a small author line under the big quote, which breaks the "no small subtitle" rule.
-- Cutouts/widget props were made from the old palettes for the changed themes; regenerate with tools/arttiles if they clash.
+- Cutouts/widget props for the 25 changed themes rebuilt from the new palettes with tools/arttiles (contact sheet: docs/shots/packs/cutouts-check.jpg). Gold Rush c2/c5/c6/c8 not rebuilt: the dollar-bill source is not in the repo cache.
