@@ -193,7 +193,8 @@ struct ShuffleWallpaperIntent: AppIntent {
         let lastKey = "plugd.shuffle.last"
         let last = UserDefaults.standard.string(forKey: lastKey)
         let choices = specs.count > 1 ? specs.filter { $0.id != last } : specs
-        let pick = choices.randomElement()!
+        // Duplicate specs (e.g. deleted favorites all mapping to the fallback) can empty the filter.
+        guard let pick = choices.randomElement() ?? specs.first else { throw PlugdIntentError.noImage }
         UserDefaults.standard.set(pick.id, forKey: lastKey)
         if switchTheme { IntentWall.switchTo(ThemeLibrary.theme(id: pick.themeID, custom: app.customThemes)) }
         guard let img = WallpaperMaker.image(pick), let data = img.pngData() else { throw PlugdIntentError.noImage }
