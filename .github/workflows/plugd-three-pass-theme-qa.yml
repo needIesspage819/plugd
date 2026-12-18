@@ -1,4 +1,4 @@
-name: Plugd charging transition closeout
+name: Plugd Harvest blank Home investigation
 on:
   push:
     branches: [polish/qa-full-catalog-093208]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   fidelity:
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - name: Install the exact published simulator app
@@ -29,63 +29,33 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$DEV" sim-app/Plugd.app
-      - name: Recheck early charging sheet transitions
+      - name: Distinguish slow Home rendering from an isolated Harvest stall
         run: |
           set -euo pipefail
-          mkdir -p evidence
-          python3 - <<'PY' > evidence/catalog.tsv
-          import re
-          from pathlib import Path
-          core=re.findall(r'PlugdTheme\(id: "([^"]+)", name: "([^"]+)"',Path('Shared/Theme.swift').read_text())
-          packs=re.findall(r'^\s*T\("([^"]+)", "([^"]+)"',Path('Shared/ThemePacks.swift').read_text(),re.M)
-          rows=core+packs
-          assert len(rows)==len({t for t,_ in rows}) and len(rows)>30,rows
-          assert all(re.fullmatch(r'[A-Za-z0-9]+',t) for t,_ in rows)
-          photos={p.stem.split('_')[0] for p in Path('Resources/Photos').glob('*.jpg')}
-          assert photos <= {t for t,_ in rows},photos-{t for t,_ in rows}
-          for t,n in rows: print(t,n,'Gallery' if t in photos else 'Internal',sep='\t')
-          texts=[Path('Shared/Theme.swift').read_text(), Path('Shared/ThemePacks.swift').read_text()]
-          patterns=[r'PlugdTheme\(id: "([^"]+)".*?chargeStyle: \.(\w+)',r'T\("([^"]+)".*?charge: \.(\w+)']
-          styles={}
-          for src,pattern in zip(texts,patterns):
-              styles.update(re.findall(pattern,src,re.S))
-          assert set(styles) >= {t for t,_ in rows},set(t for t,_ in rows)-set(styles)
-          Path('evidence/charge-styles.json').write_text(__import__('json').dumps(styles,indent=2))
-          PY
-          cp devices.json evidence/devices.json
           DEV=$(cat udid)
-          printf 'pass\ttheme\tpid\tresult\n' > evidence/results.tsv
-          for screen in charging; do
-            mkdir -p "evidence/$screen"
-            while IFS=$'\t' read -r theme name visibility; do
-              xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
-              pid=-
-              result=launch-failed
-              case "$theme" in midnightGlass|cherryBlossom|monoNoir|paperWhite|borealis|arctic|twinkle|countdown|loveLetter|harvest|lavaLamp|kilnCourt|toyBox|hotCocoa) ;; *) continue ;; esac
-              args=(-snapshot "$screen" -snapTheme "$theme")
-              if [ "$screen" = charging ]; then
-                style=$(python3 -c 'import json,sys; print(json.load(open("evidence/charge-styles.json"))[sys.argv[1]])' "$theme")
-                args+=(-plugd.chargeStyle "$style")
-              fi
-              if launched=$(xcrun simctl launch "$DEV" com.plugd.app "${args[@]}" 2>> evidence/errors.log); then
-                pid=${launched##*: }
-                sleep 10
-                result=screenshot-failed
-                if xcrun simctl io "$DEV" screenshot /tmp/plugd-shot.png >/dev/null 2>> evidence/errors.log; then
-                  sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen/$theme.jpg" >/dev/null
-                  if ps -p "$pid" >/dev/null; then result=captured; else result=app-exited; fi
-                fi
-              fi
-              printf '%s\t%s\t%s\t%s\n' "$screen" "$theme" "$pid" "$result" >> evidence/results.tsv
-              echo "$screen $theme $result"
-            done < evidence/catalog.tsv
-          done
-          xcrun simctl spawn "$DEV" log show --last 25m --style compact --predicate 'process == "Plugd" AND (eventMessage CONTAINS[c] "Fatal error" OR eventMessage CONTAINS[c] "unexpectedly nil" OR eventMessage CONTAINS[c] "invalid frame")' > evidence/runtime-diagnostics.txt || true
-          grep 'captured$' evidence/results.tsv | cut -f1 | sort | uniq -c
-          if tail -n +2 evidence/results.tsv | grep -v 'captured$'; then exit 1; fi
+          shoot() {
+            screen="$1"; theme="$2"; stem="$3"
+            xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
+            launched=$(xcrun simctl launch "$DEV" com.plugd.app -snapshot "$screen" -snapTheme "$theme")
+            pid=${launched##*: }
+            sleep 10
+            xcrun simctl io "$DEV" screenshot "evidence/$stem-10s.png"
+            if [ "$screen/$theme" = preview-home/harvest ]; then
+              sleep 12
+              xcrun simctl io "$DEV" screenshot "evidence/$stem-22s.png"
+              if ps -p "$pid" >/dev/null; then sample "$pid" 3 10 -file "evidence/$stem-sample.txt" >/dev/null 2>&1 || true; fi
+              sleep 15
+              xcrun simctl io "$DEV" screenshot "evidence/$stem-40s.png"
+            fi
+          }
+          shoot preview-home harvest harvest-cold
+          shoot preview-home goldenHour golden-hour-control
+          shoot home harvest harvest-app-home
+          shoot preview-home harvest harvest-warm
+          xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'process == "Plugd"' > evidence/plugd.log || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plugd-charging-settled
+          name: plugd-harvest-home-evidence
           path: evidence
           if-no-files-found: error
