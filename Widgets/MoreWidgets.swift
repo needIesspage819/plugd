@@ -168,32 +168,6 @@ private struct ClockWidgetView: View {
     }
 }
 
-/// Lock Screen analog clock: the system tints it, so it is plain shapes on the frosted round.
-private struct LockClockFace: View {
-    let date: Date
-    var body: some View {
-        GeometryReader { g in
-            let s = min(g.size.width, g.size.height)
-            ZStack {
-                AccessoryWidgetBackground()
-                ForEach(0..<12, id: \.self) { i in
-                    Capsule()
-                        .fill(.white.opacity(i % 3 == 0 ? 1 : 0.55))
-                        .frame(width: s * (i % 3 == 0 ? 0.045 : 0.028), height: s * (i % 3 == 0 ? 0.11 : 0.06))
-                        .offset(y: -s * 0.39)
-                        .rotationEffect(.degrees(Double(i) * 30))
-                }
-                TickHand(kind: .hour, size: s * 1.05, date: date)
-                TickHand(kind: .minute, size: s * 1.05, date: date)
-                Circle().fill(.white).frame(width: s * 0.09)
-            }
-            .frame(width: s, height: s)
-            .position(x: g.size.width / 2, y: g.size.height / 2)
-        }
-        .widgetAccentable()
-    }
-}
-
 // MARK: - Countdown
 
 enum CountdownEvent: String, AppEnum {
@@ -296,26 +270,13 @@ struct CountdownFace: View {
         let cal = Calendar.current
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: entry.target).day ?? 0)
     }
-    private var label: String {
-        days == 0 ? entry.title : days == 1 ? "\(entry.title) in" : "days until \(entry.title)"
-    }
-
     var body: some View {
         switch family {
-        case .accessoryInline:
-            Text(days == 0 ? "\(entry.title) today" : days == 1 ? "\(entry.title) tomorrow" : "\(days) days to \(entry.title)")
-        case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 0) {
-                Text(label).font(.caption.weight(.semibold)).lineLimit(1)
-                if days == 1 {
-                    Text(entry.target, style: .timer).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
-                } else {
-                    Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        case .accessoryInline, .accessoryRectangular:
+            CountdownLockFace(title: entry.title, days: days, target: entry.target, inline: family == .accessoryInline)
         default:
-            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium, target: entry.target)
+            CountdownBig(theme: entry.theme, days: days, label: CountdownLockFace.label(days, entry.title),
+                         object: family == .systemMedium, target: entry.target)
         }
     }
 }

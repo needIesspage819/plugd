@@ -81,22 +81,8 @@ struct BatteryWidgetView: View {
             switch family {
             case .systemMedium:
                 BatteryMediumFace(theme: t, level: entry.level, charging: entry.charging)
-            case .accessoryCircular:
-                Gauge(value: entry.level ?? 0) {
-                    Image(systemName: entry.charging ? "bolt.fill" : "battery.100")
-                } currentValueLabel: {
-                    Text("\(Int(((entry.level ?? 0) * 100).rounded()))")
-                }
-                .gaugeStyle(.accessoryCircular)
-            case .accessoryRectangular:
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(entry.charging ? "Charging" : "Battery", systemImage: entry.charging ? "bolt.fill" : "battery.100")
-                        .font(.caption.weight(.semibold))
-                    Text("\(Int(((entry.level ?? 0) * 100).rounded()))%").font(.title2.weight(.bold))
-                    ProgressView(value: entry.level ?? 0)
-                }
-            case .accessoryInline:
-                Label("\(Int(((entry.level ?? 0) * 100).rounded()))%", systemImage: entry.charging ? "bolt.fill" : "battery.100")
+            case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+                BatteryLockFace(level: entry.level, charging: entry.charging, family: family)
             default:
                 BatterySmallFace(theme: t, level: entry.level, charging: entry.charging)
             }
@@ -214,30 +200,6 @@ struct StickerWidget: Widget {
         .description("A real photo object for your theme. Pick its spot to blend it into your wallpaper.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
-    }
-}
-
-/// Small: one object. Medium: both of the theme's objects side by side, like stickers on the screen.
-/// Large: the two objects scattered, the second one smaller and tilted.
-struct StickerSpread: View {
-    @Environment(\.widgetFamily) private var family
-    let theme: PlugdTheme
-    let pop: Bool
-    var body: some View {
-        let first = pop ? 3 : 1, second = pop ? 1 : 3
-        if family == .systemSmall || Cutouts.image(theme, 3) == nil {
-            StickerFace(theme: theme, variant: first)
-        } else if family == .systemMedium {
-            HStack(spacing: 0) {
-                StickerFace(theme: theme, variant: first)
-                StickerFace(theme: theme, variant: second).rotationEffect(.degrees(6)).scaleEffect(0.9)
-            }
-        } else {
-            ZStack {
-                StickerFace(theme: theme, variant: first).scaleEffect(0.78).offset(x: -40, y: -36)
-                StickerFace(theme: theme, variant: second).scaleEffect(0.55).rotationEffect(.degrees(-8)).offset(x: 78, y: 96)
-            }
-        }
     }
 }
 

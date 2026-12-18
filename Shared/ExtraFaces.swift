@@ -5,7 +5,10 @@ import WidgetKit
 struct ClockFace: View {
     let theme: PlugdTheme
     let date: Date
-    @Environment(\.widgetFamily) private var family
+    /// Set by the in-app widget wall; a real widget leaves it nil and reads its family from the system.
+    var size: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var envFamily
+    private var family: WidgetFamily { size ?? envFamily }
 
     var body: some View {
         GeometryReader { g in
@@ -132,7 +135,9 @@ struct PhotoStackFace: View {
     let date: Date
     /// Taps on the widget; each one deals the next photo onto the pile.
     var taps = 0
-    @Environment(\.widgetFamily) private var family
+    var size: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var envFamily
+    private var family: WidgetFamily { size ?? envFamily }
     private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 + taps }
 
     var body: some View {
