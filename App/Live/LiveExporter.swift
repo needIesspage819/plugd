@@ -47,6 +47,12 @@ enum LiveExporter {
         }
 
         let writer = try AVAssetWriter(outputURL: movURL, fileType: .mov)
+        defer { if writer.status == .writing { writer.cancelWriting() } }
+        func checkWriter() throws {
+            guard writer.status == .writing else {
+                throw Failure(message: writer.error?.localizedDescription ?? "The video writer stopped.")
+            }
+        }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: pw, AVVideoHeightKey: ph,
@@ -62,6 +68,7 @@ enum LiveExporter {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: pw, kCVPixelBufferHeightKey as String: ph,
         ])
+        guard writer.canAdd(input) else { throw Failure(message: "Couldn't add a video track.") }
         writer.add(input)
 
         var metaAdaptor: AVAssetWriterInputMetadataAdaptor?
@@ -88,10 +95,14 @@ enum LiveExporter {
                 kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: "com.apple.metadata.datatype.int8",
             ]
             var desc: CMFormatDescription?
-            CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: kCFAllocatorDefault, metadataType: kCMMetadataFormatType_Boxed,
-                                                                        metadataSpecifications: [spec] as CFArray, formatDescriptionOut: &desc)
+            let status = CMMetadataFormatDescriptionCreateWithMetadataSpecifications(
+                allocator: kCFAllocatorDefault, metadataType: kCMMetadataFormatType_Boxed,
+                metadataSpecifications: [spec] as CFArray, formatDescriptionOut: &desc
+            )
+            guard status == 0, let desc else { throw Failure(message: "Couldn't make the Live Photo metadata.") }
             let metaInput = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: desc)
             metaInput.expectsMediaDataInRealTime = false
+            guard writer.canAdd(metaInput) else { throw Failure(message: "Couldn't add the Live Photo metadata.") }
             writer.add(metaInput)
             metaAdaptor = AVAssetWriterInputMetadataAdaptor(assetWriterInput: metaInput)
         }
@@ -106,7 +117,11 @@ enum LiveExporter {
             still.value = 0 as NSNumber
             still.dataType = "com.apple.metadata.datatype.int8"
             let mid = CMTime(value: CMTimeValue(frames / 2), timescale: CMTimeScale(fps))
-            metaAdaptor.append(AVTimedMetadataGroup(items: [still], timeRange: CMTimeRange(start: mid, duration: CMTime(value: 1, timescale: CMTimeScale(fps)))))
+            try await LiveWriteWait.ready(isReady: { metaAdaptor.assetWriterInput.isReadyForMoreMediaData }, checkWriter: checkWriter)
+            let moment = CMTimeRange(start: mid, duration: CMTime(value: 1, timescale: CMTimeScale(fps)))
+            guard metaAdaptor.append(AVTimedMetadataGroup(items: [still], timeRange: moment)) else {
+                throw Failure(message: writer.error?.localizedDescription ?? "Couldn't write the Live Photo metadata.")
+            }
             // Its only sample is in. Leaving it open makes the writer wait on it and the video stalls.
             metaAdaptor.assetWriterInput.markAsFinished()
         }
@@ -119,12 +134,16 @@ enum LiveExporter {
             let r = ImageRenderer(content: view)
             r.scale = scale
             // A frame that fails to render repeats the last one, so the video doesn't skip and the still exists.
-            guard let cg = r.cgImage ?? lastFrame else { continue }
+            guard let cg = r.cgImage ?? lastFrame else { throw Failure(message: "Couldn't draw the first video frame.") }
             lastFrame = cg
             if f == frames / 2 { stillImage = cg }
-            while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 5_000_000) }
-            if let pool = adaptor.pixelBufferPool, let buf = makeBuffer(pool: pool, image: cg, w: pw, h: ph) {
-                adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(f), timescale: CMTimeScale(fps)))
+            try await LiveWriteWait.ready(isReady: { input.isReadyForMoreMediaData }, checkWriter: checkWriter)
+            guard let pool = adaptor.pixelBufferPool, let buf = makeBuffer(pool: pool, image: cg, w: pw, h: ph) else {
+                throw Failure(message: "Couldn't prepare the next video frame.")
+            }
+            let time = CMTime(value: CMTimeValue(f), timescale: CMTimeScale(fps))
+            guard adaptor.append(buf, withPresentationTime: time) else {
+                throw Failure(message: writer.error?.localizedDescription ?? "Couldn't write the next video frame.")
             }
             progress(Double(f + 1) / Double(frames))
             await Task.yield()
@@ -141,7 +160,7 @@ enum LiveExporter {
             }
             let props: [CFString: Any] = [kCGImagePropertyMakerAppleDictionary: ["17": id], kCGImageDestinationLossyCompressionQuality: 0.9]
             CGImageDestinationAddImage(dest, stillImage, props as CFDictionary)
-            CGImageDestinationFinalize(dest)
+            guard CGImageDestinationFinalize(dest) else { throw Failure(message: "Couldn't write the Live Photo's still image.") }
         }
 
         try await PHPhotoLibrary.shared().performChanges {
