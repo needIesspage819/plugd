@@ -13,6 +13,8 @@ struct ThemesView: View {
     @State private var sort: ThemeSort = .hot
     /// Card the open theme zooms out of.
     @State private var zoomID = ""
+    /// Featured poster page on screen.
+    @State private var featuredPage: String?
     @Namespace private var zoom
     /// Last "Surprise me" picks (JSON string array), so the dice doesn't repeat itself.
     @AppStorage("plugd.themes.surprised") private var surprisedJSON = "[]"
@@ -57,34 +59,21 @@ struct ThemesView: View {
     var body: some View {
         let t = app.theme
         NavigationStack {
+            GeometryReader { geo in
             ZStack {
                 ScreenBackground(theme: t)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        HStack(alignment: .center, spacing: 10) {
-                            ScreenTitle(theme: t, title: "Themes", subtitle: "\(app.allThemes.count) looks")
-                            Spacer()
-                            Button { surprise() } label: {
-                                Image(systemName: "dice.fill").font(.system(size: 18, weight: .bold))
-                                    .frame(width: 46, height: 46)
-                                    .background(Circle().fill(t.ink.opacity(0.1)))
-                                    .foregroundStyle(t.ink)
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Surprise me")
-                            Button { Haptics.tap(); showMaker = true } label: {
-                                Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                                    .frame(width: 46, height: 46)
-                                    .background(Circle().fill(t.accent))
-                                    .foregroundStyle(t.onAccent)
-                                    .shadow(color: t.accent.opacity(0.4), radius: 12, y: 4)
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Make a theme")
+                        // Browsing opens on a full-bleed poster like the onboarding; searching or filtering drops it.
+                        if filter == "All" && search.isEmpty {
+                            featuredPoster(t, top: geo.safeAreaInsets.top)
+                                .padding(.horizontal, -20)
+                        } else {
+                            header(t, onArt: false)
+                                .padding(.top, geo.safeAreaInsets.top + 8)
                         }
                         searchBar(t)
                         if filter == "All" && search.isEmpty {
-                            featuredRow(t)
                             HStack(spacing: 12) {
                                 makeTile(t, "Theme from anything", symbol: "wand.and.stars", art: ThemeLibrary.theme(id: "northPole")) { showPhotoMaker = true }
                                 makeTile(t, "Mix themes", symbol: "square.stack.3d.up.fill", art: ThemeLibrary.theme(id: "tokyoNeon")) { showMixer = true }
@@ -142,9 +131,10 @@ struct ThemesView: View {
                         Spacer(minLength: 90)
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, 8)
                 }
                 .scrollDismissesKeyboard(.immediately)
+                .ignoresSafeArea(edges: .top)
+            }
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $detail) { th in
@@ -238,7 +228,7 @@ struct ThemesView: View {
             ThemeArt(theme: th).frame(width: 104, height: 180)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(current ? t.accent : Color.white.opacity(0.1), lineWidth: current ? 3 : 1))
+                    .strokeBorder(t.accent, lineWidth: current ? 3 : 0))
             Text(th.name).font(.system(size: 13, weight: .semibold, design: t.fontDesign))
                 .foregroundStyle(t.ink).lineLimit(1).frame(width: 104)
         }
@@ -283,7 +273,6 @@ struct ThemesView: View {
         }
         .frame(width: 150, height: 104)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(m.name) mood, \(themes.count) themes")
     }
@@ -313,24 +302,73 @@ struct ThemesView: View {
 
     private var featured: [PlugdTheme] { Array(ThemeSort.order(ThemeLibrary.gallery, by: .hot).prefix(6)) }
 
-    /// Big swipeable posters of the hottest looks.
-    private func featuredRow(_ t: PlugdTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 14) {
-                ForEach(featured) { th in
-                    Button { open(th, from: featured, zoom: "featured-" + th.id) } label: { FeaturedCard(theme: th, current: th.id == app.themeID) }
-                        .buttonStyle(PressStyle())
-                        .frame(width: 320, height: 440)
-                        .matchedTransitionSource(id: "featured-" + th.id, in: zoom)
+    /// Title, dice and + : white on the poster, theme ink on the plain page.
+    private func header(_ t: PlugdTheme, onArt: Bool) -> some View {
+        let ink: Color = onArt ? .white : t.ink
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Themes").font(PosterType.title(t.fontDesign)).foregroundStyle(ink)
+                Text("\(app.allThemes.count) looks").font(.system(size: 15, weight: .medium, design: t.fontDesign))
+                    .foregroundStyle(ink.opacity(0.7))
+            }
+            .shadow(color: .black.opacity(onArt ? 0.35 : 0), radius: 10)
+            Spacer()
+            Button { surprise() } label: {
+                if onArt {
+                    GlassIcon(symbol: "dice.fill", size: 46)
+                } else {
+                    Image(systemName: "dice.fill").font(.system(size: 18, weight: .bold))
+                        .frame(width: 46, height: 46)
+                        .background(Circle().fill(t.ink.opacity(0.1)))
+                        .foregroundStyle(t.ink)
                 }
             }
-            .scrollTargetLayout()
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Surprise me")
+            Button { Haptics.tap(); showMaker = true } label: {
+                Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(t.accent))
+                    .foregroundStyle(t.onAccent)
+                    .shadow(color: t.accent.opacity(0.4), radius: 12, y: 4)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Make a theme")
         }
-        .contentMargins(.horizontal, 20, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
-        .frame(height: 440)
-        .padding(.horizontal, -20)
+    }
+
+    /// The hottest looks edge to edge under the status bar, one page at a time, with onboarding's dots.
+    private func featuredPoster(_ t: PlugdTheme, top: CGFloat) -> some View {
+        let items = featured
+        let index: Int = items.firstIndex { $0.id == featuredPage } ?? 0
+        let height: CGFloat = top + 580
+        return ZStack(alignment: .top) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(items) { th in
+                        Button { open(th, from: items, zoom: "featured-" + th.id) } label: {
+                            FeaturedCard(theme: th, current: th.id == app.themeID, bleed: true, topInset: top)
+                        }
+                        .buttonStyle(.plain)
+                        .containerRelativeFrame(.horizontal)
+                        .matchedTransitionSource(id: "featured-" + th.id, in: zoom)
+                        .id(th.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $featuredPage)
+            .onChange(of: featuredPage) { _, _ in Haptics.select() }
+            header(t, onArt: true)
+                .padding(.horizontal, 20)
+                .padding(.top, top + 8)
+            PageDots(count: items.count, index: index)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 20)
+        }
+        .frame(height: height)
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 36, bottomTrailingRadius: 36, style: .continuous))
     }
 
     private func makeTile(_ t: PlugdTheme, _ title: String, symbol: String, art: PlugdTheme, action: @escaping () -> Void) -> some View {
@@ -350,9 +388,8 @@ struct ThemesView: View {
                 .padding(14)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 132)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+            .frame(height: 150)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -428,11 +465,17 @@ struct ThemeCard: View {
 }
 
 /// Featured poster: the theme's art edge to edge with its phone floating on it.
+/// `bleed` drops the card edge and leaves room for a header above and page dots below.
 struct FeaturedCard: View {
     let theme: PlugdTheme
     let current: Bool
+    var bleed = false
+    var topInset: CGFloat = 0
 
     var body: some View {
+        let phoneTop: CGFloat = bleed ? topInset + 92 : 44
+        let textBottom: CGFloat = bleed ? 54 : 20
+        let corner: CGFloat = bleed ? 0 : 32
         ZStack(alignment: .bottomLeading) {
             ThemeArt(theme: theme)
             PhoneFrame(corner: 26) { HomeScreenMock(theme: theme, showLabels: false) }
@@ -440,21 +483,29 @@ struct FeaturedCard: View {
                 .rotationEffect(.degrees(8))
                 .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .offset(x: 28, y: 44)
+                .offset(x: 28, y: phoneTop)
+            if bleed {
+                // Keeps the white header readable on pale art.
+                LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.28)],
+                               startPoint: .top, endPoint: .bottom)
+            }
             LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(0.8), location: 1)],
                            startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 6) {
                 Kicker(text: current ? "In use" : "Featured")
                 Text(theme.name)
-                    .font(.system(size: 32, weight: .bold, design: theme.fontDesign))
+                    .font(bleed ? PosterType.title(theme.fontDesign) : .system(size: 32, weight: .bold, design: theme.fontDesign))
                     .foregroundStyle(.white)
                     .lineLimit(2).minimumScaleFactor(0.7)
                 Text(theme.vibe).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, textBottom)
+            .padding(.top, 20)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.white.opacity(bleed ? 0 : 0.12), lineWidth: 1))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Featured: \(theme.name). \(theme.vibe)")
     }
