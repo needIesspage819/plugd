@@ -31,6 +31,12 @@ enum IntentWall {
         let favs = app.favorites.map { ThemeLibrary.theme(id: $0, custom: app.customThemes) }
         return favs.count >= 2 ? favs : app.allThemes
     }
+    /// The i-th theme of the pool, wrapping round; the current theme if the pool is somehow empty.
+    static func pick(_ i: Int) -> PlugdTheme {
+        let list = pool
+        guard !list.isEmpty else { return AppState.shared.theme }
+        return list[abs(i) % list.count]
+    }
 }
 
 /// Returns the normal or charging wallpaper as a picture, for Shortcuts' Set Wallpaper.
@@ -38,7 +44,11 @@ struct GetWallpaperIntent: AppIntent {
     static var title: LocalizedStringResource = "Get Wallpaper"
     static var description = IntentDescription("Gives back your Plugd normal or charging wallpaper as a picture. Auto picks charging when the phone is plugged in, so one action works in both charger automations.")
 
-    @Parameter(title: "Which", default: .charging) var which: WallKind
+    @Parameter(title: "Which", default: .normal) var which: WallKind
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Get \(\.$which) Plugd wallpaper")
+    }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
@@ -62,6 +72,10 @@ struct SetThemeIntent: AppIntent {
 
     @Parameter(title: "Theme") var theme: ThemeEntity
 
+    static var parameterSummary: some ParameterSummary {
+        Summary("Set Plugd theme to \(\.$theme)")
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog {
         IntentWall.switchTo(theme.theme)
@@ -78,9 +92,8 @@ struct NextThemeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let list = IntentWall.pool
-        let i = list.firstIndex { $0.id == AppState.shared.themeID }.map { $0 + 1 } ?? 0
-        let t = list[i % list.count]
+        let i = IntentWall.pool.firstIndex { $0.id == AppState.shared.themeID }.map { $0 + 1 } ?? 0
+        let t = IntentWall.pick(i)
         IntentWall.switchTo(t)
         AutoTrack.setTheme.mark()
         return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
@@ -95,7 +108,7 @@ struct RandomThemeIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let list = IntentWall.pool
-        let t = list.filter { $0.id != AppState.shared.themeID }.randomElement() ?? list[0]
+        let t = list.filter { $0.id != AppState.shared.themeID }.randomElement() ?? AppState.shared.theme
         IntentWall.switchTo(t)
         AutoTrack.setTheme.mark()
         return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
@@ -109,9 +122,8 @@ struct ThemeOfTheDayIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let list = IntentWall.pool
         let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
-        let t = list[day % list.count]
+        let t = IntentWall.pick(day)
         IntentWall.switchTo(t)
         AutoTrack.daily.mark()
         return .result(value: try IntentWall.file(IntentWall.spec(t), name: t.id))
@@ -127,6 +139,15 @@ struct TimeOfDayThemeIntent: AppIntent {
     @Parameter(title: "Afternoon (12 to 5)") var afternoon: ThemeEntity?
     @Parameter(title: "Evening (5 to 9)") var evening: ThemeEntity?
     @Parameter(title: "Night (9 to 5)") var night: ThemeEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Plugd theme for the time of day") {
+            \.$morning
+            \.$afternoon
+            \.$evening
+            \.$night
+        }
+    }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
@@ -168,6 +189,13 @@ struct ShuffleWallpaperIntent: AppIntent {
     @Parameter(title: "Themes", default: .favorites) var pool: ShufflePool
     @Parameter(title: "Look", default: .any) var look: ShuffleLook
     @Parameter(title: "Also switch Plugd to that theme", default: false) var switchTheme: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Shuffle wallpaper from \(\.$pool)") {
+            \.$look
+            \.$switchTheme
+        }
+    }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
@@ -225,5 +253,9 @@ struct PlugdShortcuts: AppShortcutsProvider {
                     shortTitle: "Theme of the Day", systemImageName: "calendar")
         AppShortcut(intent: TimeOfDayThemeIntent(), phrases: ["\(.applicationName) time of day theme"],
                     shortTitle: "Time of Day Theme", systemImageName: "clock.fill")
+        AppShortcut(intent: PluggedInIntent(), phrases: ["\(.applicationName) plugged in", "\(.applicationName) charging mode"],
+                    shortTitle: "Plugged In", systemImageName: "bolt.fill")
+        AppShortcut(intent: UnpluggedIntent(), phrases: ["\(.applicationName) unplugged", "End \(.applicationName) charge timer"],
+                    shortTitle: "Unplugged", systemImageName: "bolt.slash.fill")
     }
 }

@@ -49,12 +49,19 @@ struct OpenChargeIntent: AppIntent {
 
 /// Which Shortcuts automations have really run, so the app's Automations list can tick them off by itself.
 /// shortcut: iOS has no API to list a user's automations, so "seen running" is the only honest signal.
+/// Kept in the App Group (with a local copy) so widgets can read it too; old local-only records still count.
 enum AutoTrack: String, CaseIterable {
-    case wallpaperShortcut, chargerOn, chargerOff, chargingScreen, daily, setTheme
+    case wallpaperShortcut, chargerOn, chargerOff, chargingScreen, chargeTimer, daily, setTheme
     var key: String { "plugd.auto.seen.\(rawValue)" }
-    var lastSeen: Date? { UserDefaults.standard.object(forKey: key) as? Date }
-    func mark() { UserDefaults.standard.set(Date(), forKey: key) }
-    func reset() { UserDefaults.standard.removeObject(forKey: key) }
+    var lastSeen: Date? { SharedStore.object(key) as? Date }
+    func mark(_ at: Date = Date()) {
+        UserDefaults.standard.set(at, forKey: key)
+        SharedStore.mirror(at, key)
+    }
+    func reset() {
+        UserDefaults.standard.removeObject(forKey: key)
+        SharedStore.group?.removeObject(forKey: key)
+    }
 
     /// Plugged in right now (full on the charger counts).
     @MainActor static var charging: Bool {
