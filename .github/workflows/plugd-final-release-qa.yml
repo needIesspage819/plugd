@@ -1,0 +1,152 @@
+name: Plugd 0.6.92 final release QA
+on:
+  push:
+    branches: [polish/qa-release-062-final]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install xcodegen
+
+      - name: Pack icon packs
+        # One file per icon pack instead of ~20k tiny JPEGs: ~40 MB less on the phone. Same bytes; loose files still load if skipped.
+        run: python3 tools/pack_iconpacks.py
+
+      - name: Make Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set +e
+          xcodebuild \
+            -project Plugd.xcodeproj \
+            -scheme Plugd \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1
+          code=$?
+          tail -5 build.log
+          grep -n -A30 "error:" build.log | grep -v "^[0-9]*-\s*$" | cut -c1-400 | head -120 || true
+          ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
+          if [ "$code" -ne 0 ] || [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
+            [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
+            MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
+            echo "::error title=Build errors::$MSG"
+            exit 1
+          fi
+          grep -E "warning: " build.log | grep -E "/(App|Shared|Widgets)/" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -30 > warnings.txt
+          if [ -s warnings.txt ]; then
+            MSG=$(python3 -c "import sys;print(open('warnings.txt').read().replace('%','%25').replace('\n','%0A'))")
+            echo "::warning title=Build warnings::$MSG"
+          fi
+
+      - name: Pack IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
+          ls Payload/Plugd.app/PlugIns || true
+          # Unsigned build drops entitlements; ad-hoc sign so the IPA carries the App Group for the sideload signer.
+          codesign -f -s - --entitlements Widgets/PlugdWidgets.entitlements Payload/Plugd.app/PlugIns/PlugdWidgets.appex \
+            && codesign -f -s - --entitlements App/Plugd.entitlements Payload/Plugd.app \
+            || echo "::warning title=Entitlements::ad-hoc sign failed, IPA has no App Group (widgets use fallback theme)"
+          # -1: the art is already jpg/webp, max compression only burns CPU
+          zip -qry -1 Plugd.ipa Payload
+          unzip -tq Plugd.ipa
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/Info.plist"
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/PlugIns/PlugdWidgets.appex/Info.plist"
+          unzip -Z1 Plugd.ipa > package-files.txt
+          for asset in signalCoast.jpg signalCoast_1.jpg signalCoast_w1.jpg signalCoast_w2.jpg signalCoast_c1.webp signalCoast_c2.webp kilnCourt.jpg kilnCourt_1.jpg kilnCourt_w1.jpg kilnCourt_w2.jpg kilnCourt_c1.webp kilnCourt_c2.webp; do
+            grep -F "/$asset" package-files.txt
+          done
+          ls -lh Plugd.ipa
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plugd-ipa
+          path: Plugd.ipa
+
+      - name: Attach package manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-manifest
+          path: package-files.txt
+  mixer:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-navigation.yml
+      - name: Select and boot iPhone
+        timeout-minutes: 7
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [v for k, vs in json.load(sys.stdin)["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")]
+          preferred = [v for n in ["iPhone 12 mini", "iPhone 17 Pro", "iPhone 17"] for v in devices if v["name"] == n]
+          print((preferred or devices)[0]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Verify real mixer entry and charging preview
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme NavigationQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath MixerQA.xcresult -only-testing:PlugdNavigationUITests/PlugdMixerTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test 2>&1 | tee mixer-real-entry.log | tail -160
+      - name: Collect screenshot and hierarchy
+        if: always()
+        run: |
+          if [ -d MixerQA.xcresult ]; then
+            xcrun xcresulttool export attachments --path MixerQA.xcresult --output-path attachments || true
+            xcrun xcresulttool get test-results summary --path MixerQA.xcresult > result-summary.json || true
+          fi
+          if [ -n "$DEV" ]; then
+            xcrun simctl io "$DEV" screenshot posttest.png || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-mixer-live-geometry
+          path: |
+            *.log
+            *.json
+            *.png
+            attachments
+            MixerQA.xcresult
