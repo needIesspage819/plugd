@@ -26,33 +26,30 @@ struct BatterySmallFace: View {
     var fullText: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        // Status sits in the top row, so nothing small hangs under the big number.
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
                 Image(systemName: charging ? "bolt.fill" : "battery.100")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(theme.accent)
-                Spacer()
-                Text(charging ? "Charging" : "Battery")
+                Spacer(minLength: 0)
+                Text(level == nil ? "Open Plugd" : (fullText ?? (charging ? "Charging" : "Battery")))
                     .font(.system(size: 11, weight: .semibold, design: theme.fontDesign))
                     .foregroundStyle(theme.inkSoft)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
             ZStack {
-                BatteryRing(theme: theme, level: level ?? 0, lineWidth: 9)
+                BatteryRing(theme: theme, level: level ?? 0, lineWidth: 10)
                 Text(level.map { "\(Int(($0 * 100).rounded()))" } ?? "--")
-                    .font(.system(size: 30, weight: .bold, design: theme.fontDesign))
+                    .font(.system(size: 34, weight: .bold, design: theme.fontDesign))
                     .foregroundStyle(theme.ink)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
-            .frame(width: 84, height: 84)
+            .frame(width: 96, height: 96)
             .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
-            Text(fullText ?? (level == nil ? "Open Plugd once" : "Plugd"))
-                .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
-                .foregroundStyle(theme.inkSoft)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
         }
     }
 }
@@ -73,13 +70,14 @@ struct BatteryMediumFace: View {
             }
             .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 6) {
+                Text(charging ? (fullText ?? "Charging") : "On battery")
+                    .font(.system(size: 14, weight: .semibold, design: theme.fontDesign))
+                    .foregroundStyle(theme.accent)
+                    .lineLimit(1)
                 Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "--")
                     .font(.system(size: 44, weight: .bold, design: theme.fontDesign))
                     .foregroundStyle(theme.ink)
                     .monospacedDigit()
-                Text(charging ? (fullText ?? "Charging") : "On battery")
-                    .font(.system(size: 14, weight: .semibold, design: theme.fontDesign))
-                    .foregroundStyle(theme.inkSoft)
                 Capsule()
                     .fill(theme.ink.opacity(0.12))
                     .frame(height: 8)
@@ -97,19 +95,18 @@ struct DateFace: View {
     let theme: PlugdTheme
     let date: Date
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(date.formatted(.dateTime.weekday(.wide)).uppercased())
+        // Weekday and month ride above the big day; nothing small under it.
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(date.formatted(.dateTime.weekday(.wide))) · \(date.formatted(.dateTime.month(.abbreviated)))".uppercased())
                 .font(.system(size: 12, weight: .bold, design: theme.fontDesign))
                 .foregroundStyle(theme.accent)
                 .tracking(1.2)
-            Text(date.formatted(.dateTime.day()))
-                .font(.system(size: 64, weight: .bold, design: theme.fontDesign))
-                .foregroundStyle(theme.ink)
-                .minimumScaleFactor(0.5)
+                .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            Text(date.formatted(.dateTime.month(.wide).year()))
-                .font(.system(size: 13, weight: .medium, design: theme.fontDesign))
-                .foregroundStyle(theme.inkSoft)
+            Text(date.formatted(.dateTime.day()))
+                .font(.system(size: 80, weight: .bold, design: theme.fontDesign))
+                .foregroundStyle(theme.ink)
+                .lineLimit(1).minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

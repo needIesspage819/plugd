@@ -258,21 +258,25 @@ struct CountdownFace: View {
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: entry.target).day ?? 0)
     }
     private var label: String {
-        days == 0 ? "\(entry.title) is today" : days == 1 ? "day until \(entry.title)" : "days until \(entry.title)"
+        days == 0 ? entry.title : days == 1 ? "\(entry.title) in" : "days until \(entry.title)"
     }
 
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text(days == 0 ? "\(entry.title) today" : "\(days) days to \(entry.title)")
+            Text(days == 0 ? "\(entry.title) today" : days == 1 ? "\(entry.title) tomorrow" : "\(days) days to \(entry.title)")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
-                Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(label).font(.caption).lineLimit(1)
+                Text(label).font(.caption.weight(.semibold)).lineLimit(1)
+                if days == 1 {
+                    Text(entry.target, style: .timer).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                } else {
+                    Text(days == 0 ? "Today" : "\(days)").font(.system(size: 30, weight: .bold, design: .rounded))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium)
+            CountdownBig(theme: entry.theme, days: days, label: label, object: family == .systemMedium, target: entry.target)
         }
     }
 }
