@@ -385,7 +385,12 @@ struct HomeWidgetView: View {
                 case .acc:
                     pic(0)
                 case .tile:
-                    if let img = Cutouts.image(theme, 2) {
+                    if theme.objectSource.id == "kilnCourt", let img = Cutouts.trimmed(theme, 2) {
+                        // Keep the whole portrait-shaped vessel inside the wide frame.
+                        Image(uiImage: img).resizable().scaledToFit()
+                            .padding(m * 0.08)
+                            .frame(width: w, height: h)
+                    } else if let img = Cutouts.image(theme, 2) {
                         Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
                     } else { pic(0) }
                 case .photoClock(let n):
@@ -559,12 +564,15 @@ struct HomeScreenMock: View {
         VStack(spacing: icon * 0.08) {
             ThemedIcon(app: app, theme: theme, size: icon, custom: IconStore.shared.photos[app.id], monogram: IconStore.shared.saved.monogram)
             if showLabels {
-                // Plain white label with a soft shadow, like iOS: no pill behind it.
+                // In this mock only, warm ink stays legible on Kiln Court’s pale plaster.
+                let onPlaster = theme.wallPhotos.first == "b:kilnCourt"
                 Text(app.name)
                     .font(.system(size: max(5, icon * 0.18), weight: .medium))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.75), radius: icon * 0.04, y: icon * 0.01)
-                    .shadow(color: .black.opacity(0.35), radius: icon * 0.1)
+                    .foregroundStyle(onPlaster ? Color(hex: "3D2926") : .white)
+                    .shadow(color: onPlaster ? Color.white.opacity(0.85) : .black.opacity(0.75),
+                            radius: icon * 0.04, y: icon * 0.01)
+                    .shadow(color: onPlaster ? Color.white.opacity(0.48) : .black.opacity(0.35),
+                            radius: icon * 0.1)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: icon * 1.3)
             }

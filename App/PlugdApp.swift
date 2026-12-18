@@ -99,8 +99,9 @@ struct RootView: View {
                 AutomationsSheet(theme: t)
             } else if Snapshot.screen == "apply-progress" {
                 ApplyAllSheet(theme: t).environmentObject(app)
-            } else if Snapshot.screen == "preview-lock" {
-                ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) }.ignoresSafeArea()
+            } else if Snapshot.screen == "preview-lock" || Snapshot.screen == "preview-lock-alt" {
+                let variant = Snapshot.screen == "preview-lock-alt" ? 1 : 0
+                ZStack { ThemeArt(theme: t, variant: variant); LockScreenMock(theme: t) }.ignoresSafeArea()
             } else if app.onboarded {
                 TabView(selection: $app.tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }
