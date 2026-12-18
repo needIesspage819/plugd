@@ -150,12 +150,14 @@ struct ChargingScreenView: View {
             .opacity(battery.isCharging ? 1 : 0.7)
 
         if style == .digits {
-            // Only Big Digits uses the animation as the sole visible battery readout.
+            // Paper White's flat, pale sky makes a solid scrim core look like a dark circle.
+            let paper = t.usesSoftPaperDigitBackdrop
+            let radius: CGFloat = paper ? 180 : 165
             ZStack { graphic }
                 .background {
-                    RadialGradient(colors: [.black.opacity(0.70), .clear], center: .center,
-                                   startRadius: 95, endRadius: 165)
-                        .frame(width: 330, height: 330)
+                    RadialGradient(colors: [.black.opacity(paper ? 0.46 : 0.70), .clear], center: .center,
+                                   startRadius: paper ? 0 : 95, endRadius: radius)
+                        .frame(width: radius * 2, height: radius * 2)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Battery level")

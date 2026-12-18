@@ -258,14 +258,20 @@ private struct RingsCharge: View {
     }
 }
 
+extension PlugdTheme {
+    var usesSoftPaperDigitBackdrop: Bool { wallPhotos.first == "b:paperWhite" }
+}
+
 /// Huge gradient number with a moving sheen.
 private struct DigitsCharge: View {
     let theme: PlugdTheme; let level: Double; let t: Double
     let liftDarkStops: Bool
 
     private func ink(_ color: Color) -> Color {
+        guard liftDarkStops else { return color }
+        if theme.usesSoftPaperDigitBackdrop { return color.mix(with: .white, by: 0.95) }
         // An ink-colored palette stop can disappear against the full-screen digits' dark scrim.
-        liftDarkStops && color.luminance < 0.52 ? color.mix(with: .white, by: 0.55) : color
+        return color.luminance < 0.52 ? color.mix(with: .white, by: 0.55) : color
     }
 
     var body: some View {
