@@ -44,9 +44,9 @@ struct HomeView: View {
                     ScreenBackground(theme: t)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 34) {
-                            hero(t, top: geo.safeAreaInsets.top)
-                            VStack(alignment: .leading, spacing: 34) {
-                                statusStrip(t)
+                            // Fills the screen like an onboarding page, leaving the next header peeking.
+                            hero(t, top: geo.safeAreaInsets.top, height: max(geo.size.height + geo.safeAreaInsets.top - 64, 600))
+                            VStack(alignment: .leading, spacing: 40) {
                                 VStack(alignment: .leading, spacing: 14) {
                                     SectionHeader(theme: t, title: "Create")
                                     createRow(t)
@@ -98,12 +98,15 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    /// The theme in use, full-bleed under the status bar, like the onboarding pages.
-    private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
+    /// The theme in use as a full-screen poster, paced like the onboarding pages:
+    /// slow-breathing art, one big name, one main button. A new theme slides in from the right.
+    private func hero(_ t: PlugdTheme, top: CGFloat, height: CGFloat) -> some View {
         let still = reduceMotion
+        let page: Animation? = still ? nil : Animation.smooth(duration: 0.55)
         return ZStack(alignment: .bottomLeading) {
             ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
                 .animation(.smooth(duration: 0.6), value: t.id)
+                .breathing(!still && !Snapshot.isOn)
                 // Slow parallax on scroll; pulled down, the art stretches to fill the gap.
                 // Reduce Motion: the art scrolls with the page, but still fills a pull-down.
                 .visualEffect { content, proxy in
@@ -112,43 +115,51 @@ struct HomeView: View {
                     let s: CGFloat = y > 0 ? 1 + y / 300 : 1
                     return content.offset(y: dy).scaleEffect(s, anchor: .top)
                 }
-            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
-                                   .init(color: .clear, location: 0.22),
-                                   .init(color: .clear, location: 0.42),
-                                   .init(color: .black.opacity(0.6), location: 0.86),
-                                   .init(color: t.c0, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: heroStops(t), startPoint: .top, endPoint: .bottom)
 
-            PhoneFrame(corner: 22) { HomeScreenMock(theme: t, showLabels: false) }
-                .frame(width: 122, height: 264)
-                .rotationEffect(.degrees(6))
-                .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, top + 86)
-                .padding(.trailing, 26)
+            ZStack {
+                PhoneFrame(corner: 24) { HomeScreenMock(theme: t, showLabels: false) }
+                    .frame(width: 136, height: 294)
+                    .rotationEffect(.degrees(6))
+                    .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
+                    .id(t.id)
+                    .transition(.posterPage)
+            }
+            .animation(page, value: t.id)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, top + 90)
+            .padding(.trailing, 26)
+            .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Kicker(text: "Now using")
-                    Text(t.name)
-                        .font(.system(size: 44, weight: .bold, design: t.fontDesign))
-                        .foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.6)
-                    Text(t.vibe).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 22) {
+                ZStack(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Kicker(text: "Now using")
+                        Text(t.name)
+                            .font(PosterType.display(t.fontDesign))
+                            .foregroundStyle(.white)
+                            .lineLimit(2).minimumScaleFactor(0.55)
+                        Text(t.vibe).font(PosterType.lede).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    }
+                    .id(t.id)
+                    .transition(.posterPage)
                 }
+                .animation(page, value: t.id)
                 .shadow(color: .black.opacity(0.35), radius: 12)
+                .accessibilityElement(children: .combine)
+                statusLine(t)
                 HStack(spacing: 10) {
                     Button { Haptics.tap(.medium); applyAll = true } label: {
                         Label("Put on my phone", systemImage: "wand.and.stars")
                     }
-                    .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark))
-                    Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 52) }
+                    .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark, big: true))
+                    Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 58) }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Random theme")
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 40)
+            .padding(.bottom, 34)
 
             HStack {
                 Image("PlugdLogo").resizable().frame(width: 40, height: 40)
@@ -165,9 +176,23 @@ struct HomeView: View {
             .padding(.top, top + 6)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(height: top + 560)
+        .frame(height: height)
         // Clip the sides and bottom only, so the stretch can reach above the top.
         .mask(Rectangle().padding(.top, -800))
+    }
+
+    /// Dark scrim behind the white text. Light themes fade from the art straight into the page,
+    /// so the scrim never mixes with a pale background into grey.
+    private func heroStops(_ t: PlugdTheme) -> [Gradient.Stop] {
+        let top: [Gradient.Stop] = [.init(color: .black.opacity(0.45), location: 0),
+                                    .init(color: .clear, location: 0.2),
+                                    .init(color: .clear, location: 0.42)]
+        if t.isDark {
+            return top + [.init(color: .black.opacity(0.65), location: 0.8), .init(color: t.c0, location: 1)]
+        }
+        return top + [.init(color: .black.opacity(0.6), location: 0.78),
+                      .init(color: .black.opacity(0.25), location: 0.93),
+                      .init(color: t.c0, location: 1)]
     }
 
     private var greeting: String {
@@ -177,48 +202,38 @@ struct HomeView: View {
 
     // MARK: Status
 
-    /// Battery and sideload days in one quiet strip.
-    private func statusStrip(_ t: PlugdTheme) -> some View {
+    /// Battery and sideload days as one quiet line on the poster, not a box.
+    private func statusLine(_ t: PlugdTheme) -> some View {
         let days = ProvisionInfo.daysLeft
         let warn = (days ?? 9) <= 1
-        return HStack(spacing: 0) {
+        let pct = "\(Int((battery.level * 100).rounded()))%"
+        let label = batteryLabel
+        let power = label == "Battery" ? pct : "\(pct) · \(label)"
+        let sign = days.map { warn ? "Re-sign now" : "\(max($0, 0))d to re-sign" } ?? "No expiry"
+        let signTint: Color = warn ? Color.orange : Color.white.opacity(0.8)
+        return HStack(spacing: 18) {
             Button { Haptics.tap(); app.tab = .charge } label: {
-                statusCell(t, symbol: battery.isCharging ? "bolt.fill" : "battery.75", tint: t.accent,
-                           value: "\(Int((battery.level * 100).rounded()))%",
-                           label: batteryLabel)
+                Label(power, systemImage: battery.isCharging ? "bolt.fill" : "battery.75").hitTarget()
             }
             .buttonStyle(PressStyle())
-            Rectangle().fill(t.ink.opacity(0.1)).frame(width: 1, height: 44)
-            statusCell(t, symbol: "signature", tint: warn ? .orange : t.accent,
-                       value: days.map { "\(max($0, 0))d" } ?? "OK",
-                       label: days == nil ? "No expiry" : warn ? "Re-sign now" : "to re-sign")
-                .accessibilityElement(children: .combine)
+            .accessibilityLabel("Battery \(power)")
+            Label(sign, systemImage: "signature").foregroundStyle(signTint)
         }
-        .card(t, padding: 18, radius: 26)
+        .font(.system(size: 14, weight: .semibold, design: t.fontDesign))
+        .foregroundStyle(Color.white.opacity(0.8))
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.vertical, -10) // keep the line tight; the battery tap area stays 44pt
     }
 
     private var batteryLabel: String {
-        // Short form ("Full 1h 20m") so wide theme fonts still fit half the strip.
+        // Short form ("Full 1h 20m") so wide theme fonts still fit the line.
         if let m = battery.minutesToFull {
             let mins = Int(m.rounded())
             return mins < 60 ? "Full in \(mins)m" : "Full \(mins / 60)h \(mins % 60)m"
         }
         return battery.isFull ? "Full" : "Battery"
-    }
-
-    private func statusCell(_ t: PlugdTheme, symbol: String, tint: Color, value: String, label: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(tint.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value).font(.system(size: 24, weight: .bold, design: t.fontDesign)).foregroundStyle(t.ink).monospacedDigit()
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(t.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
     }
 
     // MARK: Create
