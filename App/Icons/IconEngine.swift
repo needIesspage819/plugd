@@ -625,7 +625,7 @@ final class ProfileServer {
         if listener == nil || !ready { await startListener() }
         guard ready else { return nil }
         keepAlive()
-        return URL(string: "http://localhost:\(port)/plugd.mobileconfig")
+        return URL(string: "http://127.0.0.1:\(port)/plugd.mobileconfig")
     }
 
     /// Called when Plugd comes back to the front: if Safari may still need the file, listen again.
@@ -637,7 +637,11 @@ final class ProfileServer {
     private func startListener() async {
         stopListener()
         for p in UInt16(8833)...UInt16(8840) {
-            guard let nwPort = NWEndpoint.Port(rawValue: p), let l = try? NWListener(using: .tcp, on: nwPort) else { continue }
+            guard let nwPort = NWEndpoint.Port(rawValue: p) else { continue }
+            // Loopback only: Safari on this phone is the only client, nobody else on the Wi-Fi.
+            let params = NWParameters.tcp
+            params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: nwPort)
+            guard let l = try? NWListener(using: params) else { continue }
             l.newConnectionHandler = ProfileServer.handler(box: box)
             let once = OnceFlag()
             let ok: Bool = await withCheckedContinuation { c in
