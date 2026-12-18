@@ -84,6 +84,8 @@ struct RootView: View {
                 .background(Color.black)
             } else if Snapshot.screen == "live-activity" {
                 ChargeLiveGallery(theme: t)
+            } else if Snapshot.screen?.hasPrefix("widget-wall") == true {
+                WidgetWall(theme: t, page: WidgetWall.page(Snapshot.screen))
             } else if Snapshot.screen == "automations" {
                 AutomationsSheet(theme: t)
             } else if Snapshot.screen == "preview-lock" {

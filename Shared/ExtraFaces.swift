@@ -5,7 +5,10 @@ import WidgetKit
 struct ClockFace: View {
     let theme: PlugdTheme
     let date: Date
-    @Environment(\.widgetFamily) private var family
+    /// Set by the in-app widget wall; a real widget leaves it nil and reads its family from the system.
+    var size: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var envFamily
+    private var family: WidgetFamily { size ?? envFamily }
 
     var body: some View {
         GeometryReader { g in
@@ -119,6 +122,8 @@ struct CountdownBig: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.6), radius: 5)
+                // With the object on the right, the words stay on the left half so "Today" can't run under it.
+                .frame(maxWidth: object ? g.size.width * 0.52 : .infinity, alignment: .leading)
                 .padding(s * 0.1)
             }
             .frame(width: g.size.width, height: g.size.height)
@@ -132,7 +137,9 @@ struct PhotoStackFace: View {
     let date: Date
     /// Taps on the widget; each one deals the next photo onto the pile.
     var taps = 0
-    @Environment(\.widgetFamily) private var family
+    var size: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var envFamily
+    private var family: WidgetFamily { size ?? envFamily }
     private var step: Int { let c = Calendar.current; return c.component(.hour, from: date) * 4 + c.component(.minute, from: date) / 15 + taps }
 
     var body: some View {
@@ -143,12 +150,13 @@ struct PhotoStackFace: View {
             let offs: [CGSize] = family == .systemSmall
                 ? [CGSize(width: -s * 0.06, height: s * 0.03), CGSize(width: s * 0.05, height: -s * 0.02)]
                 : [CGSize(width: -s * 0.55, height: s * 0.04), CGSize(width: s * 0.55, height: s * 0.02), .zero]
-            let side = family == .systemSmall ? s * 0.7 : s * 0.66
+            // Large: smaller prints pulled in, so the tilted outer ones stay inside the widget.
+            let side = family == .systemSmall ? s * 0.7 : family == .systemLarge ? s * 0.52 : s * 0.66
             ZStack {
                 ForEach(0..<n, id: \.self) { i in
                     Polaroid(image: theme.widgetPhoto(step + i), side: side, caption: i == n - 1 ? theme.name.lowercased() : nil, ink: theme.accent)
                         .rotationEffect(.degrees(tilts[i % 3] + Double((step * 7 + i * 3) % 5) - 2))
-                        .offset(family == .systemLarge && i < 2 ? CGSize(width: offs[i].width * 0.45, height: (i == 0 ? -1 : 1) * s * 0.18) : offs[i])
+                        .offset(family == .systemLarge && i < 2 ? CGSize(width: offs[i].width * 0.3, height: (i == 0 ? -1 : 1) * s * 0.17) : offs[i])
                 }
             }
             .frame(width: g.size.width, height: g.size.height)

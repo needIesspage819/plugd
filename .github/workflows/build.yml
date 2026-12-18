@@ -178,6 +178,11 @@ jobs:
           shoot photo-icons neonVolt 7
           shoot apply-all tokyoNeon 6
           shoot automations tokyoNeon
+          for t in tokyoNeon northPole cherryBlossom; do
+            for p in 1 2 3 4 5 6 7 8 9 10 lock; do
+              shoot "widget-wall-$p" "$t" 3
+            done
+          done
           shoot charge tokyoNeon
           shoot settings tokyoNeon 5
           shoot settings northPole 5
