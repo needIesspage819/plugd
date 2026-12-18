@@ -1,0 +1,66 @@
+name: Plugd Paper White charging fidelity QA
+on:
+  push:
+    branches: [dot/qa-plugd-paper-white-charge]
+permissions:
+  contents: read
+jobs:
+  mini:
+    runs-on: macos-26
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare and verify exact product on shared 12 mini fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          PRODUCT_SHA=bc4359e5ab0cf228dab7a5e05fc4a6f82422f130
+          HARNESS_SHA=49db31f94b9d00d0c6271470ddd31a37b08676d3
+          git fetch --no-tags --depth=1 origin "$PRODUCT_SHA" "$HARNESS_SHA"
+          git checkout --detach "$PRODUCT_SHA"
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+          git checkout "$HARNESS_SHA" -- qa-apply.yml QA/ApplyUITests/PlugdAccessibilityTests.swift tools/run-qa-12mini-accessibility.sh
+          git checkout "$GITHUB_SHA" -- QA/ApplyUITests/PlugdPaperWhiteTests.swift
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          mkdir -p evidence
+          printf '%s\n' "$PRODUCT_SHA" > evidence/product-commit.txt
+          printf '%s\n' "$GITHUB_SHA" > evidence/workflow-commit.txt
+          # Keep the Wave 2 runner's verified build, simulator, Xcode and test-export code.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tools/run-qa-12mini-accessibility.sh')
+          src = p.read_text()
+          marker = '\nsuite=PlugdApplyUITests/PlugdAccessibilityTests\n'
+          assert src.count(marker) == 1
+          p.write_text(src.split(marker)[0] + r'''
+          xcrun simctl ui "$DEV" content_size large
+          run_tests standard \
+              -only-testing:PlugdApplyUITests/PlugdAccessibilityTests/testUnsignedSimulatorHomeDoesNotInventSigningCountdown \
+              -only-testing:PlugdApplyUITests/PlugdPaperWhiteTests/testPaperWhiteAndEspressoBigDigits
+
+          # An optional warm-launch diagnostic of this exact Wave 2 candidate, not the released build.
+          mkdir -p "$out/shots"
+          {
+              xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
+              if xcrun simctl launch "$DEV" com.plugd.app -snapshot preview-home -snapTheme harvest; then
+                  sleep 12
+                  xcrun simctl io "$DEV" screenshot "$out/shots/wave2-warm-harvest-home.png"
+              fi
+          } > "$out/wave2-warm-harvest.log" 2>&1 || true
+          exit "$status"
+          ''')
+          PY
+          bash tools/run-qa-12mini-accessibility.sh "$PRODUCT_SHA" "$PWD/evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-white-12mini-evidence
+          path: |
+            evidence/*.log
+            evidence/*.json
+            evidence/*.txt
+            evidence/shots
+            evidence/standard-attachments
+          if-no-files-found: error
