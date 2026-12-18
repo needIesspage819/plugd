@@ -121,6 +121,7 @@ struct ApplyAllSheet: View {
     @State private var flow: ApplyProgress
     @State private var resumed: Bool
     @State private var choices: ApplyOptions
+    @State private var showSetupOptions = false
     @State private var liveProgress = 0.0
     @State private var guide: Guide?
     @State private var away = false
@@ -150,8 +151,8 @@ struct ApplyAllSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header(t)
+                        if !flow.started { setupOptions(t) }
                         stepsCard(t)
-                        if !flow.started { options(t) }
                         if flow.allFinished { automationsCard(t) }
                         Text("Remove Plugd icons any time: Settings > General > VPN & Device Management.")
                             .font(.caption).foregroundStyle(t.ink.opacity(0.55))
@@ -351,6 +352,24 @@ struct ApplyAllSheet: View {
             .foregroundStyle(t.accent)
             .buttonStyle(.plain)
             .padding(.vertical, 4)
+    }
+
+    private func setupOptions(_ t: PlugdTheme) -> some View {
+        DisclosureGroup(isExpanded: $showSetupOptions) {
+            options(t)
+                .padding(.top, 12)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Setup options").font(.headline)
+                Text("Optional: wallpaper, Live Photo and icon style")
+                    .font(.footnote)
+                    .foregroundStyle(t.inkSoft)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .tint(t.accent)
+        .padding(16)
+        .background(t.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func options(_ t: PlugdTheme) -> some View {
