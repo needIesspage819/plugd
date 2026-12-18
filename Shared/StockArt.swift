@@ -56,7 +56,7 @@ enum StockArt {
 
     /// The app ships small wallpapers to stay light. The full-size photo downloads once, when a theme is used.
     private static func fullURL(_ name: String) -> URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("FullPhotos2/\(name).jpg")  // 2: ignores old copies saved before the upgrade-only check
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("FullPhotos3/\(name).jpg")  // 3: drops full copies of wallpapers replaced since (Golden Hour, Catppuccin Latte)
     }
 
     static func prefetchFull(_ theme: PlugdTheme) {
