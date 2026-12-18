@@ -73,6 +73,13 @@ struct RootView: View {
                     ClockFace(theme: t, date: .now).frame(width: 300, height: 300)
                     AlarmClockFace(theme: t, date: .now).frame(width: 260, height: 260)
                     Text(TickHand.reference, style: .timer).font(.title3.monospacedDigit()).foregroundStyle(.white)
+                    // font check: loaded? and does plain text shape into a hand?
+                    Text(["PlugdHour", "PlugdMinute", "PlugdSecond"].map { "\($0)=\(UIFont(name: $0, size: 12) != nil)" }.joined(separator: " "))
+                        .font(.caption2).foregroundStyle(.yellow)
+                    HStack(spacing: 20) {
+                        Text("37:42:17").font(.custom("PlugdSecond", fixedSize: 60)).frame(width: 60, height: 60).border(.yellow)
+                        Text("37:42:17").font(Font(UIFont(name: "PlugdMinute", size: 60) ?? .systemFont(ofSize: 10))).frame(width: 60, height: 60).border(.yellow)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
