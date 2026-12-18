@@ -32,13 +32,24 @@ final class PlugdApplyTests: XCTestCase {
             for _ in 0..<3 where !element.isHittable { app.swipeUp() }
             for _ in 0..<3 where !element.isHittable { app.swipeDown() }
         }
+        func dragTheSheet(towardBottom: Bool) {
+            let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.35))
+            let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.73))
+            let start = towardBottom ? lower : upper
+            let end = towardBottom ? upper : lower
+            start.press(forDuration: 0.08, thenDragTo: end)
+        }
         func turnOff(_ label: String) {
             let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
-            bringIntoView(toggle)
-            require(toggle.isHittable, "The setup option \(label) must be reachable.")
+            let safeBottom = app.frame.maxY - 125
+            for _ in 0..<3 where !toggle.isHittable || toggle.frame.maxY > safeBottom {
+                dragTheSheet(towardBottom: true)
+            }
+            require(toggle.isHittable && toggle.frame.maxY <= safeBottom, "The setup option \(label) must be above the sticky button.")
             require((toggle.value as? String) == "1", "The fresh fixture must initially enable \(label).")
-            toggle.tap()
-            require((toggle.value as? String) == "0", "The user's explicit opt-out must be visible.")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+            let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: toggle)
+            require(XCTWaiter.wait(for: [off], timeout: 10) == .completed, "The user's explicit opt-out must be visible.")
         }
         func skipFirstVisibleRow() {
             let skip = app.buttons.matching(NSPredicate(format: "label == %@", "Skip")).firstMatch
@@ -106,8 +117,8 @@ final class PlugdApplyTests: XCTestCase {
         let done = app.buttons["Done"]
         require(done.waitForExistence(timeout: 12), "Skipping optional widgets must let the user finish.")
         let completion = app.staticTexts["Setup finished with skipped steps"]
-        bringIntoView(completion)
-        require(completion.isHittable, "Completion must say there were skipped steps.")
+        for _ in 0..<2 { dragTheSheet(towardBottom: false) }
+        require(completion.exists && completion.frame.minY < app.frame.midY, "Completion must say there were skipped steps.")
         require(!app.staticTexts["City Neon is on your phone"].exists, "Completion must not claim the theme was wholly installed.")
         screenshot("06 Completion with honest skipped-step copy")
         done.tap()
