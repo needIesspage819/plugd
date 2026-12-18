@@ -29,9 +29,10 @@ enum LiveExporter {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { throw Failure(message: "Plugd needs permission to add to Photos.") }
 
+        // 1080 wide in the phone's own screen shape (e.g. 1080x2340), so the Lock Screen shows it uncropped.
         let points = WallpaperMaker.screenSize
-        let scale: CGFloat = 2.5
-        let pw = Int(points.width * scale) / 2 * 2, ph = Int(points.height * scale) / 2 * 2
+        let scale: CGFloat = 1080 / points.width
+        let pw = 1080, ph = Int((points.height * scale).rounded()) / 2 * 2
         let fps = 30
         let frames = Int(seconds * Double(fps))
         let id = UUID().uuidString
@@ -49,6 +50,12 @@ enum LiveExporter {
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: pw, AVVideoHeightKey: ph,
+            // Plenty of bits so fine snow and sparks don't smear; Rec. 709 tags so colors match the in-app preview.
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 12_000_000, AVVideoExpectedSourceFrameRateKey: fps,
+                                              AVVideoMaxKeyFrameIntervalKey: fps] as [String: Any],
+            AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                                        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                                        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
         ])
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
@@ -59,12 +66,22 @@ enum LiveExporter {
 
         var metaAdaptor: AVAssetWriterInputMetadataAdaptor?
         if kind == .livePhoto {
-            let item = AVMutableMetadataItem()
-            item.keySpace = .quickTimeMetadata
-            item.key = "com.apple.quicktime.content.identifier" as NSString
-            item.value = id as NSString
-            item.dataType = "com.apple.metadata.datatype.UTF-8"
-            writer.metadata = [item]
+            func meta(_ key: String, _ value: NSCopying & NSObjectProtocol, _ type: String) -> AVMetadataItem {
+                let item = AVMutableMetadataItem()
+                item.keySpace = .quickTimeMetadata
+                item.key = key as NSString
+                item.value = value
+                item.dataType = "com.apple.metadata.datatype." + type
+                return item
+            }
+            // The identifier pairs the video with the still. The other three are what the Camera writes on its own
+            // Live Photos; the Lock Screen looks at them before it offers motion.
+            writer.metadata = [
+                meta("com.apple.quicktime.content.identifier", id as NSString, "UTF-8"),
+                meta("com.apple.quicktime.live-photo.auto", NSNumber(value: Int8(1)), "int8"),
+                meta("com.apple.quicktime.live-photo.vitality-score", NSNumber(value: Float(1)), "float32"),
+                meta("com.apple.quicktime.live-photo.vitality-scoring-version", NSNumber(value: Int64(4)), "int64"),
+            ]
 
             let spec: NSDictionary = [
                 kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: "mdta/com.apple.quicktime.still-image-time",
@@ -74,6 +91,7 @@ enum LiveExporter {
             CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: kCFAllocatorDefault, metadataType: kCMMetadataFormatType_Boxed,
                                                                         metadataSpecifications: [spec] as CFArray, formatDescriptionOut: &desc)
             let metaInput = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: desc)
+            metaInput.expectsMediaDataInRealTime = false
             writer.add(metaInput)
             metaAdaptor = AVAssetWriterInputMetadataAdaptor(assetWriterInput: metaInput)
         }
@@ -88,7 +106,9 @@ enum LiveExporter {
             still.value = 0 as NSNumber
             still.dataType = "com.apple.metadata.datatype.int8"
             let mid = CMTime(value: CMTimeValue(frames / 2), timescale: CMTimeScale(fps))
-            metaAdaptor.append(AVTimedMetadataGroup(items: [still], timeRange: CMTimeRange(start: mid, duration: CMTime(value: 1, timescale: 100))))
+            metaAdaptor.append(AVTimedMetadataGroup(items: [still], timeRange: CMTimeRange(start: mid, duration: CMTime(value: 1, timescale: CMTimeScale(fps)))))
+            // Its only sample is in. Leaving it open makes the writer wait on it and the video stalls.
+            metaAdaptor.assetWriterInput.markAsFinished()
         }
 
         var stillImage: CGImage?
@@ -110,6 +130,8 @@ enum LiveExporter {
             await Task.yield()
         }
         input.markAsFinished()
+        // Exactly `seconds` long (the last frame gets its full 1/30 s).
+        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(fps)))
         await writer.finishWriting()
         guard writer.status == .completed else { throw Failure(message: writer.error?.localizedDescription ?? "Video failed.") }
 
