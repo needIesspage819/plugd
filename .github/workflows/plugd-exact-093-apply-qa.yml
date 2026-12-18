@@ -10,9 +10,120 @@ jobs:
     timeout-minutes: 44
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
       - name: Confirm exact 0.6.93 candidate and prepare
         run: |
-          test "$(git rev-parse HEAD^)" = "161ef3835692f2088b4868d13f600b0002a44f61"
+          git merge-base --is-ancestor "161ef3835692f2088b4868d13f600b0002a44f61" HEAD
+          test -z "$(git diff --name-only "161ef3835692f2088b4868d13f600b0002a44f61" HEAD | grep -Ev '^([.]github/workflows/plugd-exact-093-apply-qa[.]yml|QA/ApplyUITests/PlugdApply(Resume)?Tests[.]swift|qa-apply[.]yml)
+          test "$(git hash-object App/Themes/ApplyAll.swift)" = "060867bf5323a9c2d0e89260d17b00b7491eb3e5"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          python3 tools/pack_iconpacks.py
+          xcodegen generate --spec qa-apply.yml
+      - name: Boot a disposable iPhone simulator
+        timeout-minutes: 7
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [v for k, vs in json.load(sys.stdin)["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")]
+          preferred = [v for n in ["iPhone 12 mini", "iPhone 17 Pro", "iPhone 17"] for v in devices if v["name"] == n]
+          print((preferred or devices)[0]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+      - name: Build exact candidate once
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build-for-testing 2>&1 | tee apply-build.log | tail -100
+      - name: Fresh install and verify visible disclosure and icon opt-out
+        timeout-minutes: 10
+        run: |
+          xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+          xcrun simctl uninstall "$DEV" com.plugd.app 2>/dev/null || true
+          APP="$(find simbuild/Build/Products -type d -name 'Plugd.app' -print -quit)"
+          test -d "$APP"
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl privacy "$DEV" revoke photos-add com.plugd.app
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ApplyDisclosure.xcresult -only-testing:PlugdApplyUITests/PlugdApplyTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee apply-disclosure.log | tail -150
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" disclosure <<'PY'
+          import json, pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          with (root / 'Library/Preferences/com.plugd.app.plist').open('rb') as handle:
+              progress = json.loads(plistlib.load(handle)['plugd.apply.progress'])
+          assert progress['themeID'] == 'tokyoNeon'
+          icon_settings = json.loads((root / 'Documents/icons/iconstore.json').read_text())
+          if sys.argv[2] == 'disclosure':
+              assert progress['options']['includeLive'] is True
+              assert progress['options']['photoIcons'] is False
+              assert 'needsYou' in progress['states']['photos']
+              assert icon_settings['style'] == 'theme'
+              print('Exact candidate: photo-style opt-out applied; Live Photo default unchanged; Photos denied.')
+          else:
+              assert progress['options']['includeLive'] is False
+              assert progress['options']['photoIcons'] is True
+              assert 'skipped' in progress['states']['wallpaper']
+              assert icon_settings['style'] == 'photo'
+              print('Exact candidate: persisted Live Photo opt-out through resume and retry; wallpaper skipped.')
+          PY
+      - name: Fresh install and verify Live Photo opt-out through retry and skip
+        if: "${{ !cancelled() && env.DEV != '' }}"
+        timeout-minutes: 15
+        run: |
+          test -d simbuild/Build/Products
+          xcrun simctl terminate "$DEV" com.plugd.app 2>/dev/null || true
+          xcrun simctl uninstall "$DEV" com.plugd.app 2>/dev/null || true
+          APP="$(find simbuild/Build/Products -type d -name 'Plugd.app' -print -quit)"
+          test -d "$APP"
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl privacy "$DEV" revoke photos-add com.plugd.app
+          set -o pipefail
+          xcodebuild -project Plugd.xcodeproj -scheme ApplyQA -destination "platform=iOS Simulator,id=$DEV" -parallel-testing-enabled NO -derivedDataPath simbuild -resultBundlePath ApplyResume.xcresult -only-testing:PlugdApplyUITests/PlugdApplyResumeTests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test-without-building 2>&1 | tee apply-resume.log | tail -150
+          DATA="$(xcrun simctl get_app_container "$DEV" com.plugd.app data)"
+          python3 - "$DATA" resume <<'PY'
+          import json, pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          with (root / 'Library/Preferences/com.plugd.app.plist').open('rb') as handle:
+              progress = json.loads(plistlib.load(handle)['plugd.apply.progress'])
+          assert progress['themeID'] == 'tokyoNeon'
+          icon_settings = json.loads((root / 'Documents/icons/iconstore.json').read_text())
+          if sys.argv[2] == 'disclosure':
+              assert progress['options']['includeLive'] is True
+              assert progress['options']['photoIcons'] is False
+              assert 'needsYou' in progress['states']['photos']
+              assert icon_settings['style'] == 'theme'
+              print('Exact candidate: photo-style opt-out applied; Live Photo default unchanged; Photos denied.')
+          else:
+              assert progress['options']['includeLive'] is False
+              assert progress['options']['photoIcons'] is True
+              assert 'skipped' in progress['states']['wallpaper']
+              assert icon_settings['style'] == 'photo'
+              print('Exact candidate: persisted Live Photo opt-out through resume and retry; wallpaper skipped.')
+          PY
+      - name: Export both simulator test artifacts
+        if: always()
+        run: |
+          for TEST in ApplyDisclosure ApplyResume; do
+            if [ -d "$TEST.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "$TEST.xcresult" --output-path "$TEST-attachments" || true
+              xcrun xcresulttool get test-results summary --path "$TEST.xcresult" > "$TEST-summary.json" || true
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-093-exact-apply
+          path: |
+            *.log
+            *-summary.json
+            *-attachments
+)"
           test "$(git hash-object App/Themes/ApplyAll.swift)" = "060867bf5323a9c2d0e89260d17b00b7491eb3e5"
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
