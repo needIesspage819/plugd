@@ -109,7 +109,7 @@ struct PopOutFace: View {
                             .font(.system(size: cardH * 0.36, weight: .bold, design: theme.fontDesign))
                             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                             .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.5), radius: 4)
+                            .photoLegible()
                             .frame(maxWidth: cardW * 0.55, alignment: .leading)
                             .padding(.leading, r * 0.9).padding(.bottom, r * 0.6)
                     }
@@ -165,7 +165,7 @@ struct ObjectBatteryFace: View {
                         .font(.system(size: s * 0.13, weight: .bold, design: theme.fontDesign)).monospacedDigit()
                 }
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.6), radius: 3)
+                .photoLegible()
             }
             .padding(s * 0.06)
             .frame(width: g.size.width, height: g.size.height)
@@ -224,7 +224,7 @@ struct PowerJarFace: View {
                             .font(.system(size: s * 0.12, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
                     }
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.7), radius: 3)
+                    .photoLegible(pool: false)
                     .frame(width: s, height: s * 0.2)
                     .offset(y: s * 0.30)
                 }
@@ -792,7 +792,7 @@ struct CandleFace: View {
                         Text(level == nil ? "--" : "\(Int((lv * 100).rounded()))%").font(.system(size: S * 0.11, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
                     }
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                    .photoLegible()
                     .position(x: S * 0.5, y: S * 0.92)
                 }
                 .frame(width: S, height: S)
