@@ -1,0 +1,78 @@
+name: Plugd three-pass theme fidelity
+on:
+  push:
+    branches: [polish/qa-full-catalog-093208]
+permissions:
+  contents: read
+jobs:
+  fidelity:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the exact published simulator app
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o simulator.zip https://github.com/needIesspage819/plugd/releases/download/v0.6.93.208/Plugd-Simulator.zip
+          echo 'db3b46a7b94c2f532ee4cbb10f3a3330c3bbb441f24118453c2d6f97ba3677a0  simulator.zip' | shasum -a 256 -c -
+          ditto -x -k simulator.zip sim-app
+          xcrun simctl list devices available -j > devices.json
+          python3 - <<'PY' > udid
+          import json
+          d=json.load(open('devices.json'))['devices']
+          dev=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name']=='iPhone 12 mini']
+          assert dev, 'No iOS 26 iPhone 12 mini available; refusing fallback'
+          print(dev[-1][1]['udid'])
+          PY
+          DEV=$(cat udid)
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charging --batteryLevel 64 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$DEV" sim-app/Plugd.app
+      - name: Capture Home, then Lock, then Charging for the complete catalog
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY' > evidence/catalog.tsv
+          import re
+          from pathlib import Path
+          core=re.findall(r'PlugdTheme\(id: "([^"]+)", name: "([^"]+)"',Path('Shared/Theme.swift').read_text())
+          packs=re.findall(r'^\s*T\("([^"]+)", "([^"]+)"',Path('Shared/ThemePacks.swift').read_text(),re.M)
+          rows=core+packs
+          assert len(rows)==len({t for t,_ in rows}) and len(rows)>30,rows
+          assert all(re.fullmatch(r'[A-Za-z0-9]+',t) for t,_ in rows)
+          photos={p.stem.split('_')[0] for p in Path('Resources/Photos').glob('*.jpg')}
+          assert photos <= {t for t,_ in rows},photos-{t for t,_ in rows}
+          for t,n in rows: print(t,n,'Gallery' if t in photos else 'Internal',sep='\t')
+          PY
+          cp devices.json evidence/devices.json
+          DEV=$(cat udid)
+          printf 'pass\ttheme\tpid\tresult\n' > evidence/results.tsv
+          for screen in preview-home preview-lock charging; do
+            mkdir -p "evidence/$screen"
+            while IFS=$'\t' read -r theme name visibility; do
+              xcrun simctl terminate "$DEV" com.plugd.app >/dev/null 2>&1 || true
+              pid=-
+              result=launch-failed
+              if launched=$(xcrun simctl launch "$DEV" com.plugd.app -snapshot "$screen" -snapTheme "$theme" 2>> evidence/errors.log); then
+                pid=${launched##*: }
+                sleep 1.6
+                result=screenshot-failed
+                if xcrun simctl io "$DEV" screenshot /tmp/plugd-shot.png >/dev/null 2>> evidence/errors.log; then
+                  sips -s format jpeg -s formatOptions 85 -Z 1032 /tmp/plugd-shot.png --out "evidence/$screen/$theme.jpg" >/dev/null
+                  if ps -p "$pid" >/dev/null; then result=captured; else result=app-exited; fi
+                fi
+              fi
+              printf '%s\t%s\t%s\t%s\n' "$screen" "$theme" "$pid" "$result" >> evidence/results.tsv
+              echo "$screen $theme $result"
+            done < evidence/catalog.tsv
+          done
+          xcrun simctl spawn "$DEV" log show --last 25m --style compact --predicate 'process == "Plugd" AND (eventMessage CONTAINS[c] "Fatal error" OR eventMessage CONTAINS[c] "unexpectedly nil" OR eventMessage CONTAINS[c] "invalid frame")' > evidence/runtime-diagnostics.txt || true
+          grep 'captured$' evidence/results.tsv | cut -f1 | sort | uniq -c
+          if tail -n +2 evidence/results.tsv | grep -v 'captured$'; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugd-theme-fidelity
+          path: evidence
+          if-no-files-found: error
