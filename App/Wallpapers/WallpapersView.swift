@@ -280,7 +280,9 @@ struct WallLockTile: View {
         let r = width * 0.14
         ZStack {
             ThemeArt(theme: t, style: spec.style, variant: depth ? ThemeArt.objectDepthPreview : spec.variant)
-            if !depth { LockScreenMock(theme: t, showActivity: false) }
+            if !depth {
+                LockScreenMock(theme: t, showActivity: false, wallpaperVariant: spec.style == t.wallStyle ? spec.variant : 0)
+            }
         }
         .frame(width: width, height: width * 19.5 / 9)
         .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
@@ -362,7 +364,7 @@ struct WallpaperDetail: View {
             if lockMode {
                 // Guide goes under the clock, so the time stays crisp white over the band.
                 if depthGuide { DepthGuide() }
-                LockScreenMock(theme: t, showActivity: !depthGuide)
+                LockScreenMock(theme: t, showActivity: !depthGuide, wallpaperVariant: spec.style == t.wallStyle ? spec.variant : 0)
             } else {
                 HomeScreenMock(theme: t, showWallpaper: false)
             }

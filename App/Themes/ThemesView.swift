@@ -616,14 +616,18 @@ struct ThemeDetailView: View {
                     }
                     section("Wallpapers", action: nil, run: {}) {
                         HStack(spacing: 12) {
-                            wallThumb("Home") { ThemeArt(theme: t) }
-                            wallThumb("Lock") { ThemeArt(theme: t, variant: Cutouts.image(t, 1) != nil ? ThemeArt.objectDepthPreview : 1) }
+                            wallThumb("Home & Lock") { ThemeArt(theme: t) }
+                            if Cutouts.image(t, 1) != nil {
+                                wallThumb("Floating Lock") { ThemeArt(theme: t, variant: ThemeArt.objectDepthPreview) }
+                            }
                             wallThumb("Live: \(t.liveScene.label)") { LiveSceneView(scene: t.liveScene, theme: t, fps: 20, object: Cutouts.image(t, 1) != nil) }
-                            if t.wallPhotos.count > 1 {
+                            if let extra = t.wallPhotos.dropFirst().first {
                                 Button {
                                     let ok = WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 1))
-                                    Haptics.success(); app.flash(ok ? "Scrapbook saved to Photos" : "Couldn't save")
-                                } label: { wallThumb("Scrapbook") { ThemeArt(theme: t, variant: 1) } }
+                                    Haptics.success(); app.flash(ok ? "Wallpaper saved to Photos" : "Couldn't save")
+                                } label: {
+                                    wallThumb(extra.contains("_k") ? "Scrapbook" : "Alternate") { ThemeArt(theme: t, variant: 1) }
+                                }
                                 .buttonStyle(.plain)
                             }
                         }
@@ -675,7 +679,8 @@ struct ThemeDetailView: View {
                     .aspectRatio(1.0 / 2.16, contentMode: .fit)
                     .padding(.horizontal, 60)
                     .tag(0)
-                PhoneFrame { ZStack { ThemeArt(theme: t, variant: 1); LockScreenMock(theme: t) } }
+                // Setup saves the primary still for Home and Lock. The scrapbook is a separate choice below.
+                PhoneFrame { ZStack { ThemeArt(theme: t); LockScreenMock(theme: t) } }
                     .aspectRatio(1.0 / 2.16, contentMode: .fit)
                     .padding(.horizontal, 60)
                     .tag(1)

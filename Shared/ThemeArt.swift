@@ -734,8 +734,24 @@ enum LockClock {
         "lavaLamp": "0B2E66", "catppuccin": "1E1E2E", "monoNoir": "111111", "matcha": "2F4A2A",
         "cherryBlossom": "6E1F3E", "solarized": "073642", "goldenHour": "5A2633", "catppuccinLatte": "4C4F69",
     ]
-    static func tinted(_ t: PlugdTheme) -> Bool { ink[t.id] != nil }
-    static func color(_ t: PlugdTheme) -> Color { ink[t.id].map { Color(hex: $0) } ?? .white }
+    // These stock scrapbook collages have dark header art, unlike their primary wallpapers.
+    private static let lightOnScrapbook: Set<String> = [
+        "matcha", "cherryBlossom", "lavenderHaze", "candyPop", "arctic", "loveLetter",
+        "goldenHour", "blockBuilder", "catppuccinLatte", "solarized", "sunsetDrive",
+        "lavaLamp", "evergreen",
+    ]
+
+    static func tinted(_ t: PlugdTheme, wallpaperVariant: Int = 0) -> Bool {
+        let photos = t.wallPhotos
+        if photos.indices.contains(wallpaperVariant), photos[wallpaperVariant].contains("_k"),
+           lightOnScrapbook.contains(t.id) { return false }
+        return ink[t.id] != nil
+    }
+
+    static func color(_ t: PlugdTheme, wallpaperVariant: Int = 0) -> Color {
+        guard tinted(t, wallpaperVariant: wallpaperVariant), let hex = ink[t.id] else { return .white }
+        return Color(hex: hex)
+    }
     /// Each font gets its own clock weight, so themes don't all share one bold clock.
     static func weight(_ t: PlugdTheme) -> Font.Weight {
         switch t.font {
