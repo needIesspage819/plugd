@@ -112,6 +112,8 @@ struct PhotoThemeMaker: View {
         }
         .preferredColorScheme(.dark)
         .presentationDragIndicator(.visible)
+        // Dragging the wallpaper shouldn't swipe the sheet away and lose the work.
+        .interactiveDismissDisabled(!names.isEmpty)
         .onChange(of: picks) { _, items in Task { await load(items) } }
         .onChange(of: darkChoice) { _, _ in suggestLook() }
         .onDisappear { if !saved { PhotoBank.delete(names + (1...3).map { Cutouts.ownName(themeID, $0) }); Cutouts.forget(themeID) } }
