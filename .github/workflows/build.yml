@@ -163,10 +163,10 @@ jobs:
           done
           shoot clocks northPole 5
           shoot live-activity tokyoNeon 5
-          for t in northPole tokyoNeon brainrot citySnow skiLodge borealis sakuraNight milkyWay candyCane volcano koiPond cherryBlossom; do
+          for t in northPole tokyoNeon brainrot citySnow skiLodge borealis sakuraNight milkyWay candyCane volcano koiPond cherryBlossom thunder goldenHour evergreen synthwave84 oceanDeep villainHour; do
             shoot preview-home "$t"
           done
-          for t in northPole citySnow milkyWay; do
+          for t in northPole citySnow milkyWay goldenHour catppuccinLatte nord; do
             shoot preview-lock "$t"
           done
           shoot home northPole
