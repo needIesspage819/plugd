@@ -1,0 +1,132 @@
+name: Dry run of Plugd release preflight (71142ee)
+on:
+  push:
+    branches: [qa/dry-run-release-gate-71142ee]
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      GATE_SOURCE: 71142ee2f132c9d17c7a234d9315bd77106104cd
+      MIRROR_FILE: .github/workflows/release-preflight-71142ee-dry-run.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify the one-file trigger and check out the exact gate source
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/qa/dry-run-release-gate-71142ee"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P)" = "$GATE_SOURCE"
+          test "$(git diff --name-status --no-renames "$GATE_SOURCE" HEAD)" = "$(printf 'A\t%s' "$MIRROR_FILE")"
+          test -z "$(git status --porcelain)"
+          git checkout --detach "$GATE_SOURCE"
+          test "$(git rev-parse HEAD)" = "$GATE_SOURCE"
+          mkdir -p release-evidence
+          printf 'trigger=%s\nsource=%s\n' "$GITHUB_SHA" "$GATE_SOURCE" | tee release-evidence/checkout.txt
+
+      - name: Pick newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install xcodegen
+
+      - name: Pack icon packs
+        # One file per icon pack instead of ~20k tiny JPEGs: ~40 MB less on the phone. Same bytes; loose files still load if skipped.
+        run: python3 tools/pack_iconpacks.py
+
+      - name: Make Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set +e
+          xcodebuild \
+            -project Plugd.xcodeproj \
+            -scheme Plugd \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1
+          code=$?
+          tail -5 build.log
+          grep -n -A30 "error:" build.log | grep -v "^[0-9]*-\s*$" | cut -c1-400 | head -120 || true
+          ERRS=$(grep -E -A8 "error:" build.log | grep -E "error:|note:" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | awk '!seen[$0]++' | head -80)
+          if [ "$code" -ne 0 ] || [ -n "$ERRS" ] || ! grep -q "BUILD SUCCEEDED" build.log; then
+            [ -z "$ERRS" ] && ERRS=$(tail -40 build.log)
+            MSG=$(printf '%s' "$ERRS" | python3 -c "import sys;print(sys.stdin.read().replace('%','%25').replace('\r','').replace('\n','%0A'))")
+            echo "::error title=Build errors::$MSG"
+            exit 1
+          fi
+          grep -E "warning: " build.log | grep -E "/(App|Shared|Widgets)/" | sed -E 's#^.*/(App|Shared|Widgets)/#\1/#' | sort -u | head -30 > warnings.txt
+          if [ -s warnings.txt ]; then
+            MSG=$(python3 -c "import sys;print(open('warnings.txt').read().replace('%','%25').replace('\n','%0A'))")
+            echo "::warning title=Build warnings::$MSG"
+          fi
+
+      - name: Pack IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Plugd.app Payload/
+          ls Payload/Plugd.app/PlugIns || true
+          # Unsigned build drops entitlements; ad-hoc sign so the IPA carries the App Group for the sideload signer.
+          codesign -f -s - --entitlements Widgets/PlugdWidgets.entitlements Payload/Plugd.app/PlugIns/PlugdWidgets.appex \
+            && codesign -f -s - --entitlements App/Plugd.entitlements Payload/Plugd.app \
+            || echo "::warning title=Entitlements::ad-hoc sign failed, IPA has no App Group (widgets use fallback theme)"
+          # -1: the art is already jpg/webp, max compression only burns CPU
+          zip -qry -1 Plugd.ipa Payload
+          unzip -tq Plugd.ipa
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/Info.plist"
+          unzip -Z1 Plugd.ipa | grep -Fx "Payload/Plugd.app/PlugIns/PlugdWidgets.appex/Info.plist"
+          ls -lh Plugd.ipa
+
+      - name: Build for simulator
+        env:
+          SIM_ARCHS: "arm64 x86_64"
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Plugd.xcodeproj -scheme Plugd -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simbuild \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO "ARCHS=$SIM_ARCHS" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            build > sim.log 2>&1
+          grep -q "BUILD SUCCEEDED" sim.log || { grep -E "error:" sim.log | sort -u | head -20; echo "::error title=Sim build failed::$(grep -E 'error:' sim.log | sort -u | head -5 | tr '\n' ' ')"; exit 1; }
+          # Zipped simulator app: upload to appetize.io to try Plugd in a browser on a PC.
+          ditto -c -k --sequesterRsrc --keepParent simbuild/Build/Products/Debug-iphonesimulator/Plugd.app Plugd-Simulator.zip
+          ls -lh Plugd-Simulator.zip
+
+      - name: Require the unchanged strict IPA and simulator preflight
+        timeout-minutes: 10
+        # The mirror-only event SHA isn't the SHA being built or tested.
+        run: GITHUB_SHA="$GATE_SOURCE" bash tools/preflight_release.sh
+
+      - name: Upload dry-run diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-preflight-71142ee-dry-run
+          path: |
+            release-evidence
+            build.log
+            sim.log
+          if-no-files-found: warn
