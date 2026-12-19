@@ -153,6 +153,76 @@ final class PlugdNativeSetupTests: XCTestCase {
         self.add(shot)
     }
 
+    @MainActor
+    func testThemeSearchClearsInPlaceAndRestoresBrowseWhenDone() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-plugd.autoCharge", "NO", "-plugd.liveActivity", "NO",
+                               "-plugd.notifyFull", "NO", "-plugd.notify80", "NO"]
+        app.launch()
+        let welcome = app.buttons["plugd.welcome.apply"].firstMatch
+        if welcome.waitForExistence(timeout: 5) { welcome.tap() }
+        let themes = app.tabBars.buttons["Themes"].firstMatch
+        XCTAssertTrue(themes.waitForExistence(timeout: 15) && themes.isHittable)
+        themes.tap()
+        let featured = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Featured:")).firstMatch
+        let keyboard = app.keyboards.firstMatch
+        let search = app.textFields["Search names, moods, colours"].firstMatch
+        let clear = app.buttons["Clear theme search"].firstMatch
+        func shot(_ label: String) {
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            a.name = label
+            a.lifetime = .keepAlways
+            add(a)
+        }
+        XCTAssertTrue(featured.waitForExistence(timeout: 15) && featured.isHittable)
+        XCTAssertFalse(keyboard.exists, "Browsing must not focus the field on entry")
+        shot("Themes startup poster before editing")
+        XCTAssertTrue(search.waitForExistence(timeout: 15) && search.isHittable)
+        search.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        search.typeText("Black Iris")
+        XCTAssertEqual(search.value as? String, "Black Iris")
+        XCTAssertTrue(featured.waitForNonExistence(timeout: 10))
+        let compactY = search.frame.midY
+        XCTAssertTrue(clear.waitForExistence(timeout: 10) && clear.isHittable)
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 10), "The previous query must clear")
+        XCTAssertTrue(search.isHittable && keyboard.exists, "The same input must stay reachable and focused")
+        XCTAssertEqual(search.frame.midY, compactY, accuracy: 3)
+        XCTAssertFalse(featured.exists, "The poster must stay hidden while the search is focused")
+        shot("Clear keeps the same compact field and keyboard")
+        search.typeText("City Neon")
+        XCTAssertEqual(search.value as? String, "City Neon", "Typing must work without a second tap")
+        let match = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "City Neon.")).firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 10))
+        let make = app.buttons["Make a theme"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 10) && make.isHittable)
+        make.tap()
+        let maker = app.navigationBars["New theme"].firstMatch
+        XCTAssertTrue(maker.waitForExistence(timeout: 15))
+        maker.buttons["Cancel"].tap()
+        XCTAssertTrue(maker.waitForNonExistence(timeout: 15) && keyboard.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(search.value as? String, "City Neon", "Closing a sheet must retain the query but not reclaim focus")
+        XCTAssertFalse(featured.exists)
+        XCTAssertTrue(search.isHittable)
+        search.tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 10) && clear.isHittable)
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 10))
+        search.typeText("\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(featured.waitForExistence(timeout: 10) && featured.isHittable, "The empty browse poster returns after editing")
+        shot("Empty browse poster returns after Return")
+        let home = app.tabBars.buttons["Home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 10) && home.isHittable)
+        home.tap()
+        XCTAssertTrue(themes.isHittable)
+        themes.tap()
+        XCTAssertTrue(featured.waitForExistence(timeout: 10))
+        XCTAssertFalse(keyboard.exists, "Returning to Themes must not restore the keyboard")
+    }
+
     // This drives the new feature screens, not the separate Apple installer or editor.
     @MainActor
     func testSetupCheckpointRestoreCancelAndPersistence() {
@@ -234,7 +304,10 @@ final class PlugdNativeSetupTests: XCTestCase {
             let search = app.textFields["Search names, moods, colours"].firstMatch
             touch(search)
             let clear = app.buttons["Clear theme search"].firstMatch
-            if clear.exists { touch(clear); touch(search) }
+            if clear.exists {
+                touch(clear)
+                XCTAssertTrue(clear.waitForNonExistence(timeout: 10) && search.isHittable, "Clear must keep the focused search field reachable")
+            }
             search.typeText(name)
             touch(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ".")).firstMatch)
             touch(app.buttons["plugd.theme.apply"].firstMatch)

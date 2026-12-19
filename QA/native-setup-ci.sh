@@ -80,6 +80,9 @@ PY
   if [[ "${PLUGD_SETTINGS_X_ONLY:-0}" = 1 ]]; then
     local code=0
     test_flow "$udid_dir/checkpoint" "$label" testSetupCheckpointRestoreCancelAndPersistence || code=$?
+    if [[ "${PLUGD_THEME_SEARCH_CASE:-0}" = 1 ]]; then
+      test_flow "$udid_dir/theme-search" "$label" testThemeSearchClearsInPlaceAndRestoresBrowseWhenDone || code=$?
+    fi
     cleanup
     return "$code"
   fi

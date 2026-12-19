@@ -4,6 +4,7 @@ struct ThemesView: View {
     @EnvironmentObject var app: AppState
     @State private var filter = "All"
     @State private var search = ""
+    @FocusState private var searchFocused: Bool
     @State private var detail: PlugdTheme?
     /// Themes the open detail can swipe through, in the order they were shown.
     @State private var detailQueue: [PlugdTheme] = []
@@ -20,6 +21,8 @@ struct ThemesView: View {
     @AppStorage("plugd.themes.surprised") private var surprisedJSON = "[]"
 
     private var searchQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var showsBrowseLayout: Bool { filter == "All" && searchQuery.isEmpty && !searchFocused }
+    private var isPresentingSheet: Bool { detail != nil || showMaker || showPhotoMaker || showMixer }
 
     private var list: [PlugdTheme] {
         var l = app.allThemes
@@ -67,7 +70,7 @@ struct ThemesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         // Browsing opens on a full-bleed poster like the onboarding; searching or filtering drops it.
-                        if filter == "All" && searchQuery.isEmpty {
+                        if showsBrowseLayout {
                             featuredPoster(t, top: geo.safeAreaInsets.top)
                                 .padding(.horizontal, -20)
                         } else {
@@ -75,7 +78,7 @@ struct ThemesView: View {
                                 .padding(.top, geo.safeAreaInsets.top + 8)
                         }
                         searchBar(t)
-                        if filter == "All" && searchQuery.isEmpty {
+                        if showsBrowseLayout {
                             HStack(spacing: 12) {
                                 makeTile(t, "Theme from anything", symbol: "wand.and.stars", art: ThemeLibrary.theme(id: "northPole")) { showPhotoMaker = true }
                                 makeTile(t, "Mix themes", symbol: "square.stack.3d.up.fill", art: ThemeLibrary.theme(id: "tokyoNeon")) { showMixer = true }
@@ -146,6 +149,10 @@ struct ThemesView: View {
             .sheet(isPresented: $showMaker) { ThemeMakerSheet(start: t).environmentObject(app) }
             .sheet(isPresented: $showPhotoMaker) { PhotoThemeMaker().environmentObject(app) }
             .sheet(isPresented: $showMixer) { ThemeMixerSheet(start: t).environmentObject(app) }
+            .onChange(of: isPresentingSheet) { _, presented in
+                if presented { searchFocused = false }
+            }
+            .onDisappear { searchFocused = false }
             .onAppear {
                 if Snapshot.screen == "photo-maker" { showPhotoMaker = true }
                 if Snapshot.screen == "theme-mixer" { showMixer = true }
@@ -401,6 +408,8 @@ struct ThemesView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(t.inkSoft)
             TextField("Search names, moods, colours", text: $search)
+                .focused($searchFocused)
+                .onSubmit { searchFocused = false }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(t.ink)
