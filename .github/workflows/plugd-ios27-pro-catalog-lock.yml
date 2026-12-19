@@ -1,0 +1,60 @@
+name: Plugd catalog Lock render pass
+on:
+  push:
+    branches: [qa/ios27-pro-catalog-lock-38cb40e]
+permissions:
+  contents: read
+jobs:
+  lock-pass:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      PRODUCT: 38cb40ee60d32803c46219696f9db43b629071da
+      PRODUCT_TREE: 04b6981390cb2f856f8ef6d0478c396db395cd7a
+      FIXTURE: QA/ProCatalog
+      LAUNCHER: .github/workflows/plugd-ios27-pro-catalog-lock.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Isolate exact product and three scratch fixture files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = needIesspage819/plugd
+          test "$GITHUB_REF" = refs/heads/qa/ios27-pro-catalog-lock-38cb40e
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P)" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test -z "$(git status --porcelain)"
+          expected=$(printf 'A\t%s\n' "$LAUNCHER" "$FIXTURE/run.sh" "$FIXTURE/catalog.py" "$FIXTURE/catalog.tsv" | LC_ALL=C sort)
+          actual=$(git diff --name-status --no-renames "$PRODUCT" HEAD | LC_ALL=C sort)
+          test "$actual" = "$expected"
+          mkdir "$RUNNER_TEMP/plugd-catalog-fixture"
+          git archive HEAD "$FIXTURE" | tar -x -C "$RUNNER_TEMP/plugd-catalog-fixture"
+          git checkout --detach "$PRODUCT"
+          test -z "$(git status --porcelain)"
+      - name: Ensure XcodeGen is available
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Capture all 89 Lock previews on the exact 18 Pro simulator
+        run: bash "$RUNNER_TEMP/plugd-catalog-fixture/$FIXTURE/run.sh" "$RUNNER_TEMP/plugd-catalog-evidence" preview-lock 0 89
+      - name: Upload only preview evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plugd-ios27-pro-lock-000-089-38cb40e
+          path: |
+            ${{ runner.temp }}/plugd-catalog-evidence/*.log
+            ${{ runner.temp }}/plugd-catalog-evidence/*.txt
+            ${{ runner.temp }}/plugd-catalog-evidence/*.json
+            ${{ runner.temp }}/plugd-catalog-evidence/*.jsonl
+            ${{ runner.temp }}/plugd-catalog-evidence/*.tsv
+            ${{ runner.temp }}/plugd-catalog-evidence/*.png
+            ${{ runner.temp }}/plugd-catalog-evidence/shots
+          if-no-files-found: warn
+          retention-days: 3
