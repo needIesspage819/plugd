@@ -277,7 +277,7 @@ private struct DigitsCharge: View {
     var body: some View {
         GeometryReader { g in
             let sheen = (t * 0.35).truncatingRemainder(dividingBy: 1)
-            Text("\(Int((level * 100).rounded()))")
+            Text("\(ChargeMath.displayPercent(level))")
                 .font(.system(size: g.size.height * 0.62, weight: .black, design: theme.fontDesign))
                 .monospacedDigit()
                 .minimumScaleFactor(0.3)
@@ -288,7 +288,7 @@ private struct DigitsCharge: View {
                                            .init(color: .white.opacity(0.7), location: sheen),
                                            .init(color: .clear, location: min(1, sheen + 0.15))],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                        .mask(Text("\(Int((level * 100).rounded()))")
+                        .mask(Text("\(ChargeMath.displayPercent(level))")
                             .font(.system(size: g.size.height * 0.62, weight: .black, design: theme.fontDesign))
                             .monospacedDigit().minimumScaleFactor(0.3).lineLimit(1))
                 }
@@ -458,7 +458,7 @@ private struct DevelopCharge: View {
                     Text(theme.name.lowercased())
                         .font(.system(size: s * 0.06, weight: .medium, design: .serif).italic())
                     Spacer()
-                    Text("\(Int((level * 100).rounded()))%")
+                    Text("\(ChargeMath.displayPercent(level))%")
                         .font(.system(size: s * 0.08, weight: .semibold, design: .rounded)).monospacedDigit()
                 }
                 .foregroundStyle(Color(white: 0.22))
@@ -563,7 +563,7 @@ private struct NeonCharge: View {
                 .clipShape(RoundedRectangle(cornerRadius: s * 0.12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: s * 0.12, style: .continuous).strokeBorder(theme.accent.opacity(0.6), lineWidth: 2))
                 VStack(spacing: s * 0.02) {
-                    Text("\(Int((level * 100).rounded()))%")
+                    Text("\(ChargeMath.displayPercent(level))%")
                         .font(.system(size: s * 0.34, weight: .regular, design: .rounded)).monospacedDigit()
                         .foregroundStyle(.white)
                         .shadow(color: theme.accent, radius: 2)
@@ -675,7 +675,7 @@ private struct TVCharge: View {
                     .frame(width: s, height: s, alignment: .topLeading)
                     .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
                     Image(uiImage: glass).resizable().frame(width: s, height: s)
-                    Text("CH \(Int((lv * 100).rounded()))%")
+                    Text("CH \(ChargeMath.displayPercent(lv))%")
                         .font(.system(size: s * 0.055, weight: .bold, design: .monospaced)).monospacedDigit()
                         .foregroundStyle(Color(red: 0.55, green: 1, blue: 0.55))
                         .shadow(color: .green.opacity(0.9), radius: s * 0.012)
@@ -749,7 +749,7 @@ private struct GlobeCharge: View {
                     .mask(Image(uiImage: mask).resizable().frame(width: s, height: s))
                     Image(uiImage: glass).resizable().frame(width: s, height: s)
                     Image(uiImage: base).resizable().interpolation(.high).frame(width: s, height: s)
-                    Text("\(Int((lv * 100).rounded()))%")
+                    Text("\(ChargeMath.displayPercent(lv))%")
                         .font(.system(size: s * 0.052, weight: .heavy, design: .serif)).monospacedDigit()
                         .foregroundStyle(Color(red: 0.93, green: 0.82, blue: 0.52))
                         .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
@@ -805,7 +805,7 @@ private struct LavaCharge: View {
                     .mask(Image(uiImage: mask).resizable())
                     Image(uiImage: glass).resizable()
                     Image(uiImage: lamp).resizable().interpolation(.high)
-                    Text("\(Int((lv * 100).rounded()))%")
+                    Text("\(ChargeMath.displayPercent(lv))%")
                         .font(.system(size: s * 0.05, weight: .heavy, design: .rounded)).monospacedDigit()
                         .foregroundStyle(.white.opacity(0.9))
                         .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
@@ -858,7 +858,7 @@ private struct AquariumCharge: View {
                 let s = min(g.size.width, g.size.height)
                 ZStack {
                     FishTankFace(theme: theme, date: Date(timeIntervalSince1970: t * 40))
-                    Text("\(Int((max(0, min(1, level)) * 100).rounded()))%")
+                    Text("\(ChargeMath.displayPercent(level))%")
                         .font(.system(size: s * 0.07, weight: .heavy, design: theme.fontDesign)).monospacedDigit()
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.7), radius: 2, y: 1)

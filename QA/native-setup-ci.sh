@@ -49,13 +49,13 @@ cleanup() {
 trap cleanup EXIT
 test_flow() {
   local udid_dir="$1" label="$2" name="$3"
-  mkdir "$udid_dir"
+  mkdir "$udid_dir" || return $?
   local code=0
   xcodebuild "${scheme[@]}" -destination "platform=iOS Simulator,id=$dev" -resultBundlePath "$udid_dir/Setup.xcresult" \
     "-only-testing:PlugdNativeSetupTests/PlugdNativeSetupTests/$name" \
     test-without-building > "$udid_dir/test.log" 2>&1 || code=$?
   if [[ -d "$udid_dir/Setup.xcresult" ]]; then
-    xcrun xcresulttool get test-results summary --path "$udid_dir/Setup.xcresult" > "$udid_dir/summary.json"
+    xcrun xcresulttool get test-results summary --path "$udid_dir/Setup.xcresult" > "$udid_dir/summary.json" || code=1
     xcrun xcresulttool export attachments --path "$udid_dir/Setup.xcresult" --output-path "$udid_dir/captures" || code=1
   fi
   if [[ "$code" -ne 0 ]]; then tail -100 "$udid_dir/test.log"; return "$code"; fi
@@ -69,20 +69,22 @@ PY
 }
 exercise() {
   local key="$1" dtype="$2" label="$3" udid_dir
-  udid_dir="$out/$key"; mkdir "$udid_dir"
-  dev="$(xcrun simctl create "Plugd QA $key" "$dtype" "$runtime")"
-  python3 - "$dev" <<'PY'
+  udid_dir="$out/$key"; mkdir "$udid_dir" || return $?
+  dev="$(xcrun simctl create "Plugd QA $key" "$dtype" "$runtime")" || return $?
+  python3 - "$dev" <<'PY' || { cleanup; return 1; }
 import subprocess, sys
 subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"], check=True, timeout=630)
 PY
   printf '%s\n' "$label" > "$udid_dir/expected-model.txt"
-  xcrun simctl ui "$dev" content_size large
+  xcrun simctl ui "$dev" content_size large || { cleanup; return 1; }
   # Separate invocations, so original native entry always gets a pristine install.
-  test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch
-  test_flow "$udid_dir/checkpoint-and-artwork" "$label" testSetupCheckpointAndOptInAppShortcutArtwork
+  local failed=0
+  test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch || failed=1
+  test_flow "$udid_dir/charge-picker" "$label" testChargeCardIconPickerPreviewAndPersistence || failed=1
+  test_flow "$udid_dir/checkpoint-and-artwork" "$label" testSetupCheckpointAndOptInAppShortcutArtwork || failed=1
   # A deterministic original PNG imported into the real Photos library.
   # It is input artwork for the manual route; no model is called or mocked.
-  python3 - "$udid_dir/qa-create-lantern.png" <<'PY'
+  python3 - "$udid_dir/qa-create-lantern.png" <<'PY' || { cleanup; return 1; }
 import struct, sys, zlib
 w, h = 192, 416
 rows = []
@@ -100,9 +102,19 @@ with open(sys.argv[1], "wb") as f:
     f.write(chunk(b"IDAT", zlib.compress(b"".join(rows))))
     f.write(chunk(b"IEND", b""))
 PY
-  xcrun simctl addmedia "$dev" "$udid_dir/qa-create-lantern.png"
-  test_flow "$udid_dir/create" "$label" testCreateRealEntryAndImportWithoutAIDoesNotBreakExistingRoutes
+  xcrun simctl addmedia "$dev" "$udid_dir/qa-create-lantern.png" || { cleanup; return 1; }
+  test_flow "$udid_dir/create" "$label" testCreateRealEntryAndImportWithoutAIDoesNotBreakExistingRoutes || failed=1
   cleanup
+  return "$failed"
 }
-exercise pro-max "$big" 'iPhone 18 Pro Max'
-if [[ -n "$mini" ]]; then exercise mini "$mini" 'iPhone 12 mini'; printf '%s\n' 'Passed: 12 mini native entry, checkpoint, and Create Photo.' > "$out/compact-status.txt"; fi
+failed=0
+exercise pro-max "$big" 'iPhone 18 Pro Max' || failed=1
+if [[ -n "$mini" ]]; then
+  if exercise mini "$mini" 'iPhone 12 mini'; then
+    printf '%s\n' 'Passed: 12 mini native setup, checkpoint, Create Photo, and charging icon picker.' > "$out/compact-status.txt"
+  else
+    printf '%s\n' 'Failed: one or more 12 mini regressions; inspect device results.' > "$out/compact-status.txt"
+    failed=1
+  fi
+fi
+exit "$failed"

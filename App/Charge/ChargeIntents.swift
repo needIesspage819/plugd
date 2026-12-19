@@ -15,13 +15,15 @@ struct StartChargeTimerIntent: LiveActivityIntent {
         let battery = BatteryMonitor.shared
         battery.read()
         // The plug-in automation can fire a moment before iOS says "charging", so trust it.
-        LiveActivityManager.startOrUpdate(ChargeMath.state(level: battery.level, rate: battery.rate, charging: true))
+        guard battery.hasReading, battery.hasKnownChargeState else { return .result() }
+        let state = ChargeMath.state(level: battery.level, rate: battery.rate, charging: true)
+        await LiveActivityManager.startOrUpdate(state, allowEarlyConnection: true).value
         AutoTrack.chargeTimer.mark()
         return .result()
     }
 }
 
-/// Ends the charge timer with a short "Unplugged" card.
+/// Ends the charge timer and removes its Lock Screen card.
 struct EndChargeTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "End Charge Timer"
     static var description = IntentDescription("Ends Plugd's Lock Screen charge timer. Use it in a Charger Is Disconnected automation.")
@@ -31,8 +33,9 @@ struct EndChargeTimerIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         let battery = BatteryMonitor.shared
         battery.read()
-        LiveActivityManager.endUnplugged(level: battery.level)
+        let end = LiveActivityManager.endUnplugged(level: battery.hasReading ? battery.level : nil)
         ChargeNotifier.cancel()
+        await end.value
         return .result()
     }
 }
@@ -44,25 +47,28 @@ enum ChargeChain {
     /// Theme to put back on unplug. Only written by the first plug-in of a charge.
     static let beforeKey = "plugd.chain.before"
 
-    static func plugIn(theme: PlugdTheme?, timer: Bool) -> WallSpec {
+    static func plugIn(theme: PlugdTheme?, timer: Bool) async -> WallSpec {
         let d = UserDefaults.standard
         let app = AppState.shared
         if let theme, theme.id != app.themeID {
             if d.string(forKey: beforeKey) == nil { d.set(app.themeID, forKey: beforeKey) }
             IntentWall.switchTo(theme)
         }
+        let wallpaper = WallpaperMaker.stored(WallpaperMaker.chargingKey) ?? IntentWall.spec(app.theme, charging: true)
+        AutoTrack.chargerOn.mark()
         if timer {
             let battery = BatteryMonitor.shared
             battery.read()
-            // startOrUpdate updates a running timer instead of adding a second one.
-            LiveActivityManager.startOrUpdate(ChargeMath.state(level: battery.level, rate: battery.rate, charging: true))
-            AutoTrack.chargeTimer.mark()
+            if battery.hasReading && battery.hasKnownChargeState {
+                let state = ChargeMath.state(level: battery.level, rate: battery.rate, charging: true)
+                await LiveActivityManager.startOrUpdate(state, allowEarlyConnection: true).value
+                AutoTrack.chargeTimer.mark()
+            }
         }
-        AutoTrack.chargerOn.mark()
-        return WallpaperMaker.stored(WallpaperMaker.chargingKey) ?? IntentWall.spec(app.theme, charging: true)
+        return wallpaper
     }
 
-    static func unplug(endTimer: Bool) -> WallSpec {
+    static func unplug(endTimer: Bool) async -> WallSpec {
         let d = UserDefaults.standard
         let app = AppState.shared
         if let id = d.string(forKey: beforeKey) {
@@ -71,14 +77,16 @@ enum ChargeChain {
             // A deleted theme resolves to the fallback: keep the current one instead.
             if back.id == id, id != app.themeID { IntentWall.switchTo(back) }
         }
+        let wallpaper = WallpaperMaker.stored(WallpaperMaker.normalKey) ?? IntentWall.spec(app.theme)
+        AutoTrack.chargerOff.mark()
         if endTimer {
             let battery = BatteryMonitor.shared
             battery.read()
-            LiveActivityManager.endUnplugged(level: battery.level)
+            let end = LiveActivityManager.endUnplugged(level: battery.hasReading ? battery.level : nil)
             ChargeNotifier.cancel()
+            await end.value
         }
-        AutoTrack.chargerOff.mark()
-        return WallpaperMaker.stored(WallpaperMaker.normalKey) ?? IntentWall.spec(app.theme)
+        return wallpaper
     }
 }
 
@@ -101,7 +109,7 @@ struct PluggedInIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let spec = ChargeChain.plugIn(theme: theme?.theme, timer: timer)
+        let spec = await ChargeChain.plugIn(theme: theme?.theme, timer: timer)
         return .result(value: try IntentWall.file(spec, name: "charging"))
     }
 }
@@ -122,7 +130,7 @@ struct UnpluggedIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let spec = ChargeChain.unplug(endTimer: endTimer)
+        let spec = await ChargeChain.unplug(endTimer: endTimer)
         return .result(value: try IntentWall.file(spec, name: "normal"))
     }
 }

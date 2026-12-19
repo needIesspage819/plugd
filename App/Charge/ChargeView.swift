@@ -87,7 +87,7 @@ struct ChargingScreenView: View {
     }
 
     private func content(_ t: PlugdTheme, _ style: ChargeStyle) -> some View {
-        let pct = Int((battery.level * 100).rounded())
+        let pct = ChargeMath.displayPercent(battery.level)
         return VStack(spacing: 0) {
             TimelineView(.periodic(from: .now, by: 1)) { tl in
                 VStack(spacing: 2) {
@@ -218,6 +218,8 @@ struct ChargeView: View {
                                     SettingsCard(theme: t) {
                                         SettingToggle(theme: t, title: "Live Activity timer", symbol: "lock.iphone", isOn: $app.liveActivity)
                                         SettingDivider(theme: t)
+                                        liveActivityIconPicker(t)
+                                        SettingDivider(theme: t)
                                         SettingToggle(theme: t, title: "Notify when full", symbol: "bell.badge.fill", isOn: $app.notifyFull)
                                         SettingDivider(theme: t)
                                         SettingToggle(theme: t, title: "Notify at 80%", symbol: "leaf.fill", isOn: $app.notify80)
@@ -248,6 +250,36 @@ struct ChargeView: View {
         }
     }
 
+    private func liveActivityIconPicker(_ theme: PlugdTheme) -> some View {
+        let selection = Binding(
+            get: { app.chargeActivityIcon },
+            set: { icon in
+                guard icon != app.chargeActivityIcon else { return }
+                app.chargeActivityIcon = icon
+                Haptics.select()
+                LiveActivityManager.updateIcon(icon)
+            }
+        )
+        return SettingRow(theme: theme, title: "Live Activity icon", symbol: "sparkle") {
+            HStack(spacing: 5) {
+                ChargeIslandIcon(theme: theme.forcedDark, icon: app.chargeActivityIcon)
+                    .frame(width: 22, height: 22)
+                    .padding(5)
+                    .background(.black.opacity(0.85), in: Circle())
+                    .accessibilityHidden(true)
+                Picker("Live Activity icon", selection: selection) {
+                    ForEach(ChargeActivityIcon.allCases) { icon in
+                        Text(icon.title).tag(icon)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .accessibilityIdentifier("charging-live-activity-icon")
+                .accessibilityHint("Changes the artwork inside Plugd’s charging card on the Lock Screen.")
+            }
+        }
+    }
+
     private var statusLine: String {
         if battery.isCharging {
             if battery.isFull || battery.level >= 0.995 { return "Fully charged" }
@@ -261,7 +293,7 @@ struct ChargeView: View {
     /// The theme's art edge to edge with the chosen animation live on it, like the onboarding pages.
     private func hero(_ t: PlugdTheme, top: CGFloat) -> some View {
         let dark = t.forcedDark
-        let pct = Int((battery.level * 100).rounded())
+        let pct = ChargeMath.displayPercent(battery.level)
         return ZStack(alignment: .bottomLeading) {
             ZStack { ThemeArt(theme: t).id(t.id).transition(.opacity) }
                 .animation(.smooth(duration: 0.6), value: t.id)
@@ -397,7 +429,7 @@ struct ChargeView: View {
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
                 stat(t, "Charges", "\(charges)")
-                stat(t, "Lowest", "\(Int(low * 100))%")
+                stat(t, "Lowest", "\(ChargeMath.displayPercent(low))%")
                 stat(t, "Charger", ChargeMath.speed(rate: battery.rate).rawValue)
             }
             if pts.count < 2 {

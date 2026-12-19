@@ -30,6 +30,9 @@ struct PlugdApp: App {
                     if phase == .active { syncCharging(opening: true); ProfileServer.shared.resumeIfNeeded(); InstalledApps.refresh() }
                 }
                 .onChange(of: battery.isCharging) { _, _ in syncCharging(opening: false) }
+                .onChange(of: battery.hasKnownChargeState) { _, known in
+                    if known && !battery.isCharging { syncCharging(opening: false) }
+                }
                 .onChange(of: battery.level) { _, _ in updateActivity() }
                 .onChange(of: battery.rate) { _, _ in updateActivity() }
                 // Switches apply now, not at the next 1% change (updateActivity re-plans or cancels both).
@@ -37,7 +40,9 @@ struct PlugdApp: App {
                 .onChange(of: app.notifyFull) { _, _ in updateActivity() }
                 .onChange(of: app.notify80) { _, _ in updateActivity() }
                 .onChange(of: app.themeID) { _, _ in
-                    if !Snapshot.isOn, battery.isCharging, app.liveActivity { LiveActivityManager.restart(battery.state) }
+                    if !Snapshot.isOn, battery.isCharging, app.liveActivity {
+                        LiveActivityManager.startOrUpdate(battery.state)
+                    }
                 }
         }
     }
@@ -49,18 +54,21 @@ struct PlugdApp: App {
             UserDefaults.standard.set(false, forKey: "plugd.pendingCharge")
             app.showCharging = true
         }
+        guard battery.hasKnownChargeState else { return }
         if battery.isCharging {
             if opening && app.autoChargeScreen && app.onboarded { app.showCharging = true }
             updateActivity()
         } else {
-            LiveActivityManager.endUnplugged(level: battery.level)
+            LiveActivityManager.endUnplugged(level: battery.hasReading ? battery.level : nil)
             ChargeNotifier.cancel()
         }
     }
 
     private func updateActivity() {
-        guard !Snapshot.isOn, battery.isCharging else { return }
-        if app.liveActivity { LiveActivityManager.startOrUpdate(battery.state) } else { LiveActivityManager.endAll() }
+        guard !Snapshot.isOn else { return }
+        if !app.liveActivity { LiveActivityManager.endAll() }
+        guard battery.hasKnownChargeState, battery.isCharging, battery.hasReading else { return }
+        if app.liveActivity { LiveActivityManager.startOrUpdate(battery.state) }
         ChargeNotifier.schedule(level: battery.level, minutesToFull: battery.minutesToFull, rate: battery.rate,
                                 full: app.notifyFull, eighty: app.notify80)
     }

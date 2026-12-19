@@ -8,6 +8,7 @@ final class BatteryMonitor: ObservableObject {
     static let shared = BatteryMonitor()
     @Published private(set) var level: Double = 0
     @Published private(set) var isCharging = false
+    @Published private(set) var hasKnownChargeState = false
     @Published private(set) var isFull = false
     /// Fraction per minute seen this session; nil until enough data.
     @Published private(set) var rate: Double?
@@ -57,6 +58,7 @@ final class BatteryMonitor: ObservableObject {
     func read() {
         if Snapshot.isOn {
             level = 0.64; isCharging = true; isFull = false; rate = 0.011
+            hasKnownChargeState = true
             if history.isEmpty { history = BatteryPoint.demo() }
             return
         }
@@ -65,7 +67,10 @@ final class BatteryMonitor: ObservableObject {
         let raw = device.batteryLevel
         if raw >= 0 { level = Double(raw) }
         let wasCharging = isCharging
-        switch device.batteryState {
+        let chargeState = device.batteryState
+        let known = chargeState != .unknown
+        if hasKnownChargeState != known { hasKnownChargeState = known }
+        switch chargeState {
         case .charging:
             isCharging = true; isFull = false
         case .full:

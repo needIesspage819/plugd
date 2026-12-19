@@ -364,4 +364,75 @@ final class PlugdNativeSetupTests: XCTestCase {
         waitFor(app.buttons["Show charging screen"].firstMatch, "Charging screen remains reachable")
         shot("11 Charging stays reachable with Create installed")
     }
+
+    // Runs on an unplugged simulator with Live Activities disabled. This checks
+    // the actual settings control/preview and persistence, not cable events.
+    @MainActor
+    func testChargeCardIconPickerPreviewAndPersistence() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-plugd.autoCharge", "NO", "-plugd.liveActivity", "NO",
+                               "-plugd.notifyFull", "NO", "-plugd.notify80", "NO"]
+        func tap(_ item: XCUIElement) {
+            if !item.waitForExistence(timeout: 8) || !item.isHittable {
+                for _ in 0..<8 where !item.isHittable { app.swipeUp() }
+            }
+            XCTAssertTrue(item.isHittable, "Missing reachable control \(item.identifier)")
+            item.tap()
+        }
+        func capture(_ name: String) {
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            a.name = name
+            a.lifetime = .keepAlways
+            self.add(a)
+        }
+        func launchCharge() {
+            app.launch()
+            let welcome = app.buttons["plugd.welcome.apply"].firstMatch
+            if welcome.waitForExistence(timeout: 3) { welcome.tap() }
+            // Home's battery control is a second route even if Charge overflows the tab bar.
+            let battery = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Battery ")).firstMatch
+            tap(battery)
+            XCTAssertTrue(app.buttons["Show charging screen"].firstMatch.waitForExistence(timeout: 20))
+        }
+        func picker() -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "charging-live-activity-icon").firstMatch
+        }
+        func choice(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
+        }
+        func assertSelected(_ name: String) {
+            let selector = picker()
+            let matches = NSPredicate { _, _ in
+                guard selector.exists else { return false }
+                return selector.label == name || (selector.value as? String) == name
+                    || selector.label.hasSuffix(", " + name)
+            }
+            let done = XCTNSPredicateExpectation(predicate: matches, object: selector)
+            if XCTWaiter.wait(for: [done], timeout: 12) == .completed { return }
+
+            // On releases exposing only the generic picker name, the native
+            // menu still marks the selected action with an accessibility trait.
+            tap(selector)
+            let item = choice(name)
+            XCTAssertTrue(item.waitForExistence(timeout: 10) && item.isSelected,
+                          "Expected selected icon \(name), got \(selector.label) / \(String(describing: selector.value))")
+            if item.isHittable { item.tap() } // close the menu without changing the value
+        }
+
+        launchCharge()
+        let selector = picker()
+        tap(selector)
+        for name in ["Theme object", "Bolt", "Plug", "Battery"] {
+            XCTAssertTrue(choice(name).waitForExistence(timeout: 10), "Missing charging icon: \(name)")
+        }
+        capture("12 Native charging icon options")
+        tap(choice("Plug"))
+        assertSelected("Plug")
+        capture("13 Plug selected with inline charging badge preview")
+        app.terminate()
+        launchCharge()
+        assertSelected("Plug")
+        capture("14 Charging icon choice persisted after relaunch")
+    }
 }

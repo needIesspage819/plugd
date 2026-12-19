@@ -43,6 +43,12 @@ Experiment on a separate page. Hide, rather than delete, your original page usin
 
 An in-app checkpoint saves Plugd choices, not iOS icon positions, widgets, shortcuts, or wallpaper. Keep your original page to preserve its positions. [Apple's device backup](https://support.apple.com/en-us/108770) includes the layout, but a full restore is not a theme switch.
 
+## Charging card on the Lock Screen
+
+In **Charge**, the Live Activity icon is separate from the full-screen charging animation. The card uses iOS’s latest battery reading available to Plugd; it may be a little behind the status bar while the app is in the background. Opening Plugd refreshes from the reading iOS supplies.
+
+When Plugd sees a disconnect, it removes the card instead of leaving an unplugged card above the next session. If a card from an older version is still on the Lock Screen, you can swipe it away. For automatically noticing a connection while Plugd is closed, use the optional Charger automation below.
+
 ## Automations (Shortcuts)
 
 In Shortcuts, [create a personal automation](https://support.apple.com/guide/shortcuts/create-a-new-personal-automation-apdfbdbd7123/9.0/ios/26). Choose the trigger, select **Run Immediately**, tap **Next**, then start with a blank automation to add actions. If you already have an automation for that trigger, you can edit it instead.

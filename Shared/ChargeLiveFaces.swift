@@ -10,7 +10,7 @@ enum ChargePhase {
 }
 
 extension ChargeAttributes.ContentState {
-    var percent: Int { Int((level * 100).rounded()) }
+    var percent: Int { ChargeMath.displayPercent(level) }
     /// For Text(timerInterval:): counts down to full on its own while Plugd is closed.
     var countdown: ClosedRange<Date> { updatedAt...max(fullAt, updatedAt.addingTimeInterval(1)) }
     /// For ProgressView(timerInterval:): starts at `level` now and fills by `fullAt`.
@@ -115,7 +115,8 @@ struct ChargeLockFace: View {
                     } else if phase != .unplugged {
                         Circle().strokeBorder(theme.accent, lineWidth: 2.5).shadow(color: theme.accent, radius: 6)
                     }
-                    ChargeIslandIcon(theme: theme)
+                    ChargeIslandIcon(theme: theme, icon: state.activityIcon)
+                        .accessibilityHidden(true)
                         .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
                         .padding(phase == .charging ? 6 : 8)
                         .saturation(lit ? 1 : 0.2)
@@ -169,14 +170,16 @@ struct ChargeLockFace: View {
     }
 }
 
-/// Small theme object for the Dynamic Island.
+/// The charging card badge. The expanded Island still uses the theme object by default.
 struct ChargeIslandIcon: View {
     let theme: PlugdTheme
+    var icon: ChargeActivityIcon = .theme
+
     var body: some View {
-        if let img = Cutouts.image(theme, 1) ?? Cutouts.image(theme, 3) {
+        if icon == .theme, let img = Cutouts.image(theme, 1) ?? Cutouts.image(theme, 3) {
             Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
         } else {
-            Image(systemName: "bolt.fill").resizable().scaledToFit().foregroundStyle(theme.accent)
+            Image(systemName: icon.systemImage).resizable().scaledToFit().foregroundStyle(theme.accent)
         }
     }
 }

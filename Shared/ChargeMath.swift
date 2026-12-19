@@ -82,6 +82,18 @@ enum ChargeMath {
                      speed: speed(rate: rate).rawValue)
     }
 
+    /// Round the displayed % only. A UIKit Float can widen just below its nominal half-percent.
+    /// Preserve every other rounding boundary; never add a blanket offset to the real reading.
+    static func displayPercent(_ level: Double) -> Int {
+        guard level.isFinite else { return 0 }
+        let bounded = min(max(level, 0), 1)
+        let percent = bounded * 100
+        let whole = Int(percent)
+        let halfway = (Double(whole) + 0.5) / 100
+        if bounded == halfway || bounded == Double(Float(halfway)) { return whole + 1 }
+        return Int(percent.rounded())
+    }
+
     static func timeText(minutes: Double) -> String {
         let m = Int(minutes.rounded())
         if m < 60 { return "\(m) min" }
@@ -90,6 +102,9 @@ enum ChargeMath {
 
     /// Quick asserts for the maths above (DEBUG builds only).
     static func selfCheck() {
+        assert(displayPercent(Double(Float(0.755))) == 76, "nominal UIKit half-percent rounds up")
+        assert(displayPercent(Double(Float(0.755).nextDown)) == 75, "a genuinely lower reading stays lower")
+        assert(displayPercent(Double(Float(0.75))) == 75, "no one-percent offset")
         assert(abs(minutesToFull(level: 0.8, rate: 0.01) - 50) < 0.001, "80->100 at 1%/min takes 50 min")
         assert(abs(minutesToFull(level: 0.5, rate: 0.01) - 80) < 0.001, "50->100 at 1%/min takes 80 min")
         let t0 = Date(timeIntervalSinceReferenceDate: 0)

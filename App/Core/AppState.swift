@@ -25,6 +25,9 @@ final class AppState: ObservableObject {
     @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "plugd.onboarded") } }
 
     @Published var autoChargeScreen: Bool { didSet { d.set(autoChargeScreen, forKey: "plugd.autoCharge") } }
+    @Published var chargeActivityIcon: ChargeActivityIcon {
+        didSet { d.set(chargeActivityIcon.rawValue, forKey: "plugd.chargeActivityIcon") }
+    }
     @Published var liveActivity: Bool { didSet { d.set(liveActivity, forKey: "plugd.liveActivity") } }
     @Published var notifyFull: Bool { didSet { d.set(notifyFull, forKey: "plugd.notifyFull") } }
     @Published var notify80: Bool { didSet { d.set(notify80, forKey: "plugd.notify80") } }
@@ -43,6 +46,8 @@ final class AppState: ObservableObject {
         chargeStyle = ChargeStyle(rawValue: d.string(forKey: "plugd.chargeStyle") ?? "") ?? .liquid
         onboarded = d.bool(forKey: "plugd.onboarded")
         autoChargeScreen = bool("plugd.autoCharge", true)
+        chargeActivityIcon = d.string(forKey: "plugd.chargeActivityIcon")
+            .flatMap(ChargeActivityIcon.init(rawValue:)) ?? .theme
         liveActivity = bool("plugd.liveActivity", true)
         notifyFull = bool("plugd.notifyFull", true)
         notify80 = bool("plugd.notify80", false)
