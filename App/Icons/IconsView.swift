@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import ImagePlayground
 
 struct IconsView: View {
     @EnvironmentObject var state: AppState
@@ -496,6 +497,54 @@ struct IconExportSheet: View {
 
 // MARK: - Edit one icon
 
+private enum IconArtworkDraft {
+    case unchanged
+    case replace(UIImage)
+    case remove
+}
+
+/// Apple supplies the image editor. Plugd changes only the user's artwork draft.
+private struct GenerateIconArtwork: View {
+    @Environment(\.supportsImagePlayground) private var supportsImagePlayground
+    let appName: String
+    let themeName: String
+    let useArtwork: (UIImage) -> Void
+    @State private var isPresented = false
+    @State private var prompt = ""
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if supportsImagePlayground {
+                Button {
+                    failed = false
+                    let subject = appName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    prompt = "Square app icon for \(String((subject.isEmpty ? "an app" : subject).prefix(60))), in a \(String(themeName.prefix(60))) palette. One centered, recognizable symbol. Bold contrast. No lettering or borders."
+                    isPresented = true
+                } label: {
+                    Label("Generate artwork", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("plugd.icons.generateArtwork")
+                .nativeThemeImageSheet(isPresented: $isPresented, prompt: prompt) { outcome in
+                    switch outcome {
+                    case .generated(let image): useArtwork(image)
+                    case .cancelled: break
+                    case .failed: failed = true
+                    }
+                }
+                if failed {
+                    Text("Couldn’t load that image. Try again or choose a photo.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Image Playground is unavailable. You can still use a photo or symbol.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("plugd.icons.generationUnavailable")
+            }
+        }
+    }
+}
+
 struct IconEditSheet: View {
     @EnvironmentObject var state: AppState
     let app: CatalogApp
@@ -506,16 +555,27 @@ struct IconEditSheet: View {
     @State private var pick: PhotosPickerItem?
     @State private var testResult: String?
     @State private var makerPhoto: IdentifiedPhoto?
+    @State private var artworkDraft: IconArtworkDraft = .unchanged
+    @State private var didLoad = false
+    @State private var photoError = false
+    @State private var artworkSaveError = false
 
     private var theme: PlugdTheme { state.theme }
     private var style: IconStyle { store.saved.style ?? theme.iconStyle }
+    private var artwork: UIImage? {
+        switch artworkDraft {
+        case .unchanged: return store.photos[app.id]
+        case .replace(let image): return image
+        case .remove: return nil
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     VStack(spacing: 8) {
-                        ThemedIcon(app: app, theme: theme, style: style, size: 96, custom: store.photos[app.id], monogram: store.saved.monogram)
+                        ThemedIcon(app: app, theme: theme, style: style, size: 96, custom: artwork, monogram: store.saved.monogram)
                             .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
                         Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? app.name : label)
                             .font(.system(size: 14, weight: .medium, design: theme.fontDesign))
@@ -541,13 +601,28 @@ struct IconEditSheet: View {
                 } footer: {
                     Text("Most apps open with a short link like spotify://. A website link works too.")
                 }
-                Section("Picture") {
+                Section {
+                    GenerateIconArtwork(appName: label.isEmpty ? app.name : label, themeName: theme.name) { image in
+                        artworkDraft = .replace(image)
+                        photoError = false
+                    }
+                    .disabled(pick != nil)
                     PhotosPicker(selection: $pick, matching: .images) {
                         Label("Make icon from my photo", systemImage: "wand.and.stars")
                     }
-                    if store.photos[app.id] != nil {
-                        Button("Use theme icon again", role: .destructive) { Haptics.select(); store.setPhoto(nil, for: app.id) }
+                    if artworkSaveError {
+                        Text("Couldn’t save that artwork. Check available storage, then try again.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    if photoError {
+                        Text("Couldn’t load that photo. Try another one.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if artwork != nil {
+                        Button("Use theme icon again", role: .destructive) { Haptics.select(); artworkDraft = .remove }
+                    }
+                } header: {
+                    Text("Artwork")
+                } footer: {
+                    Text("This changes the picture, not the app or link it opens.")
                 }
                 Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
@@ -585,24 +660,29 @@ struct IconEditSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") { save() }.fontWeight(.semibold)
+                    Button("Save") { save() }.fontWeight(.semibold).disabled(pick != nil)
                 }
             }
             .onAppear {
+                guard !didLoad else { return }
+                didLoad = true
                 label = store.label(for: app)
                 link = store.url(for: app)
             }
-            .onChange(of: pick) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = PhotoBank.thumbnail(data, maxSide: 1600) {
-                        makerPhoto = IdentifiedPhoto(image: img)
-                    }
-                    pick = nil
+            .task(id: pick) {
+                guard let item = pick else { return }
+                photoError = false
+                let data = try? await item.loadTransferable(type: Data.self)
+                guard !Task.isCancelled, pick == item else { return }
+                if let data, let img = PhotoBank.thumbnail(data, maxSide: 1600) {
+                    makerPhoto = IdentifiedPhoto(image: img)
+                } else {
+                    photoError = true
                 }
+                pick = nil
             }
             .sheet(item: $makerPhoto) { p in
-                IconMakerSheet(photo: p.image, app: app, theme: theme) { store.setPhoto($0, for: app.id) }
+                IconMakerSheet(photo: p.image, app: app, theme: theme) { artworkDraft = .replace($0) }
             }
         }
         .tint(theme.accent)
@@ -618,7 +698,7 @@ struct IconEditSheet: View {
         r.scale = 1
         guard let img = r.uiImage else { return }
         Haptics.select()
-        store.setPhoto(img, for: app.id)
+        artworkDraft = .replace(img)
     }
 
     private func test() {
@@ -634,6 +714,13 @@ struct IconEditSheet: View {
     private func save() {
         let l = label.trimmingCharacters(in: .whitespaces)
         let u = link.trimmingCharacters(in: .whitespaces)
+        let artworkSaved: Bool
+        switch artworkDraft {
+        case .unchanged: artworkSaved = true
+        case .replace(let image): artworkSaved = store.setPhoto(image, for: app.id)
+        case .remove: artworkSaved = store.setPhoto(nil, for: app.id)
+        }
+        guard artworkSaved else { artworkSaveError = true; return }
         store.saved.labelOverrides[app.id] = (l.isEmpty || l == app.name) ? nil : l
         store.saved.urlOverrides[app.id] = (u.isEmpty || u == app.url) ? nil : u
         if !store.isSelected(app.id) { store.toggle(app.id) }
@@ -656,6 +743,10 @@ struct AddAppSheet: View {
     @State private var name = ""
     @State private var link = ""
     @State private var symbol = "app.fill"
+    @State private var artwork: UIImage?
+    @State private var pick: PhotosPickerItem?
+    @State private var photoError = false
+    @State private var artworkSaveError = false
 
     private let symbols = iconSymbols
 
@@ -670,7 +761,7 @@ struct AddAppSheet: View {
                 Section {
                     HStack {
                         Spacer()
-                        ThemedIcon(app: preview, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 88)
+                        ThemedIcon(app: preview, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 88, custom: artwork)
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
@@ -682,10 +773,29 @@ struct AddAppSheet: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                 }
+                Section("Artwork") {
+                    GenerateIconArtwork(appName: name, themeName: theme.name) { image in
+                        artwork = image
+                        photoError = false
+                    }
+                    .disabled(pick != nil)
+                    PhotosPicker(selection: $pick, matching: .images) {
+                        Label("Choose a photo", systemImage: "photo")
+                    }
+                    if artworkSaveError {
+                        Text("Couldn’t save that artwork. Check available storage, then try again.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if photoError {
+                        Text("Couldn’t load that photo. Try another one.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if artwork != nil {
+                        Button("Remove artwork", role: .destructive) { artwork = nil; photoError = false }
+                    }
+                }
                 Section("Symbol") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
                         ForEach(symbols, id: \.self) { s in
-                            Button { Haptics.select(); symbol = s } label: {
+                            Button { Haptics.select(); symbol = s; artwork = nil } label: {
                                 Image(systemName: s)
                                     .font(.system(size: 20))
                                     .frame(width: 42, height: 42)
@@ -711,13 +821,30 @@ struct AddAppSheet: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add") {
-                        store.addCustom(name: name.trimmingCharacters(in: .whitespaces), url: link.trimmingCharacters(in: .whitespaces), symbol: symbol)
+                        let added = store.addCustom(name: name.trimmingCharacters(in: .whitespaces), url: link.trimmingCharacters(in: .whitespaces), symbol: symbol)
+                        if let artwork, !store.setPhoto(artwork, for: added.id) {
+                            store.removeCustom(added.id)
+                            artworkSaveError = true
+                            return
+                        }
                         Haptics.success()
                         dismiss()
                     }
                     .fontWeight(.semibold)
-                    .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(pick != nil || link.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            }
+            .task(id: pick) {
+                guard let item = pick else { return }
+                let data = try? await item.loadTransferable(type: Data.self)
+                guard !Task.isCancelled, pick == item else { return }
+                if let data, let image = PhotoBank.thumbnail(data, maxSide: 1600) {
+                    artwork = image
+                    photoError = false
+                } else {
+                    photoError = true
+                }
+                pick = nil
             }
         }
         .tint(theme.accent)

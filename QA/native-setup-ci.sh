@@ -80,7 +80,29 @@ PY
   # Separate invocations, so original native entry always gets a pristine install.
   test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch
   test_flow "$udid_dir/checkpoint-and-artwork" "$label" testSetupCheckpointAndOptInAppShortcutArtwork
+  # A deterministic original PNG imported into the real Photos library.
+  # It is input artwork for the manual route; no model is called or mocked.
+  python3 - "$udid_dir/qa-create-lantern.png" <<'PY'
+import struct, sys, zlib
+w, h = 192, 416
+rows = []
+for y in range(h):
+    row = bytearray()
+    for x in range(w):
+        lantern = max(0, 64 - (abs(x-78) * 2 + abs(y-126)))
+        row.extend((14 + y*70//h + lantern*2, 28 + x*76//w + lantern, 58 + (h-y)*82//h))
+    rows.append(b"\0" + row)
+def chunk(mark, data):
+    return struct.pack(">I", len(data)) + mark + data + struct.pack(">I", zlib.crc32(mark+data))
+with open(sys.argv[1], "wb") as f:
+    f.write(b"\x89PNG\r\n\x1a\n")
+    f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)))
+    f.write(chunk(b"IDAT", zlib.compress(b"".join(rows))))
+    f.write(chunk(b"IEND", b""))
+PY
+  xcrun simctl addmedia "$dev" "$udid_dir/qa-create-lantern.png"
+  test_flow "$udid_dir/create" "$label" testCreateRealEntryAndImportWithoutAIDoesNotBreakExistingRoutes
   cleanup
 }
 exercise pro-max "$big" 'iPhone 18 Pro Max'
-if [[ -n "$mini" ]]; then exercise mini "$mini" 'iPhone 12 mini'; printf '%s\n' 'Passed: 12 mini native entry.' > "$out/compact-status.txt"; fi
+if [[ -n "$mini" ]]; then exercise mini "$mini" 'iPhone 12 mini'; printf '%s\n' 'Passed: 12 mini native entry, checkpoint, and Create Photo.' > "$out/compact-status.txt"; fi

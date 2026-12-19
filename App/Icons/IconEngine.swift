@@ -479,22 +479,30 @@ final class IconStore: ObservableObject {
     func url(for app: CatalogApp) -> String { saved.urlOverrides[app.id] ?? app.url }
     func label(for app: CatalogApp) -> String { saved.labelOverrides[app.id] ?? app.name }
 
-    func setPhoto(_ image: UIImage?, for id: String) {
+    @discardableResult
+    func setPhoto(_ image: UIImage?, for id: String) -> Bool {
         let path = folder.appendingPathComponent("\(id).png")
-        if let image, let data = image.squareCropped(to: 512).pngData() {
-            try? data.write(to: path)
-            photos[id] = UIImage(data: data)
-        } else {
-            try? FileManager.default.removeItem(at: path)
-            photos[id] = nil
-        }
+        do {
+            if let image {
+                let square = image.squareCropped(to: 512)
+                guard let data = square.pngData() else { return false }
+                try data.write(to: path, options: .atomic)
+                photos[id] = square
+            } else {
+                if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
+                photos[id] = nil
+            }
+            return true
+        } catch { return false }
     }
 
-    func addCustom(name: String, url: String, symbol: String) {
+    @discardableResult
+    func addCustom(name: String, url: String, symbol: String) -> CatalogApp {
         var app = CatalogApp(id: "custom-" + UUID().uuidString.prefix(8).lowercased(), name: name, url: url, symbol: symbol, category: .custom, brandHex: "888888")
         if app.name.isEmpty { app.name = "App" }
         saved.customApps.insert(app, at: 0)
         saved.selected.insert(app.id, at: 0)
+        return app
     }
 
     func removeCustom(_ id: String) {

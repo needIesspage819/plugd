@@ -2,7 +2,7 @@ import SwiftUI
 import Combine
 import WidgetKit
 
-enum AppTab: Hashable { case home, themes, icons, walls, charge }
+enum AppTab: Hashable { case home, themes, create, icons, walls, charge }
 
 /// App-wide settings and the current theme. Saved in UserDefaults.
 @MainActor

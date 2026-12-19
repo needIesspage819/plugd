@@ -560,7 +560,7 @@ struct PhotoThemeMaker: View {
 
 /// The wallpaper inside a phone at its real shape: drag to move, pinch to zoom, double-tap to reset.
 /// The Lock Screen clock sits on top so you can keep faces clear of it.
-private struct WallCropper: View {
+struct WallCropper: View {
     let image: UIImage
     let aspect: CGFloat
     let theme: PlugdTheme

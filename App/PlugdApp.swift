@@ -106,6 +106,7 @@ struct RootView: View {
                 TabView(selection: $app.tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView() }
                     Tab("Themes", systemImage: "paintpalette.fill", value: AppTab.themes) { ThemesView() }
+                    Tab("Create", systemImage: "plus.circle.fill", value: AppTab.create) { CreateView() }
                     Tab("Icons", systemImage: "square.grid.2x2.fill", value: AppTab.icons) { IconsView() }
                     Tab("Walls", systemImage: "photo.fill", value: AppTab.walls) { WallpapersView() }
                     Tab("Charge", systemImage: "bolt.fill", value: AppTab.charge) { ChargeView() }
@@ -139,6 +140,7 @@ struct RootView: View {
         switch s {
         case "photo-icons": app.tab = .icons
         case "photo-detail": app.tab = .themes
+        case "create": app.tab = .create
         case "themes", "theme-detail", "theme-create", "apply-all", "photo-maker", "theme-sections", "theme-mixer": app.tab = .themes
         case "icons", "icons-export", "icons-home": app.tab = .icons
         case "walls", "wall-detail", "live-detail", "object-studio": app.tab = .walls

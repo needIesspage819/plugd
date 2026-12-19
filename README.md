@@ -21,6 +21,14 @@ Screenshots in `docs/shots` are taken by the GitHub build on every push.
 
 Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone running iOS 26 or later. You need USB for the first setup; after Wi-Fi sync is configured, Sideloadly can renew a free seven-day install while the computer is on. The IPA does not install directly from Safari.
 
+## Create your own theme
+
+In **Create (+)**, describe a wallpaper or choose a photo. On a supported iPhone, Plugd opens Apple’s **Image Playground** to generate the artwork. Review the result before bringing it into the theme editor. Adjust the crop, preview the palette, name it, and choose when to apply it. Creating artwork doesn’t install any icons or change iOS wallpaper.
+
+In **Icons**, edit or add a custom app to generate artwork for its shortcut. That changes only artwork you save in Plugd, not the installed app or the target it opens.
+
+Apple Intelligence and Image Playground availability depend on device and settings. On iOS 27, Apple’s generator requires connectivity and can have usage limits. Plugd doesn’t require a Plugd account, API key, or Siri AI beta. If image generation isn’t available, you can still bring your own photo. [Apple’s Image Playground guide](https://support.apple.com/guide/iphone/create-original-images-with-image-playground-iph0063238b5/ios)
+
 ## Keep your real app icons
 
 To make your existing apps match without duplicates, hold an empty spot on your Home Screen and choose **Edit → Customize → Clear** or **Tinted**. The apps stay in place and open normally. [Apple's Home Screen guide](https://support.apple.com/guide/iphone/customize-apps-and-widgets-on-the-home-screen-iph385473442/ios)
