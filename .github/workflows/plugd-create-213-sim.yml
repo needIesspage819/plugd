@@ -1,7 +1,7 @@
 name: Plugd Create and native regression (18 Pro Max)
 on:
   push:
-    branches: [qa/ai-create-213]
+    branches: [qa/ai-create-213-ui-fix]
 permissions:
   contents: read
 concurrency:

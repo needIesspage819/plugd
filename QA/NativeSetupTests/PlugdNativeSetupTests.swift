@@ -134,7 +134,7 @@ final class PlugdNativeSetupTests: XCTestCase {
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             a.name = name
             a.lifetime = .keepAlways
-            add(a)
+            self.add(a)
         }
         func xDismiss(_ title: String) {
             touch(app.navigationBars[title].buttons["Done"].firstMatch)
@@ -266,7 +266,7 @@ final class PlugdNativeSetupTests: XCTestCase {
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             a.name = name
             a.lifetime = .keepAlways
-            add(a)
+            self.add(a)
         }
         func waitFor(_ item: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
             XCTAssertTrue(item.waitForExistence(timeout: 20), message, file: file, line: line)
@@ -294,7 +294,7 @@ final class PlugdNativeSetupTests: XCTestCase {
             let note = XCTAttachment(string: "Simulator reports Image Playground available; real generation was deliberately not invoked.")
             note.name = "Simulator capability boundary"
             note.lifetime = .keepAlways
-            add(note)
+            self.add(note)
             shot("08 Create prompt, generation intentionally not invoked")
         }
         XCTAssertFalse(named("plugd.create.preview").exists, "Typing alone must not fabricate a result")
@@ -315,8 +315,8 @@ final class PlugdNativeSetupTests: XCTestCase {
             waitFor(cell, "Find an item in the new simulator's system Photos picker")
             tap(cell)
         }
-        let add = app.navigationBars.buttons["Add"].firstMatch
-        if add.exists && add.isHittable { add.tap() }
+        let addPhoto = app.navigationBars.buttons["Add"].firstMatch
+        if addPhoto.exists && addPhoto.isHittable { addPhoto.tap() }
         let preview = named("plugd.create.preview")
         waitFor(preview, "A real selected photo should create a preview")
         let apply = named("plugd.create.apply")
