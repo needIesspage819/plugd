@@ -68,8 +68,8 @@ struct IconsView: View {
         let n: Int = store.selectedApps.count
         let gone: Int = store.missingApps.count
         let plural: String = n == 1 ? "" : "s"
-        var out: String = "\(n) icon\(plural) · \(style.label) style"
-        if gone > 0 { out += " · \(gone) not on phone" }
+        var out: String = n == 0 ? "Optional Home Screen launchers" : "\(n) launcher\(plural) · \(style.label) style"
+        if gone > 0 { out += " · \(gone) links unavailable" }
         return out
     }
 
@@ -160,12 +160,6 @@ struct IconsView: View {
             Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
             Spacer()
             Menu {
-                Button { Haptics.select(); store.saved.selected = store.onPhoneIDs() } label: {
-                    Label("Pick apps on this phone", systemImage: "iphone")
-                }
-                Button { Haptics.select(); store.saved.selected = AppCatalog.all.filter { $0.popular }.map { $0.id } } label: {
-                    Label("Pick popular apps", systemImage: "star")
-                }
                 PhotosPicker(selection: $setPick, matching: .images) {
                     Label("One photo for all icons", systemImage: "photo.stack")
                 }
@@ -261,7 +255,7 @@ struct IconsView: View {
                                     .background(Circle().fill(theme.c0).padding(2))
                                     .offset(x: 6, y: -6)
                             }
-                        Text(missing ? "Not on phone" : store.label(for: app))
+                        Text(missing ? "Link unavailable" : store.label(for: app))
                             .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
                             .foregroundStyle(theme.ink.opacity(missing ? 0.4 : (picked ? 0.95 : 0.6)))
                             .lineLimit(1)
@@ -291,7 +285,7 @@ struct IconsView: View {
     private var tipCard: some View {
         HStack(alignment: .top, spacing: 12) {
             IconBadge(theme: theme, symbol: "hand.tap.fill")
-            Text("Press and hold any icon to change its name, logo, picture or link. Tap + to add an app that isn't listed.")
+            Text("Pick only the extra launchers you want. They sit alongside the real apps, not in their place. Press and hold a pick to edit its look or link.")
                 .font(.system(size: 14, design: theme.fontDesign))
                 .foregroundStyle(theme.inkSoft)
         }
@@ -303,7 +297,7 @@ struct IconsView: View {
             Haptics.tap(.medium)
             showExport = true
         } label: {
-            Label(store.selectedApps.isEmpty ? "Pick apps to build" : "Build \(store.selectedApps.count) icons", systemImage: "square.grid.3x3.fill")
+            Label(store.selectedApps.isEmpty ? "Choose an app first" : "Review \(IconProfileHelp.count(store.selectedApps.count))", systemImage: "square.grid.3x3.fill")
                 .contentTransition(.numericText())
         }
         .buttonStyle(PrimaryButtonStyle(theme: theme))
@@ -316,8 +310,9 @@ struct IconsView: View {
 // MARK: - Export
 
 enum IconProfileHelp {
+    static func count(_ n: Int) -> String { n == 1 ? "1 launcher" : "\(n) launchers" }
     static let finishSetup = "Within 8 minutes, open Settings > Profile Downloaded, tap Install, and follow the prompts. If Profile Downloaded is missing, reopen the download."
-    static let removePack = "To remove an icon pack, open Settings > General > VPN & Device Management, select its Plugd profile, then remove it. Your real apps stay installed."
+    static let removePack = "To remove an icon pack, open Settings > General > VPN & Device Management, choose only “Plugd · [theme] icons”, then tap Remove Profile. Your original apps stay installed."
 }
 
 struct IconExportSheet: View {
@@ -341,7 +336,11 @@ struct IconExportSheet: View {
                 ScreenBackground(theme: theme)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        ScreenTitle(theme: theme, title: "Install icons", subtitle: "\(store.selectedApps.count) icons in your \(theme.name) look")
+                        ScreenTitle(theme: theme, title: "Review launchers", subtitle: "\(IconProfileHelp.count(store.selectedApps.count)) selected · \(theme.name)")
+                        Text("Your real app icons stay where they are. These extra launchers can open Safari or ask before opening the app.")
+                            .font(.subheadline)
+                            .foregroundStyle(theme.ink)
+
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 10) {
                             ForEach(store.selectedApps.prefix(30)) { app in
                                 ThemedIcon(app: app, theme: theme, style: store.saved.style ?? theme.iconStyle, size: 44, custom: store.photos[app.id], monogram: store.saved.monogram)
@@ -349,10 +348,17 @@ struct IconExportSheet: View {
                         }
                         .card(theme)
 
+                        if store.selectedApps.count > 30 {
+                            DisclosureGroup("See all selected apps (\(store.selectedApps.count))") {
+                                Text(store.selectedApps.map { store.label(for: $0) }.joined(separator: ", "))
+                                    .font(.footnote)
+                            }
+                        }
+
                         VStack(alignment: .leading, spacing: 14) {
-                            step(1, "Tap Open icon download below. In your browser, allow the profile download if asked.")
+                            step(1, "If you want these extra launchers, download the profile below. Allow the download when asked.")
                             step(2, IconProfileHelp.finishSetup)
-                            step(3, "The new shortcuts appear on your Home Screen. To hide an original app icon without deleting the app, choose Remove App > Remove from Home Screen.")
+                            step(3, IconProfileHelp.removePack)
                         }
                         .card(theme)
 
@@ -372,11 +378,18 @@ struct IconExportSheet: View {
                         Button {
                             install()
                         } label: {
-                            Label(building ? "Preparing…" : "Open icon download", systemImage: "safari.fill")
+                            Label(building ? "Preparing…" : "Download profile · \(IconProfileHelp.count(store.selectedApps.count))", systemImage: "safari.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle(theme: theme))
-                        .disabled(building)
+                        .disabled(building || pack == nil || store.selectedApps.isEmpty)
 
+                        if !store.selectedApps.isEmpty {
+                            Button("Clear picks and choose again") {
+                                store.saved.selected.removeAll()
+                                dismiss()
+                            }
+                            .buttonStyle(SecondaryButtonStyle(theme: theme))
+                        }
                         if let fileURL {
                             ShareLink(item: fileURL) {
                                 Label("Save or AirDrop the profile", systemImage: "square.and.arrow.up")
@@ -385,7 +398,7 @@ struct IconExportSheet: View {
                         }
 
                         if !store.missingApps.isEmpty {
-                            Text("Left out \(store.missingApps.count) apps that aren't on this phone.")
+                            Text("Skipped \(store.missingApps.count) unavailable launch links.")
                                 .font(.footnote).foregroundStyle(theme.inkSoft)
                         }
 
@@ -400,7 +413,7 @@ struct IconExportSheet: View {
                         }
                         .card(theme)
 
-                        Text("New icon packs can sit alongside older ones. " + IconProfileHelp.removePack)
+                        Text("Installing another profile can add another set of launchers.")
                             .font(.footnote)
                             .foregroundStyle(theme.inkSoft)
                     }
@@ -435,7 +448,7 @@ struct IconExportSheet: View {
 
     /// Builds the pack once (Install stays disabled meanwhile); flipping the switch builds it again.
     private func prepare() {
-        guard !building, !Snapshot.isOn else { return }
+        guard !building, !Snapshot.isOn, !store.selectedApps.isEmpty else { return }
         building = true
         let full = fullScreen
         Task {
@@ -443,6 +456,7 @@ struct IconExportSheet: View {
             building = false
             guard full == fullScreen else { prepare(); return }  // switch flipped while building
             pack = data
+            if data == nil { error = "Couldn’t prepare the selected launchers. Close this sheet and try again." }
             fileURL = data.flatMap { IconPackBuilder.saveToTemp($0, themeName: theme.name) }
         }
     }
@@ -454,7 +468,7 @@ struct IconExportSheet: View {
             error = ProfileServer.simulatorNote
             return
         }
-        guard let data = pack else {
+        guard !store.selectedApps.isEmpty, let data = pack else {
             error = "Couldn't build the icons. Pick at least one app."
             return
         }

@@ -258,14 +258,19 @@ struct WidgetGuideSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Add your widgets").font(.system(size: 26, weight: .bold, design: t.fontDesign))
-                        Text("Add and arrange these widgets yourself on the iPhone Home Screen.")
+                        Text("Add a widget once. With Theme left unset, it follows the theme you pick in Plugd when sharing is available.")
                             .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
 
-                        GuideCard(title: "Home Screen") {
+                        GuideCard(title: "Quick add") {
+                            Text("Hold the real Plugd app icon and tap a widget size if you see one. This turns that icon into a widget. To keep the icon too, use Add Widget below.")
+                                .font(.subheadline)
+                        }
+
+                        GuideCard(title: "Add Widget") {
                             Step(n: 1, title: "Hold an empty spot on the Home Screen until icons wiggle.", detail: "", accent: t.accent, onAccent: t.onAccent)
                             Step(n: 2, title: "Tap Edit (top left) > Add Widget.", detail: "", accent: t.accent, onAccent: t.onAccent)
                             Step(n: 3, title: "Search Plugd. Swipe to the suggested size, then tap Add Widget.", detail: names.isEmpty ? "" : "For this preview, start with \(names.joined(separator: ", ")).", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 4, title: "Hold each widget, then tap Edit Widget.", detail: Self.themeHint(t) + (framedSticker ? " For the framed Sticker, turn on Second look." : ""), accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 4, title: "To pin a theme, hold the widget and tap Edit Widget.", detail: Self.themeHint(t) + (framedSticker ? " For the framed Sticker, turn on Second look." : ""), accent: t.accent, onAccent: t.onAccent)
                         }
                         GuideCard(title: "Lock Screen") {
                             Step(n: 1, title: "Hold the Lock Screen > Customize > Lock Screen.", detail: "", accent: t.accent, onAccent: t.onAccent)
@@ -289,9 +294,11 @@ struct WidgetGuideSheet: View {
             if SharedStore.group == nil {
                 return "This install can’t share custom themes with widgets. Choose a built-in theme instead."
             }
-            return "Under Theme, choose \(t.name). If it’s missing, your install may not share custom themes with widgets. Choose a built-in theme instead."
+            return "Leave Theme unset to follow Plugd, or choose \(t.name) to keep this look. If your custom theme is missing, choose a built-in theme instead."
         }
-        return "Under Theme, choose \(t.name). Leave Theme unset only if the widget already follows Plugd’s active theme."
+        return SharedStore.group != nil
+            ? "Leave Theme unset to follow Plugd, or choose \(t.name) to keep this look."
+            : "This install may not share Plugd’s current theme. Choose \(t.name) directly in the widget."
     }
 }
 

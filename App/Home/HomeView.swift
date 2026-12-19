@@ -162,9 +162,10 @@ struct HomeView: View {
                 statusLine(t)
                 HStack(spacing: 10) {
                     Button { Haptics.tap(.medium); applyAll = true } label: {
-                        Label("Put on my phone", systemImage: "wand.and.stars")
+                        Label("Home Screen setup", systemImage: "rectangle.grid.2x2")
                     }
                     .buttonStyle(PrimaryButtonStyle(theme: t.forcedDark, big: true))
+                    .accessibilityIdentifier("plugd.home.setup")
                     Button { shuffle() } label: { GlassIcon(symbol: "shuffle", size: 58) }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Random theme")

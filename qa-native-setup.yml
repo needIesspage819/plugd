@@ -1,0 +1,24 @@
+include:
+  - path: project.yml
+name: Plugd
+targets:
+  PlugdNativeSetupTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources: [QA/NativeSetupTests]
+    dependencies:
+      - target: Plugd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.plugd.nativesetuptests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Plugd
+schemes:
+  NativeSetupQA:
+    build:
+      targets:
+        Plugd: all
+        PlugdNativeSetupTests: [test]
+    test:
+      targets: [PlugdNativeSetupTests]

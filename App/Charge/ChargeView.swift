@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import AppIntents
 
 /// Full-screen charging show. Opens on plug-in (via Shortcuts) or from the Charge tab.
 struct ChargingScreenView: View {
@@ -444,7 +445,7 @@ struct ChargeView: View {
                 LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Kicker(text: "2-minute setup")
+                        Kicker(text: "Optional automation")
                         Text("Open on plug-in")
                             .font(.system(size: 28, weight: .bold, design: t.fontDesign))
                             .foregroundStyle(.white)
@@ -469,13 +470,16 @@ struct AutomationGuide: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
 
+    @State private var showTriggerSteps = false
+    @State private var showChargeNow = false
+
     private var steps: [(String, String)] {
         switch kind {
         case .charging:
-            return [("bolt.fill", "Open Shortcuts › Automation. Create a personal automation, or edit the Charger › Is Connected automation you already have."),
-                    ("powerplug.fill", "For a new automation, pick Charger › Is Connected › Run Immediately. Tap Next and start with a blank automation."),
-                    ("app.badge", "Search for Show Charging Screen under Plugd and add it. If this automation already has actions, add it last. Tap Done."),
-                    ("checkmark.seal.fill", "Plug in while your iPhone is unlocked to test. This opens Plugd, not a Lock Screen animation. You don’t need the wallpaper or timer actions.")]
+            return [("bolt.fill", "In Shortcuts, create a Charger automation or edit the Is Connected trigger you already use."),
+                    ("powerplug.fill", "Choose Is Connected. Allow automatic running if offered."),
+                    ("app.badge", "Choose Plugd’s Charging Screen shortcut if offered. Otherwise add the Show Charging Screen action under Plugd. Save once."),
+                    ("checkmark.seal.fill", "Test with your iPhone unlocked. This opens the full-screen animation; it does not replace the Lock Screen.")]
         case .wallpaper:
             return [("bolt.fill", "Open Shortcuts › Automation › +, pick Charger › Is Connected › Run Immediately."),
                     ("photo.fill", "Add Plugd › Plugged In. Pick a Charging theme if you want a different look."),
@@ -493,38 +497,73 @@ struct AutomationGuide: View {
         }
     }
 
+    @ViewBuilder
+    private func guideSteps(_ t: PlugdTheme) -> some View {
+        ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    Circle().fill(t.accent.opacity(0.15)).frame(width: 40, height: 40)
+                    Image(systemName: s.0).foregroundStyle(t.accent)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Step \(i + 1)").font(.caption.weight(.bold)).foregroundStyle(t.inkSoft)
+                    Text(s.1).font(.body).foregroundStyle(t.ink)
+                }
+            }
+            .card(t, padding: 14)
+        }
+        if kind == .charging {
+            ShortcutsLink()
+                .accessibilityHint("Opens Plugd’s ready-made shortcuts in Shortcuts.")
+        } else {
+            Button {
+                if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
+            } label: { Label("Open Shortcuts", systemImage: "arrow.up.forward.app") }
+                .buttonStyle(PrimaryButtonStyle(theme: t))
+                .padding(.top, 6)
+        }
+    }
+
     var body: some View {
         let t = app.theme
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
-                        HStack(alignment: .top, spacing: 14) {
-                            ZStack {
-                                Circle().fill(t.accent.opacity(0.15)).frame(width: 40, height: 40)
-                                Image(systemName: s.0).foregroundStyle(t.accent)
+                    if kind == .charging {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("No shortcut needed")
+                                .font(.headline).foregroundStyle(t.ink)
+                            Text("Open Plugd while charging to start its timer on your Lock Screen and Dynamic Island, if supported. Leave Live Activity timer on in Charge and allow Live Activities in iOS.")
+                                .foregroundStyle(t.inkSoft)
+                            Button { showChargeNow = true } label: {
+                                Label("Show charging screen now", systemImage: "play.fill")
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Step \(i + 1)").font(.caption.weight(.bold)).foregroundStyle(t.inkSoft)
-                                Text(s.1).font(.body).foregroundStyle(t.ink)
-                            }
+                            .buttonStyle(PrimaryButtonStyle(theme: t))
                         }
                         .card(t, padding: 14)
+
+                        DisclosureGroup("Open automatically when I plug in", isExpanded: $showTriggerSteps) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("Charging Screen is included with Plugd. Only the personal charger trigger is yours to set up; there’s no separate shortcut to build.")
+                                    .foregroundStyle(t.inkSoft)
+                                guideSteps(t)
+                            }
+                            .padding(.top, 8)
+                        }
+                        .card(t, padding: 14)
+                    } else {
+                        guideSteps(t)
                     }
-                    Button {
-                        if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
-                    } label: { Label("Open Shortcuts", systemImage: "arrow.up.forward.app") }
-                        .buttonStyle(PrimaryButtonStyle(theme: t))
-                        .padding(.top, 6)
                 }
                 .padding(20)
             }
             .background(ScreenBackground(theme: t))
-            .navigationTitle(kind == .charging ? "Open on plug-in" : kind == .wallpaper ? "Charging wallpaper" : kind == .shuffle ? "New wallpaper every day" : "Theme schedule")
+            .navigationTitle(kind == .charging ? "Charging setup" : kind == .wallpaper ? "Charging wallpaper" : kind == .shuffle ? "New wallpaper every day" : "Theme schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.large])
+        .fullScreenCover(isPresented: $showChargeNow) { ChargingScreenView().environmentObject(app) }
     }
 }
 

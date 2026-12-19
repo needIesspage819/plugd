@@ -436,12 +436,8 @@ final class IconStore: ObservableObject {
     init() {
         if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
             saved = s
-            // Old default (Apple apps first): swap for the starter mix.
-            if saved.selected == AppCatalog.all.filter({ $0.popular }).prefix(24).map({ $0.id }) { saved.selected = AppCatalog.starter.map { $0.id } }
-        } else {
-            // First run: start from the apps this phone really has.
-            saved.selected = onPhoneIDs()
         }
+        // Start empty on a real phone. A URL handler is not an inventory of installed apps.
         if Snapshot.isOn {
             saved.selected = AppCatalog.starter.map { $0.id }
         }
@@ -452,26 +448,17 @@ final class IconStore: ObservableObject {
 
     func app(_ id: String) -> CatalogApp? { allApps.first { $0.id == id } }
 
-    /// Picked apps that are on this phone. Apps iOS says are missing are skipped, so no dead icons.
+    /// Explicit picks whose launch URL is not known to be unavailable.
     var selectedApps: [CatalogApp] {
         saved.selected.compactMap { app($0) }.filter { Snapshot.isOn || !InstalledApps.isMissing($0) }
     }
 
-    /// Picked apps that aren't on this phone (left out of the icon pack).
+    /// Picks for which iOS reports no available URL handler.
     var missingApps: [CatalogApp] {
         Snapshot.isOn ? [] : saved.selected.compactMap { app($0) }.filter { InstalledApps.isMissing($0) }
     }
 
     func isSelected(_ id: String) -> Bool { saved.selected.contains(id) }
-
-    /// Apps on this phone: starter apps iOS doesn't rule out, plus every other app iOS confirms (Apple apps aside, there are too many).
-    func onPhoneIDs() -> [String] {
-        InstalledApps.refresh()
-        let confirmed = allApps.filter { $0.category != .apple && InstalledApps.check($0) == true }
-        var ids: [String] = []
-        for a in AppCatalog.starter.filter({ InstalledApps.check($0) != false }) + confirmed where !ids.contains(a.id) { ids.append(a.id) }
-        return ids
-    }
 
     /// Picks or unpicks many apps in one save.
     func setPicked(_ ids: [String], _ on: Bool) {

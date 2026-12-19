@@ -52,9 +52,11 @@ struct ApplyOptions: Codable, Equatable {
     var photoIcons: Bool
     var objectLock: Bool
     var autoWall: Bool
+    // nil also covers old saved progress: never infer consent to add Home Screen copies.
+    var includeLaunchers: Bool? = nil
 
     static func fresh(shortcutReady: Bool) -> Self {
-        Self(includeLive: true, photoIcons: true, objectLock: true, autoWall: shortcutReady)
+        Self(includeLive: false, photoIcons: false, objectLock: false, autoWall: shortcutReady)
     }
 
     // Older progress did not record choices. Do only the basic setup on retry.
@@ -110,9 +112,121 @@ struct ApplyProgress: Codable, Equatable {
     }
 }
 
+/// The ordinary setup never creates app launchers or asks for Photos or Shortcuts access by itself.
+/// Apple owns native icon appearance and widget placement; Plugd owns its theme and charging style.
+struct ApplyAllSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let theme: PlugdTheme
+    @State private var guide: HomeGuide?
+    @State private var extras = false
+    @State private var saving = false
+    @State private var saved = false
+    @State private var saveError: String?
+
+    private enum HomeGuide: String, Identifiable {
+        case widgets, advanced
+        var id: Self { self }
+    }
+
+    var body: some View {
+        if Snapshot.screen == "apply-progress" {
+            AdvancedApplySheet(theme: theme)
+        } else {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Active in Plugd", systemImage: "checkmark.circle.fill")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+                            Text(theme.name).font(.largeTitle.bold())
+                                .accessibilityIdentifier("plugd.setup.themeStatus")
+                            Text("Your apps stay where they are and open normally. No shortcut or icon pack is needed.")
+                                .foregroundStyle(theme.inkSoft)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Keep your real app icons").font(.headline)
+                            Text("Hold an empty spot on your Home Screen, then tap Edit → Customize. Pick Tinted or, where available, Clear. This changes existing icons without adding copies.")
+                                .font(.subheadline).foregroundStyle(theme.inkSoft)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Widgets").font(.headline)
+                            Text(SharedStore.group != nil
+                                 ? "Widgets set to follow Plugd refresh with your theme. No need to add them again."
+                                 : "If a widget shows the wrong theme, hold it, tap Edit Widget and select a built-in theme. This install may not share Plugd’s selection.")
+                                .font(.subheadline).foregroundStyle(theme.inkSoft)
+                            Button { guide = .widgets } label: { Label("Add or edit a widget", systemImage: "square.grid.2x2") }
+                                .buttonStyle(SecondaryButtonStyle(theme: theme))
+                                .accessibilityIdentifier("plugd.setup.widgets")
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Wallpaper").font(.headline)
+                            Text(saved
+                                 ? "In Settings → Wallpaper, tap Add New Wallpaper → Photos. Choose the saved picture and confirm."
+                                 : "Save a picture if you want it. Your current wallpaper won’t change.")
+                                .font(.subheadline).foregroundStyle(theme.inkSoft)
+                            Button { Task { await saveWallpaper() } } label: {
+                                Label(saving ? "Saving…" : (saved ? "Saved to Photos" : "Save wallpaper to Photos"),
+                                      systemImage: saved ? "checkmark" : "square.and.arrow.down")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(theme: theme))
+                            .disabled(saving || saved)
+                            .accessibilityIdentifier("plugd.setup.wallpaper")
+                            if let saveError { Text(saveError).font(.footnote).foregroundStyle(theme.ink) }
+                        }
+                        DisclosureGroup(isExpanded: $extras) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Live wallpaper exports and an optional wallpaper shortcut. Icon profiles add separate launchers; they never replace installed apps.")
+                                    .font(.subheadline).foregroundStyle(theme.inkSoft)
+                                Button("Open advanced setup") { guide = .advanced }
+                                    .accessibilityIdentifier("plugd.setup.advanced")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                        } label: {
+                            Text("Advanced options").font(.headline).accessibilityIdentifier("plugd.setup.extras")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                }
+                .background(theme.c0)
+                .foregroundStyle(theme.ink)
+                .tint(theme.accent)
+                .navigationTitle("Home Screen")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }.accessibilityIdentifier("plugd.setup.done")
+                    }
+                }
+                .sheet(item: $guide) { g in
+                    switch g {
+                    case .widgets: WidgetGuideSheet(theme: theme)
+                    case .advanced: AdvancedApplySheet(theme: theme)
+                    }
+                }
+            }
+            .preferredColorScheme(theme.scheme)
+        }
+    }
+
+    @MainActor private func saveWallpaper() async {
+        guard !saving, !saved else { return }
+        saving = true
+        defer { saving = false }
+        saveError = nil
+        do {
+            try await WallpaperMaker.save(WallSpec(themeID: theme.id, style: theme.wallStyle, variant: 0))
+            saved = true
+            Haptics.success()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
 /// One tap prepares the theme, charging screen and Photos; opening the icon installer is a separate choice. Each step Apple
 /// keeps for the user is shown with what to tap and why. Progress survives leaving the app.
-struct ApplyAllSheet: View {
+struct AdvancedApplySheet: View {
     @EnvironmentObject var app: AppState
     @ObservedObject var store = IconStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -140,7 +254,7 @@ struct ApplyAllSheet: View {
     }
 
     private var hasObject: Bool { Cutouts.image(theme, 1) != nil }
-    private var apps: [CatalogApp] { store.selectedApps.isEmpty ? PreviewApps.list : store.selectedApps }
+    private var apps: [CatalogApp] { store.selectedApps }
     /// First step that still needs something.
     private var next: ApplyStep? { ApplyStep.allCases.first { !flow[$0].finished } }
 
@@ -304,7 +418,7 @@ struct ApplyAllSheet: View {
         switch s {
         case .theme: return "Theme and charging screen"
         case .photos: return "Pictures to Photos"
-        case .icons: return "\(apps.count) icons"
+        case .icons: return "Optional launcher copies"
         case .wallpaper: return "Wallpaper"
         case .widgets: return "Widgets"
         }
@@ -321,7 +435,7 @@ struct ApplyAllSheet: View {
             if parts.isEmpty { return "Nothing to save, your shortcut sets the wallpaper." }
             return "Saves \(Self.list(parts)) so you can pick them."
         case .icons:
-            return "Open the installer when you're ready. iOS asks you to review a profile before it adds the icons."
+            return choices.includeLaunchers == true ? "Only for apps you selected. This creates extra icons that may open Safari first." : "Off. Your original icons stay in place."
         case .wallpaper:
             if choices.autoWall { return "Your \"\(AutoSetup.shortcutName)\" shortcut sets Home and Lock Screen, no taps." }
             return "Apple doesn't let apps set your wallpaper, so you pick it from Photos. About 15 seconds."
@@ -383,7 +497,15 @@ struct ApplyAllSheet: View {
             if hasObject {
                 Toggle(isOn: $choices.objectLock) { Label("Also save the floating object Lock Screen", systemImage: "cube.transparent") }
             }
-            if IconPack.hasPhotos(theme) {
+            if !apps.isEmpty {
+                Toggle(isOn: Binding(get: { choices.includeLaunchers == true },
+                                     set: { choices.includeLaunchers = $0 })) {
+                    Label("Also add \(apps.count) extra launcher copies", systemImage: "square.grid.2x2")
+                }
+                Text("These leave the originals in place and may ask to open the app via Safari.")
+                    .font(.footnote).foregroundStyle(t.inkSoft)
+            }
+            if choices.includeLaunchers == true && IconPack.hasPhotos(theme) {
                 Toggle(isOn: $choices.photoIcons) { Label("Use real photo icons", systemImage: "photo.on.rectangle") }
             }
         }
@@ -428,12 +550,13 @@ struct ApplyAllSheet: View {
         case .photos:
             return NextAction(title: "Open Settings", symbol: "gear", run: { openSettings() })
         case .icons:
+            if choices.includeLaunchers != true { return NextAction(title: "Keep original icons", symbol: "checkmark", run: { skip(.icons) }) }
             if flow.installerOpened {
                 return NextAction(title: "I installed the icons", symbol: "checkmark.circle", run: {
                     mark(.icons, .done("You confirmed that you installed the icon profile."))
                 })
             }
-            return NextAction(title: "Open icon installer", symbol: "square.grid.2x2", run: { openInstaller() })
+            return NextAction(title: "Add \(apps.count) launcher copies", symbol: "square.grid.2x2", run: { openInstaller() })
         case .wallpaper:
             return NextAction(title: "My wallpaper is on", symbol: "checkmark.circle", run: {
                 mark(.wallpaper, .done("You confirmed that you set the wallpaper."))
@@ -483,16 +606,19 @@ struct ApplyAllSheet: View {
         resumed = false
         flow.options = choices
         app.apply(theme)
-        if IconPack.hasPhotos(theme) {
+        if choices.includeLaunchers == true && IconPack.hasPhotos(theme) {
             store.saved.style = choices.photoIcons ? .photo : .theme
         }
-        if store.selectedApps.isEmpty { store.setPicked(apps.map(\.id), true) }
         AutoSetup.target(theme)
         mark(.theme, .done("\(theme.name) is active in Plugd. Charging style: \(theme.chargeStyle.label)."))
-        if ProfileServer.isSimulator {
+        if choices.includeLaunchers != true {
+            mark(.icons, .skipped("Your original app icons stay in place."))
+        } else if ProfileServer.isSimulator {
             mark(.icons, .skipped(ProfileServer.simulatorNote))
+        } else if apps.isEmpty {
+            mark(.icons, .skipped("No launchers selected. Your real apps stay unchanged."))
         } else {
-            mark(.icons, .needsYou("Open the icon installer when you're ready to continue in your browser."))
+            mark(.icons, .needsYou("Optional: these are extra launcher icons, not replacements. They may open Safari first."))
         }
         mark(.widgets, .needsYou(Self.widgetsHow(theme)))
         if !choices.autoWall { mark(.wallpaper, .needsYou(Self.wallHow(object: choices.objectLock && hasObject))) }
@@ -595,6 +721,10 @@ struct ApplyAllSheet: View {
     }
 
     private func openInstaller() {
+        guard choices.includeLaunchers == true, !apps.isEmpty else {
+            mark(.icons, .skipped("Your original app icons stay in place."))
+            return
+        }
         if ProfileServer.isSimulator {
             mark(.icons, .skipped(ProfileServer.simulatorNote))
             return

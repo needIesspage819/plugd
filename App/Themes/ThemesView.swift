@@ -675,10 +675,6 @@ struct ThemeDetailView: View {
 
                     HStack(spacing: 10) {
                         Button {
-                            Haptics.success(); app.apply(t); dismiss()
-                        } label: { Label(app.themeID == t.id ? "In use" : "Use in app", systemImage: "checkmark.circle") }
-                            .buttonStyle(SecondaryButtonStyle(theme: t.forcedDark))
-                        Button {
                             Task {
                                 do {
                                     try await WallpaperMaker.save(WallSpec(themeID: t.id, style: t.wallStyle, variant: 0))
@@ -701,11 +697,14 @@ struct ThemeDetailView: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button {
-                Haptics.tap(.medium); applyAll = true
+                Haptics.tap(.medium)
+                if app.themeID != cur.id { app.apply(cur) }
+                applyAll = true
             } label: {
-                Label(ApplyProgress.resume(cur.id) == nil ? "Put on my phone" : "Finish putting it on", systemImage: "wand.and.stars")
+                Label(app.themeID == cur.id ? "Home Screen setup" : "Use this theme", systemImage: "checkmark.circle")
             }
             .buttonStyle(PrimaryButtonStyle(theme: cur.forcedDark, big: true))
+            .accessibilityIdentifier("plugd.theme.apply")
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 6)
             .background(LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         }

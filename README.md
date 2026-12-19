@@ -1,8 +1,8 @@
 # Plugd
 
-Customize your iPhone with matching wallpapers, app icons, widgets, and charging screens. Start with **Signal Coast** for a lantern-lit shoreline or **Kiln Court** for sunlit pottery, or make a theme from your own photos.
+Customize your iPhone with matching wallpapers, widgets, and charging screens. Start with **Signal Coast** for a lantern-lit shoreline or **Kiln Court** for sunlit pottery, or make a theme from your own photos.
 
-**Put on my phone** applies the in-app theme and walks you through the parts iOS requires you to finish yourself, such as setting a wallpaper, placing widgets, or installing an icon profile.
+Pick a theme in Plugd. It can update Plugd widgets already on your phone without a shortcut. Add a widget once through iOS, and set your wallpaper from the image you save. Neither step requires an icon profile.
 
 Works on iOS 26 and newer.
 
@@ -21,13 +21,11 @@ Screenshots in `docs/shots` are taken by the GitHub build on every push.
 
 Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone running iOS 26 or later. You need USB for the first setup; after Wi-Fi sync is configured, Sideloadly can renew a free seven-day install while the computer is on. The IPA does not install directly from Safari.
 
-## Themed icons
+## Keep your real app icons
 
-Every stock theme has its own icon look: real app logos in the theme's material (gold, neon, fairy lights, candy stripes, pixel blocks, comic, ice and more), its own photo widgets and its own home layout.
+To make your existing apps match without duplicates, hold an empty spot on your Home Screen and choose **Edit → Customize → Clear** or **Tinted**. The apps stay in place and open normally. [Apple's Home Screen guide](https://support.apple.com/guide/iphone/customize-apps-and-widgets-on-the-home-screen-iph385473442/ios)
 
-In **Icons**, pick apps and build the pack, then choose **Open icon download**. Allow the download in your browser. Within 8 minutes, go to **Settings > Profile Downloaded**, tap **Install**, and follow the prompts. If the row is missing, reopen the download. [Apple's profile installation guide](https://support.apple.com/en-us/102400) explains the time limit and device restrictions.
-
-The pack adds shortcuts, not replacement apps. Use **Remove from Home Screen**, not **Delete App**, if you want to keep the original in App Library. To remove a previous pack, open **Settings > General > VPN & Device Management**, select its **Plugd** icon profile, and remove that profile. Your apps and their data stay installed.
+The optional **Icons** tab creates separate launchers for only the apps you select. They don't replace the originals, retain their badges, or guarantee a direct launch without a browser prompt. To remove an older pack, open **Settings → General → VPN & Device Management** and remove only the matching **Plugd · [theme] icons** profile. Leave the developer trust entry and your actual apps alone. [Apple's profile guide](https://support.apple.com/guide/iphone/install-or-remove-configuration-profiles-iph6c493b19/ios)
 
 ## Automations (Shortcuts)
 
