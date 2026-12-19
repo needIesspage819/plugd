@@ -1,0 +1,72 @@
+name: Verify and publish existing Plugd iOS 210 draft
+on:
+  push:
+    branches: [release/verify-ios-0-6-94-210]
+permissions:
+  contents: write
+concurrency:
+  group: plugd-ios-release
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PRODUCT: 38cb40ee60d32803c46219696f9db43b629071da
+      TAG: v0.6.94.210
+      DRAFT_ID: '488660008'
+      IPA_ID: '903827778'
+      CHECKSUM_ID: '903827776'
+      IPA_SHA256: f3b696a066bb2fd54e565321c258a1003806d7dee2a750980d40fb91424bcca4
+      CHECKSUM_SHA256: 667ffe20f1f9f48d1d80c2afd08c0c3ef355fd802bafaeed07a23e1bd2fb345c
+      IPA_SIZE: '233871488'
+    steps:
+      - name: Verify exact existing draft bytes before publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = needIesspage819/plugd
+          test "$GITHUB_REF" = refs/heads/release/verify-ios-0-6-94-210
+          export GH_REPO="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents | map(.sha) | join(" ")')" = "$PRODUCT"
+          root="$RUNNER_TEMP/ipa-verification"
+          mkdir "$root"
+          cd "$root"
+          verify_draft() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" > metadata.json
+            python3 - <<'PY'
+          import json, os
+          with open("metadata.json") as f:
+              r = json.load(f)
+          e = os.environ
+          assert r["draft"] is True
+          assert r["tag_name"] == e["TAG"] and r["target_commitish"] == e["PRODUCT"]
+          expected = {"Plugd.ipa": (int(e["IPA_ID"]), int(e["IPA_SIZE"]), e["IPA_SHA256"]),
+                      "Plugd.ipa.sha256": (int(e["CHECKSUM_ID"]), 76, e["CHECKSUM_SHA256"])}
+          assert len(r["assets"]) == len(expected)
+          for a in r["assets"]:
+              asset_id, size, digest = expected.pop(a["name"])
+              assert a["state"] == "uploaded" and a["id"] == asset_id and a["size"] == size and a["digest"] == "sha256:" + digest
+          assert not expected
+          PY
+          }
+          verify_draft
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$IPA_ID" > Plugd.ipa
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$CHECKSUM_ID" > Plugd.ipa.sha256
+          test "$(wc -c < Plugd.ipa | tr -d ' ')" = "$IPA_SIZE"
+          printf '%s  Plugd.ipa\n%s  Plugd.ipa.sha256\n' "$IPA_SHA256" "$CHECKSUM_SHA256" | sha256sum --check -
+          sha256sum --check Plugd.ipa.sha256
+          unzip -tq Plugd.ipa
+          verify_draft
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name' |
+            python3 -c 'import re,sys; assert max([209]+[int(m[1]) for tag in sys.stdin if (m:=re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+\.([0-9]+)",tag.strip()))]) < 210'
+          rc=0
+          git ls-remote --exit-code --refs "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null || rc=$?
+          test "$rc" -eq 2
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" -F draft=false -f make_latest=true \
+            --jq '{draft,tag_name,target_commitish,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$PRODUCT"
