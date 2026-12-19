@@ -163,37 +163,82 @@ struct RootView: View {
 /// Local alerts at 80% and 100%, scheduled from the time-to-full guess.
 @MainActor
 enum ChargeNotifier {
-    private static var asked = false
+    private struct Alert: Sendable {
+        let id: String
+        let title: String
+        let body: String
+        let seconds: TimeInterval
+    }
+
+    private enum Authorization { case notAsked, requesting, finished }
+
+    private static let ids = ["plugd.full", "plugd.80"]
+    private static var authorization = Authorization.notAsked
+    private static var latest: [Alert] = []
+    private static var tail: Task<Void, Never>?
 
     static func schedule(level: Double, minutesToFull: Double?, rate: Double?, full: Bool, eighty: Bool) {
-        let center = UNUserNotificationCenter.current()
         guard full || eighty, let minutes = minutesToFull else { cancel(); return }
-        let needsAsk = !asked
-        asked = true
-        Task {
-            if needsAsk { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
-            center.removePendingNotificationRequests(withIdentifiers: ["plugd.full", "plugd.80"])
-            if full, minutes > 1 {
-                add(center, "plugd.full", "Fully charged", "Your iPhone is at 100%.", minutes * 60)
+        var alerts: [Alert] = []
+        if full, minutes > 1 {
+            alerts.append(Alert(id: "plugd.full", title: "Fully charged", body: "Your iPhone is at 100%.", seconds: minutes * 60))
+        }
+        if eighty, level < 0.8 {
+            let r = max(rate ?? ChargeMath.defaultRate, 0.001)
+            let m = (0.8 - level) / r
+            if m > 1 {
+                alerts.append(Alert(id: "plugd.80", title: "80% charged", body: "Unplug now to go easy on your battery.", seconds: m * 60))
             }
-            if eighty, level < 0.8 {
-                let r = max(rate ?? ChargeMath.defaultRate, 0.001)
-                let m = (0.8 - level) / r
-                if m > 1 { add(center, "plugd.80", "80% charged", "Unplug now to go easy on your battery.", m * 60) }
+        }
+        guard !alerts.isEmpty else { cancel(); return }
+        latest = alerts
+        switch authorization {
+        case .notAsked:
+            authorization = .requesting
+            // The permission dialog may stay open. It must not hold up a later cancel.
+            replace([])
+            Task.detached(priority: .utility) {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                await authorizationFinished()
             }
+        case .requesting:
+            // The completion will reconcile the most recent charging sample or see a cancellation.
+            break
+        case .finished:
+            replace(alerts)
         }
     }
 
     static func cancel() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["plugd.full", "plugd.80"])
+        latest = []
+        replace([])
     }
 
-    private static func add(_ c: UNUserNotificationCenter, _ id: String, _ title: String, _ body: String, _ secs: Double) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        c.add(UNNotificationRequest(identifier: id, content: content,
-                                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(secs, 5), repeats: false)))
+    private static func authorizationFinished() {
+        authorization = .finished
+        if !latest.isEmpty { replace(latest) }
+    }
+
+    private static func replace(_ alerts: [Alert]) {
+        let previous = tail
+        let obsolete = ids.filter { id in !alerts.contains { $0.id == id } }
+        previous?.cancel()
+        // A Task inheriting MainActor still blocks the UI on synchronous framework IPC.
+        tail = Task.detached(priority: .utility) {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            if !obsolete.isEmpty { center.removePendingNotificationRequests(withIdentifiers: obsolete) }
+            for alert in alerts {
+                guard !Task.isCancelled else { return }
+                let content = UNMutableNotificationContent()
+                content.title = alert.title
+                content.body = alert.body
+                content.sound = .default
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(alert.seconds, 5), repeats: false)
+                // The same identifier replaces a pending request; await submission before a newer cancel.
+                try? await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
+            }
+        }
     }
 }
