@@ -195,9 +195,23 @@ final class PlugdNativeSetupTests: XCTestCase {
             if !button.isHittable { app.swipeDown() }
             touch(button)
         }
-        func openCheckpoint() {
+        func openSettings() {
             tab("Home")
             touch(app.buttons["Settings"].firstMatch)
+            XCTAssertTrue(app.buttons["plugd.settings.checkpoint"].firstMatch.waitForExistence(timeout: 15))
+        }
+        func closeSettings(_ phase: String) {
+            let settingsContent = app.buttons["plugd.settings.checkpoint"].firstMatch
+            let close = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark", "Done")).firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 15) && close.isHittable)
+            close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(settingsContent.waitForNonExistence(timeout: 15), "Settings X must dismiss \(phase)")
+            let homeSetup = app.buttons["plugd.home.setup"].firstMatch
+            let homeHittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: homeSetup)
+            XCTAssertEqual(XCTWaiter.wait(for: [homeHittable], timeout: 15), .completed, "Home is interactive after \(phase)")
+        }
+        func openCheckpoint() {
+            openSettings()
             touch(app.buttons["plugd.settings.checkpoint"].firstMatch)
             XCTAssertTrue(app.navigationBars["Setup checkpoint"].waitForExistence(timeout: 20))
         }
@@ -205,14 +219,7 @@ final class PlugdNativeSetupTests: XCTestCase {
             let child = app.navigationBars["Setup checkpoint"].firstMatch
             xDismiss("Setup checkpoint")
             XCTAssertTrue(child.waitForNonExistence(timeout: 12), "Close the checkpoint sheet before dismissing its parent")
-            // Both nested sheets have a Done label. Use the parent X from the measured accessibility tree.
-            let parentClose = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark", "Done")).firstMatch
-            touch(parentClose)
-            if !parentClose.waitForNonExistence(timeout: 8), parentClose.isHittable {
-                parentClose.tap() // UIKit can swallow the first parent tap during nested sheet's dismissal transition.
-            }
-            XCTAssertTrue(parentClose.waitForNonExistence(timeout: 12), "Dismiss Settings before trying to interact with underlying tabs")
-            XCTAssertTrue(app.buttons["plugd.home.setup"].firstMatch.waitForExistence(timeout: 15))
+            closeSettings("after closing Setup checkpoint")
         }
         func homeTheme(_ name: String) {
             tab("Home")
@@ -243,6 +250,9 @@ final class PlugdNativeSetupTests: XCTestCase {
         if welcome.waitForExistence(timeout: 3) { welcome.tap() }
         switchTheme("Black Iris")
         homeTheme("Black Iris")
+        openSettings()
+        closeSettings("without opening a child sheet")
+        shot("05a Settings X returns to interactive Home")
         openCheckpoint()
         let save = app.buttons["plugd.checkpoint.save"].firstMatch
         XCTAssertTrue(save.label.contains("Save checkpoint"), "Use a clean simulator without a previous checkpoint")

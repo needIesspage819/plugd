@@ -155,7 +155,7 @@ struct SettingsView: View {
     /// The theme's art with the app name on it, like the onboarding's first page.
     private func header(_ t: PlugdTheme) -> some View {
         ZStack(alignment: .bottomLeading) {
-            ThemeArt(theme: t)
+            ThemeArt(theme: t).allowsHitTesting(false)
             LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.8), location: 1)],
                            startPoint: .top, endPoint: .bottom)
             HStack(spacing: 16) {

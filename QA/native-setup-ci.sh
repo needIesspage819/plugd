@@ -77,6 +77,12 @@ subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"], check=True, tim
 PY
   printf '%s\n' "$label" > "$udid_dir/expected-model.txt"
   xcrun simctl ui "$dev" content_size large || { cleanup; return 1; }
+  if [[ "${PLUGD_SETTINGS_X_ONLY:-0}" = 1 ]]; then
+    local code=0
+    test_flow "$udid_dir/checkpoint" "$label" testSetupCheckpointRestoreCancelAndPersistence || code=$?
+    cleanup
+    return "$code"
+  fi
   # Separate invocations, so original native entry always gets a pristine install.
   local failed=0
   test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch || failed=1
@@ -110,9 +116,16 @@ PY
 }
 failed=0
 exercise pro-max "$big" 'iPhone 18 Pro Max' || failed=1
+if [[ "${PLUGD_SETTINGS_X_ONLY:-0}" = 1 && -z "$mini" ]]; then
+  failed=1 # The focused gate must verify both exact devices.
+fi
 if [[ -n "$mini" ]]; then
   if exercise mini "$mini" 'iPhone 12 mini'; then
-    printf '%s\n' 'Passed: 12 mini native setup, checkpoint, Create Photo, and charging icon picker.' > "$out/compact-status.txt"
+    if [[ "${PLUGD_SETTINGS_X_ONLY:-0}" = 1 ]]; then
+      printf '%s\n' 'Passed: 12 mini Settings X and checkpoint.' > "$out/compact-status.txt"
+    else
+      printf '%s\n' 'Passed: 12 mini native setup, checkpoint, Create Photo, and charging icon picker.' > "$out/compact-status.txt"
+    fi
   else
     printf '%s\n' 'Failed: one or more 12 mini regressions; inspect device results.' > "$out/compact-status.txt"
     failed=1
