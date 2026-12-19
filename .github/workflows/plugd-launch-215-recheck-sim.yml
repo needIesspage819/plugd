@@ -1,0 +1,40 @@
+name: Plugd .215 focused native recheck (18 Pro Max)
+on:
+  push:
+    branches: [qa/launch-safe-215-recheck]
+permissions:
+  contents: read
+concurrency:
+  group: plugd-native-simulator-215-recheck
+  cancel-in-progress: true
+jobs:
+  native-setup:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Ensure XcodeGen is installed
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Exercise native setup, checkpoint, Create Photo, and charging icon picker
+        run: bash QA/native-setup-ci.sh "$RUNNER_TEMP/native-setup-evidence"
+      - name: Save exact model, per-condition results and screenshot attachments
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plugd-launch-215-recheck-evidence
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/native-setup-evidence/*.txt
+            ${{ runner.temp }}/native-setup-evidence/*.json
+            ${{ runner.temp }}/native-setup-evidence/*.log
+            ${{ runner.temp }}/native-setup-evidence/*/*.txt
+            ${{ runner.temp }}/native-setup-evidence/*/*.json
+            ${{ runner.temp }}/native-setup-evidence/*/*.log
+            ${{ runner.temp }}/native-setup-evidence/*/*/*.json
+            ${{ runner.temp }}/native-setup-evidence/*/*/*.log
+            ${{ runner.temp }}/native-setup-evidence/*/*/captures

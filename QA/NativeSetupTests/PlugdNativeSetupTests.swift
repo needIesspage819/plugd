@@ -102,9 +102,60 @@ final class PlugdNativeSetupTests: XCTestCase {
         shot("04 Black Iris in use after relaunch")
     }
 
+    // Keep shortcut-artwork reachability separate from checkpoint results.
+    @MainActor
+    func testExplicitShortcutArtworkDoesNotOpenSafari() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-plugd.autoCharge", "NO", "-plugd.liveActivity", "NO",
+                               "-plugd.notifyFull", "NO", "-plugd.notify80", "NO"]
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        func reveal(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+            if item.waitForExistence(timeout: 8) && item.isHittable { return }
+            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.67))
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.34))
+            for _ in 0..<4 where !item.isHittable {
+                bottom.press(forDuration: 0.08, thenDragTo: top)
+            }
+            XCTAssertTrue(item.isHittable, "Expected a visible artwork control", file: file, line: line)
+        }
+        app.launch()
+        let welcome = app.buttons["plugd.welcome.apply"].firstMatch
+        if welcome.waitForExistence(timeout: 3) { welcome.tap() }
+        let icons = app.tabBars.buttons["Icons"].firstMatch
+        XCTAssertTrue(icons.waitForExistence(timeout: 12) && icons.isHittable)
+        icons.tap()
+
+        let setup = app.buttons["plugd.icons.appShortcut"].firstMatch
+        XCTAssertTrue(setup.waitForExistence(timeout: 15))
+        XCTAssertFalse(setup.isEnabled, "No artwork may be set up until the user picks an app")
+        // Phone is already in the first Popular row on both sizes; this isn't a search-box test.
+        let phone = app.buttons["plugd.icons.catalog.phone"].firstMatch
+        reveal(phone)
+        phone.tap()
+        reveal(setup)
+        XCTAssertTrue(setup.isEnabled)
+        setup.tap()
+        let guide = app.descendants(matching: .any).matching(identifier: "plugd.shortcuts.guide").firstMatch
+        XCTAssertTrue(guide.waitForExistence(timeout: 15))
+        let saveAndOpen = app.buttons["plugd.shortcuts.saveAndOpen"].firstMatch
+        reveal(saveAndOpen)
+        XCTAssertTrue(saveAndOpen.isEnabled, "One explicit app can be exported")
+        XCTAssertFalse(app.buttons["plugd.icons.advancedWebClips"].firstMatch.isHittable)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Download profile")).firstMatch.isHittable)
+        XCTAssertEqual(app.state, .runningForeground)
+        for external in [safari, shortcuts, settings] { XCTAssertNotEqual(external.state, .runningForeground) }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "07b Explicit Phone artwork without Safari, profile or Shortcuts handoff"
+        shot.lifetime = .keepAlways
+        self.add(shot)
+    }
+
     // This drives the new feature screens, not the separate Apple installer or editor.
     @MainActor
-    func testSetupCheckpointAndOptInAppShortcutArtwork() {
+    func testSetupCheckpointRestoreCancelAndPersistence() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-plugd.autoCharge", "NO", "-plugd.liveActivity", "NO",
@@ -151,8 +202,17 @@ final class PlugdNativeSetupTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Setup checkpoint"].waitForExistence(timeout: 20))
         }
         func closeCheckpoint() {
+            let child = app.navigationBars["Setup checkpoint"].firstMatch
             xDismiss("Setup checkpoint")
-            touch(app.buttons["Done"].firstMatch) // parent Settings close button
+            XCTAssertTrue(child.waitForNonExistence(timeout: 12), "Close the checkpoint sheet before dismissing its parent")
+            // Both nested sheets have a Done label. Use the parent X from the measured accessibility tree.
+            let parentClose = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark", "Done")).firstMatch
+            touch(parentClose)
+            if !parentClose.waitForNonExistence(timeout: 8), parentClose.isHittable {
+                parentClose.tap() // UIKit can swallow the first parent tap during nested sheet's dismissal transition.
+            }
+            XCTAssertTrue(parentClose.waitForNonExistence(timeout: 12), "Dismiss Settings before trying to interact with underlying tabs")
+            XCTAssertTrue(app.buttons["plugd.home.setup"].firstMatch.waitForExistence(timeout: 15))
         }
         func homeTheme(_ name: String) {
             tab("Home")
@@ -239,23 +299,8 @@ final class PlugdNativeSetupTests: XCTestCase {
         app.launch()
         homeTheme("Black Iris")
 
-        tab("Icons")
-        let artwork = app.buttons["plugd.icons.appShortcut"].firstMatch
-        reveal(artwork)
-        XCTAssertFalse(artwork.isEnabled, "Fresh default with no app selected must not start creating a shortcut")
-        let search = app.textFields.firstMatch
-        touch(search)
-        search.typeText("Calculator")
-        touch(app.buttons["plugd.icons.catalog.calculator"].firstMatch)
-        touch(artwork)
-        let guide = named("plugd.shortcuts.guide")
-        XCTAssertTrue(guide.waitForExistence(timeout: 15), "Opt-in artwork guide appears inside Plugd")
-        reveal(app.buttons["plugd.shortcuts.saveAndOpen"].firstMatch)
-        XCTAssertTrue(app.buttons["plugd.shortcuts.saveAndOpen"].firstMatch.isEnabled, "One explicit app can be exported")
-        XCTAssertFalse(app.buttons["plugd.icons.advancedWebClips"].firstMatch.isHittable)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Download profile")).firstMatch.isHittable)
-        noHandoff("Artwork preview itself must not open Shortcuts or Safari")
-        shot("07 Intentional Calculator artwork, not a profile")
+        noHandoff("Checkpoint operations remain in Plugd")
+        shot("07 Restored Black Iris after relaunch")
     }
 
     // This run covers the unsupported/device fallback. It does not call
@@ -328,17 +373,28 @@ final class PlugdNativeSetupTests: XCTestCase {
         // this image with simctl addmedia; no simulator photo permissions are patched.
         let importPhoto = named("plugd.create.photo")
         tap(importPhoto)
-        let photoPredicate = NSPredicate(format: "label BEGINSWITH[c] %@ OR label CONTAINS[c] %@", "Photo,", "qa-create-lantern")
-        let asset = app.descendants(matching: .any).matching(photoPredicate).firstMatch
-        if asset.waitForExistence(timeout: 15) && asset.isHittable {
-            asset.tap()
+        let photos = app.navigationBars["Photos"].firstMatch
+        waitFor(photos, "Wait for Apple’s system picker, not underlying Plugd")
+        // A Photos grid summary is also labeled "Photo, …" but isn't a tappable asset.
+        // This identifier and element type both came from iOS 27.2's actual picker.
+        let candidates = app.images.matching(identifier: "PXGGridLayout-Info")
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Photo,"))
+        let image = candidates.firstMatch // addmedia inserts the fresh QA PNG ahead of simulator stock
+        waitFor(image, "The most recent fixture must be represented by an actual photo image")
+        if image.isHittable {
+            image.tap()
         } else {
-            // UIKit may represent the system Photos grid as cells instead of labeled buttons.
-            // This branch runs only on a new simulator with the QA fixture from addmedia.
-            let grid = app.collectionViews.firstMatch
-            let cell = grid.cells.firstMatch
-            waitFor(cell, "Find an item in the new simulator's system Photos picker")
-            tap(cell)
+            // Browser-like remote accessibility nodes may have a frame without a synthesized hit point.
+            // Use actual element bounds on-screen, never a fixed grid coordinate.
+            let frame = image.frame
+            let screen = app.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            XCTAssertFalse(frame.isEmpty)
+            XCTAssertTrue(screen.contains(center), "The photo must be actually visible")
+            app.coordinate(withNormalizedOffset: CGVector(
+                dx: (center.x - screen.minX) / screen.width,
+                dy: (center.y - screen.minY) / screen.height
+            )).tap()
         }
         let addPhoto = app.navigationBars.buttons["Add"].firstMatch
         if addPhoto.exists && addPhoto.isHittable { addPhoto.tap() }

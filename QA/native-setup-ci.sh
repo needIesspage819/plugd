@@ -81,7 +81,8 @@ PY
   local failed=0
   test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch || failed=1
   test_flow "$udid_dir/charge-picker" "$label" testChargeCardIconPickerPreviewAndPersistence || failed=1
-  test_flow "$udid_dir/checkpoint-and-artwork" "$label" testSetupCheckpointAndOptInAppShortcutArtwork || failed=1
+  test_flow "$udid_dir/checkpoint" "$label" testSetupCheckpointRestoreCancelAndPersistence || failed=1
+  test_flow "$udid_dir/shortcut-artwork" "$label" testExplicitShortcutArtworkDoesNotOpenSafari || failed=1
   # A deterministic original PNG imported into the real Photos library.
   # It is input artwork for the manual route; no model is called or mocked.
   python3 - "$udid_dir/qa-create-lantern.png" <<'PY' || { cleanup; return 1; }
