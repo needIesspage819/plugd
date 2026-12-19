@@ -1,7 +1,7 @@
 name: Plugd charge card and native regression (18 Pro Max)
 on:
   push:
-    branches: [qa/charge-card-214]
+    branches: [qa/charge-card-214-ui-fix]
 permissions:
   contents: read
 concurrency:

@@ -197,15 +197,40 @@ final class PlugdNativeSetupTests: XCTestCase {
         homeTheme("City Neon")
         openCheckpoint()
         let restore = app.buttons["plugd.checkpoint.restore"].firstMatch
+        let confirm = app.buttons["Restore"].firstMatch
         touch(restore)
-        touch(app.buttons["Cancel"].firstMatch)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 12), "Opening Restore must present a confirmation")
+
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists && cancel.isHittable {
+            cancel.tap()
+        } else {
+            // iOS can present confirmationDialog as a popover with no Cancel
+            // button. Its accessibility hierarchy exposes a dismissal region.
+            let dismissal = app.otherElements["PopoverDismissRegion"].firstMatch
+            let popover = app.popovers.firstMatch
+            XCTAssertTrue(dismissal.waitForExistence(timeout: 10) && popover.exists,
+                          "The confirmation needs an accessible cancel affordance")
+            let frame = app.frame
+            let foundY: CGFloat? = [0.8, 0.15, 0.52].first { y in
+                let point = CGPoint(x: frame.midX, y: frame.minY + y * frame.height)
+                return dismissal.frame.contains(point) && !popover.frame.contains(point)
+            }
+            guard let outsideY = foundY else {
+                XCTFail("No visible outside tap target for this confirmation")
+                return
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: outsideY)).tap()
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 12), "Cancel must dismiss the restore confirmation")
         closeCheckpoint()
         homeTheme("City Neon")
         noHandoff("Cancel must not change the current theme or open another app")
 
         openCheckpoint()
         touch(restore)
-        touch(app.buttons["Restore"].firstMatch)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 12), "Restore confirmation must open again after cancellation")
+        touch(confirm)
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         XCTAssertEqual(status.label, "Settings restored.")
         shot("06 Restored checkpoint after explicit confirmation")
