@@ -10,6 +10,7 @@ struct IconsView: View {
     @State private var editing: CatalogApp?
     @State private var showAdd = false
     @State private var showExport = Snapshot.screen == "icons-export"
+    @State private var showAppShortcuts = false
     @State private var setPick: PhotosPickerItem?
     @State private var setPhoto: IdentifiedPhoto?
     @State private var showHome = Snapshot.screen == "icons-home"
@@ -48,6 +49,7 @@ struct IconsView: View {
             }
             .sheet(item: $editing) { app in IconEditSheet(app: app, store: store).environmentObject(state) }
             .sheet(isPresented: $showAdd) { AddAppSheet(store: store).environmentObject(state) }
+            .sheet(isPresented: $showAppShortcuts) { ShortcutIconsSheet(theme: theme) }
             .sheet(isPresented: $showExport) { IconExportSheet(store: store).environmentObject(state) }
             .fullScreenCover(isPresented: $showHome) { IconHomePreview(store: store).environmentObject(state) }
             .sheet(item: $setPhoto) { p in PhotoSetSheet(photo: p.image, store: store, theme: theme) }
@@ -65,12 +67,8 @@ struct IconsView: View {
     }
 
     private var subtitle: String {
-        let n: Int = store.selectedApps.count
-        let gone: Int = store.missingApps.count
-        let plural: String = n == 1 ? "" : "s"
-        var out: String = n == 0 ? "Optional Home Screen launchers" : "\(n) launcher\(plural) · \(style.label) style"
-        if gone > 0 { out += " · \(gone) links unavailable" }
-        return out
+        let n = store.shortcutArtworkApps.count
+        return n == 0 ? "Custom icons for Apple Shortcuts" : "\(n) selected · \(style.label) style"
     }
 
     /// The apps the grid shows right now (search wins over the category).
@@ -80,7 +78,7 @@ struct IconsView: View {
 
     // A live home screen with the picked icons: 8 on the page, 4 in the dock. Tap for every page.
     private var preview: some View {
-        let apps = store.selectedApps
+        let apps = store.shortcutArtworkApps
         let dock = Array(apps.prefix(4))
         let page = Array(apps.dropFirst(4).prefix(8))
         return Button { Haptics.tap(); showHome = true } label: {
@@ -160,6 +158,11 @@ struct IconsView: View {
             Chip(theme: theme, label: "Hide names", symbol: "eye.slash", selected: store.saved.hideLabels) { store.saved.hideLabels.toggle() }
             Spacer()
             Menu {
+                Button { Haptics.tap(.medium); showExport = true } label: {
+                    Label("Advanced: web clip profile", systemImage: "safari")
+                }
+                .disabled(store.selectedApps.isEmpty)
+                .accessibilityIdentifier("plugd.icons.advancedWebClips")
                 PhotosPicker(selection: $setPick, matching: .images) {
                     Label("One photo for all icons", systemImage: "photo.stack")
                 }
@@ -211,7 +214,7 @@ struct IconsView: View {
 
     /// "12 of 30 picked" for the list on screen, with one tap to pick or unpick all of it.
     private var listBar: some View {
-        let ids = visibleApps.filter { !InstalledApps.isMissing($0) }.map { $0.id }
+        let ids = visibleApps.map { $0.id }
         let picked = ids.filter { store.isSelected($0) }.count
         let all = !ids.isEmpty && picked == ids.count
         let name = search.isEmpty ? (category?.rawValue ?? "All apps") : "Results"
@@ -240,14 +243,13 @@ struct IconsView: View {
         return LazyVGrid(columns: columns, spacing: 18) {
             ForEach(apps) { app in
                 let picked = store.isSelected(app.id)
-                let missing = InstalledApps.isMissing(app)
                 Button {
                     Haptics.select()
                     withAnimation(Animation.select(reduceMotion)) { store.toggle(app.id) }
                 } label: {
                     VStack(spacing: 6) {
                         ThemedIcon(app: app, theme: theme, style: style, size: 62, custom: store.photos[app.id], monogram: store.saved.monogram)
-                            .opacity(missing ? 0.3 : (picked ? 1 : 0.55))
+                            .opacity(picked ? 1 : 0.55)
                             .overlay(alignment: .topTrailing) {
                                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 20, weight: .bold))
@@ -255,14 +257,15 @@ struct IconsView: View {
                                     .background(Circle().fill(theme.c0).padding(2))
                                     .offset(x: 6, y: -6)
                             }
-                        Text(missing ? "Link unavailable" : store.label(for: app))
+                        Text(store.label(for: app))
                             .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
-                            .foregroundStyle(theme.ink.opacity(missing ? 0.4 : (picked ? 0.95 : 0.6)))
+                            .foregroundStyle(theme.ink.opacity(picked ? 0.95 : 0.6))
                             .lineLimit(1)
                     }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(picked ? .isSelected : [])
+                .accessibilityIdentifier("plugd.icons.catalog.\(app.id)")
                 .contextMenu {
                     Button { editing = app } label: { Label("Edit icon, name or link", systemImage: "slider.horizontal.3") }
                     if app.category == .custom {
@@ -285,7 +288,7 @@ struct IconsView: View {
     private var tipCard: some View {
         HStack(alignment: .top, spacing: 12) {
             IconBadge(theme: theme, symbol: "hand.tap.fill")
-            Text("Pick only the extra launchers you want. They sit alongside the real apps, not in their place. Press and hold a pick to edit its look or link.")
+            Text("Use an Open App shortcut for an icon that goes right to the app, not Safari. Press and hold an icon to edit its artwork.")
                 .font(.system(size: 14, design: theme.fontDesign))
                 .foregroundStyle(theme.inkSoft)
         }
@@ -295,13 +298,14 @@ struct IconsView: View {
     private var buildBar: some View {
         Button {
             Haptics.tap(.medium)
-            showExport = true
+            showAppShortcuts = true
         } label: {
-            Label(store.selectedApps.isEmpty ? "Choose an app first" : "Review \(IconProfileHelp.count(store.selectedApps.count))", systemImage: "square.grid.3x3.fill")
+            Label(store.shortcutArtworkApps.isEmpty ? "Choose an app first" : "Set up app shortcuts", systemImage: "square.stack.3d.up.fill")
                 .contentTransition(.numericText())
         }
         .buttonStyle(PrimaryButtonStyle(theme: theme))
-        .disabled(store.selectedApps.isEmpty)
+        .disabled(store.shortcutArtworkApps.isEmpty)
+        .accessibilityIdentifier("plugd.icons.appShortcut")
         .padding(.horizontal, 20)
         .padding(.bottom, 10)
     }
@@ -777,7 +781,7 @@ struct IconHomePreview: View {
     var body: some View {
         let theme = state.theme
         let style = store.saved.style ?? theme.iconStyle
-        let apps = store.selectedApps
+        let apps = store.shortcutArtworkApps
         let dock = Array(apps.prefix(4))
         let rest = Array(apps.dropFirst(4))
         let pages: [[CatalogApp]] = stride(from: 0, to: max(rest.count, 1), by: 24).map { Array(rest[$0..<min($0 + 24, rest.count)]) }

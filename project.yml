@@ -54,7 +54,7 @@ targets:
           - Fonts/PlugdMinute.ttf
           - Fonts/PlugdSecond.ttf
         UIApplicationSupportsIndirectInputEvents: true
-        NSPhotoLibraryAddUsageDescription: Plugd saves wallpapers to your Photos.
+        NSPhotoLibraryAddUsageDescription: Plugd saves wallpapers and icon artwork to your Photos.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         LSApplicationQueriesSchemes:

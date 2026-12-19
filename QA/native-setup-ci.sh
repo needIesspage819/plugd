@@ -47,19 +47,12 @@ cleanup() {
   dev=''
 }
 trap cleanup EXIT
-exercise() {
-  local key="$1" dtype="$2" label="$3" udid_dir
-  udid_dir="$out/$key"; mkdir "$udid_dir"
-  dev="$(xcrun simctl create "Plugd QA $key" "$dtype" "$runtime")"
-  python3 - "$dev" <<'PY'
-import subprocess, sys
-subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"], check=True, timeout=630)
-PY
-  printf '%s\n' "$label" > "$udid_dir/expected-model.txt"
-  xcrun simctl ui "$dev" content_size large
+test_flow() {
+  local udid_dir="$1" label="$2" name="$3"
+  mkdir "$udid_dir"
   local code=0
   xcodebuild "${scheme[@]}" -destination "platform=iOS Simulator,id=$dev" -resultBundlePath "$udid_dir/Setup.xcresult" \
-    -only-testing:PlugdNativeSetupTests/PlugdNativeSetupTests/testNativeThemeFromHomeAndDetailSurvivesRelaunch \
+    "-only-testing:PlugdNativeSetupTests/PlugdNativeSetupTests/$name" \
     test-without-building > "$udid_dir/test.log" 2>&1 || code=$?
   if [[ -d "$udid_dir/Setup.xcresult" ]]; then
     xcrun xcresulttool get test-results summary --path "$udid_dir/Setup.xcresult" > "$udid_dir/summary.json"
@@ -73,6 +66,20 @@ assert s.get("passedTests")==1 and not s.get("failedTests") and not s.get("skipp
 dev=[x["device"] for x in s.get("devicesAndConfigurations",[])]
 assert dev and all(d["modelName"]==sys.argv[2] and d["architecture"]=="arm64" and d["osVersion"] in ("27.2","27.2.0") for d in dev),dev
 PY
+}
+exercise() {
+  local key="$1" dtype="$2" label="$3" udid_dir
+  udid_dir="$out/$key"; mkdir "$udid_dir"
+  dev="$(xcrun simctl create "Plugd QA $key" "$dtype" "$runtime")"
+  python3 - "$dev" <<'PY'
+import subprocess, sys
+subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"], check=True, timeout=630)
+PY
+  printf '%s\n' "$label" > "$udid_dir/expected-model.txt"
+  xcrun simctl ui "$dev" content_size large
+  # Separate invocations, so original native entry always gets a pristine install.
+  test_flow "$udid_dir/native" "$label" testNativeThemeFromHomeAndDetailSurvivesRelaunch
+  test_flow "$udid_dir/checkpoint-and-artwork" "$label" testSetupCheckpointAndOptInAppShortcutArtwork
   cleanup
 }
 exercise pro-max "$big" 'iPhone 18 Pro Max'

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var guide: AutomationGuide.Kind?
     @State private var confirmReset = false
+    @State private var showSetupCheckpoint = false
 
     var body: some View {
         let t = app.theme
@@ -24,6 +25,13 @@ struct SettingsView: View {
                                 .accessibilityLabel("Done")
                         }
                         header(t)
+
+                        SettingsCard(theme: t) {
+                            SettingButton(theme: t, title: "Save and restore setup", symbol: "archivebox") {
+                                showSetupCheckpoint = true
+                            }
+                            .accessibilityIdentifier("plugd.settings.checkpoint")
+                        }
 
                         group(t, "Widgets") {
                             VStack(alignment: .leading, spacing: 18) {
@@ -75,9 +83,11 @@ struct SettingsView: View {
 
                         group(t, "Help") {
                             SettingsCard(theme: t) {
-                                help(t, "Icons don't change?", "iOS can't swap real app icons. Plugd makes themed shortcuts that open your apps. Install the pack, then move the real apps to the App Library.")
+                                help(t, "Use real icons without copies", "Hold the Home Screen background and choose Edit → Customize → Clear or Tinted. Your installed apps stay in place and keep their normal behavior.")
                                 SettingDivider(theme: t)
-                                help(t, "A shortcut icon opens Shortcuts first?", "Plugd icons use web clips, which open apps straight away. If one doesn't, check its link in Icons › hold the app › Edit.")
+                                help(t, "Custom art without a Safari detour", "Use Plugd’s icon art with Apple Shortcuts → Open App. Choose the real app, then Add to Home Screen and pick the photo. iOS may show a Shortcuts banner. Optional browser-based profiles work differently.")
+                                SettingDivider(theme: t)
+                                help(t, "Keep your original layout", "Create custom icons on a separate page. In Home Screen edit mode, tap the page dots to hide or show pages without deleting them. Plugd can’t rewind your app positions.")
                                 SettingDivider(theme: t)
                                 help(t, "App stops opening after signing expires?", "If you used Sideloadly, reinstall over Plugd with the same Apple Account and bundle ID. Don’t delete it just to renew; deleting the app can remove local data.")
                             }
@@ -134,6 +144,7 @@ struct SettingsView: View {
             .sheet(item: Binding(get: { guide.map(GuideBox.init) }, set: { guide = $0?.kind })) { box in
                 AutomationGuide(kind: box.kind).environmentObject(app)
             }
+            .sheet(isPresented: $showSetupCheckpoint) { SetupCheckpointView().environmentObject(app) }
             .confirmationDialog("Reset Plugd?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Reset", role: .destructive) { reset() }
             } message: { Text("Your own themes and icon picks are kept.") }

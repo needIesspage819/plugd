@@ -150,16 +150,32 @@ struct WallpaperShortcutSheet: View {
     }
 }
 
-/// Icons that open the real app straight away: Shortcuts "Open App" icons.
+extension IconStore {
+    /// Artwork for Shortcuts does not depend on how (or whether) a Web Clip URL resolves.
+    var shortcutArtworkApps: [CatalogApp] {
+        saved.selected.compactMap { app($0) }
+    }
+}
+
+/// Prepare artwork and open Apple's editor. The user chooses the app and adds the shortcut.
 struct ShortcutIconsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @ObservedObject var store = IconStore.shared
     let theme: PlugdTheme
-    @State private var saved = 0
+    @State private var pickedID = ""
+    @State private var savedIDs: Set<String> = []
     @State private var saving = false
+    @State private var note: String?
     @State private var saveError: String?
     @State private var needsPhotos = false
+
+    private var apps: [CatalogApp] { store.shortcutArtworkApps }
+    private var picked: CatalogApp? { apps.first { $0.id == pickedID } ?? apps.first }
+    private var unsaved: [CatalogApp] { apps.filter { !savedIDs.contains($0.id) } }
+    // Bound one Photos transaction so a very large explicit selection stays usable.
+    private var nextBatch: [CatalogApp] { Array(unsaved.prefix(24)) }
+    private var style: IconStyle { store.saved.style ?? theme.iconStyle }
 
     var body: some View {
         let t = theme
@@ -168,77 +184,147 @@ struct ShortcutIconsSheet: View {
                 t.c0.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Icons with no prompt").font(.system(size: 26, weight: .bold, design: t.fontDesign))
-                        Text("These open the real app right away. No Safari, no \"Open this app?\" box. iOS only shows a small banner for a second.")
-                            .font(.subheadline).foregroundStyle(t.ink.opacity(0.7))
+                        Text("App shortcuts").font(.system(size: 26, weight: .bold, design: t.fontDesign))
+                            .accessibilityIdentifier("plugd.shortcuts.guide")
+                        Text("Use Apple’s Open App action to open the real app instead of a Safari link. iOS may briefly show Shortcuts. Your original icons stay put.")
+                            .font(.subheadline).foregroundStyle(t.ink.opacity(0.75))
 
-                        if store.selectedApps.isEmpty {
-                            Text("No apps picked yet. Pick your apps in the Icons tab, then come back here.")
-                                .font(.footnote).foregroundStyle(t.ink.opacity(0.75))
+                        if let app = picked {
+                            artwork(app)
                         } else {
-                            Button { Task { await saveIcons() } } label: {
-                                if saving {
-                                    ProgressView().tint(t.onAccent)
-                                } else {
-                                    Label(saved > 0 ? "Saved \(saved) icons to Photos" : "Save \(store.selectedApps.count) icons to Photos", systemImage: "square.and.arrow.down.fill")
-                                }
-                            }
-                            .buttonStyle(PrimaryButtonStyle(theme: t))
-                            .disabled(saving)
+                            Text("Pick an icon in the Icons tab first. Nothing has been added to your Home Screen.")
+                                .font(.footnote).foregroundStyle(t.ink.opacity(0.75))
+                        }
+
+                        GuideCard(title: "2. Finish in Shortcuts") {
+                            Step(n: 1, title: "Add the Open App action.", detail: "In the action, tap App and pick \(picked?.name ?? "the app"). Don’t use Open URLs.", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 2, title: "Open Details > Add to Home Screen.", detail: "Tap the preview icon > Choose Photo, pick your Plugd image, then name it and tap Add.", accent: t.accent, onAccent: t.onAccent)
+                            Step(n: 3, title: "Test the new icon.", detail: "If it opens the app, you can hide the original with Remove App > Remove from Home Screen. Do not choose Delete App.", accent: t.accent, onAccent: t.onAccent)
+                        }
+
+                        if let note {
+                            Text(note).font(.footnote).foregroundStyle(t.ink)
                         }
                         if let saveError {
                             Text(saveError).font(.footnote).foregroundStyle(.red)
                         }
                         if needsPhotos {
-                            Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
-                                Label("Open Settings", systemImage: "gear")
+                            Button {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            } label: {
+                                Label("Open Plugd settings", systemImage: "gear")
                             }
                             .buttonStyle(SecondaryButtonStyle(theme: t))
                         }
 
-                        GuideCard(title: "For each app (about 15 seconds each)") {
-                            Step(n: 1, title: "Shortcuts > + > Add Action > Open App.", detail: "Tap App and pick the app.", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 2, title: "Tap the share button > Add to Home Screen.", detail: "", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 3, title: "Tap the small icon > Choose Photo > pick its Plugd icon.", detail: "Type the app's name, tap Add.", accent: t.accent, onAccent: t.onAccent)
-                            Step(n: 4, title: "Move the old app icon to the App Library.", detail: "Hold it > Remove App > Remove from Home Screen. The app stays installed.", accent: t.accent, onAccent: t.onAccent)
-                            Button { openURL(AutoSetup.newShortcut) } label: { Label("Open Shortcuts", systemImage: "square.stack.3d.up.fill") }
-                                .buttonStyle(SecondaryButtonStyle(theme: t))
+                        Text("Repeat for the apps you want. Only you can add the shortcuts and decide where they go.")
+                            .font(.caption).foregroundStyle(t.ink.opacity(0.65))
+                        DisclosureGroup("Remove old Plugd web clips") {
+                            Text(IconProfileHelp.removePack).font(.footnote)
                         }
-
-                        Text("Why not all at once? Only a profile can add many icons in one go, and iOS makes profile icons go through Safari with a prompt. Apple has no way for any app, WallPics included, to add Shortcuts icons for you.")
-                            .font(.caption).foregroundStyle(t.ink.opacity(0.55))
                     }
                     .foregroundStyle(t.ink)
                     .padding(20)
                 }
             }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .disabled(saving)
+                }
+            }
         }
+        .interactiveDismissDisabled(saving)
         .preferredColorScheme(t.scheme)
     }
 
-    private func saveIcons() async {
+    private func artwork(_ app: CatalogApp) -> some View {
+        let t = theme
+        let alreadySaved = savedIDs.contains(app.id)
+        return GuideCard(title: "1. Pick the artwork") {
+            if apps.count > 1 {
+                Picker("App artwork", selection: Binding(get: { picked?.id ?? "" }, set: { pickedID = $0 })) {
+                    ForEach(apps) { a in Text(a.name).tag(a.id) }
+                }
+                .disabled(saving)
+            }
+            HStack(spacing: 12) {
+                ThemedIcon(app: app, theme: t, style: style, size: 54, custom: store.photos[app.id], monogram: store.saved.monogram)
+                    .accessibilityHidden(true)
+                Text(app.name).font(.headline)
+            }
+            Button {
+                if alreadySaved { openEditor() }
+                else { Task { await saveIcons([app], thenOpen: true) } }
+            } label: {
+                Label(saving ? "Saving…" : (alreadySaved ? "Open new shortcut" : "Save icon & open Shortcuts"), systemImage: "square.stack.3d.up.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle(theme: t))
+            .disabled(saving)
+            .accessibilityIdentifier("plugd.shortcuts.saveAndOpen")
+
+            if nextBatch.count > 1 {
+                Button {
+                    Task { await saveIcons(nextBatch, thenOpen: false) }
+                } label: {
+                    Label("Save \(nextBatch.count) icons to Photos", systemImage: "photo.on.rectangle")
+                }
+                .buttonStyle(SecondaryButtonStyle(theme: t))
+                .disabled(saving)
+                .accessibilityIdentifier("plugd.shortcuts.saveAll")
+            }
+        }
+    }
+
+    private func openEditor() {
+        openURL(AutoSetup.newShortcut) { opened in
+            if !opened {
+                saveError = "The icon is in Photos. Open the Shortcuts app and tap + to finish."
+            }
+        }
+    }
+
+    /// Counts saved images only after the Photos transaction actually succeeds.
+    @MainActor
+    private func saveIcons(_ choices: [CatalogApp], thenOpen: Bool) async {
+        guard !saving, !choices.isEmpty else { return }
+        saving = true
+        defer { saving = false }
+        note = nil
         saveError = nil
         needsPhotos = false
+
         var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
         guard status == .authorized || status == .limited else {
             needsPhotos = true
-            saveError = "Plugd can't add to Photos. Turn on Photos for Plugd in Settings (Add Photos Only is enough), then try again."
+            saveError = "Plugd can’t add to Photos. In Settings, allow Plugd to add photos, then try again."
             return
         }
-        saving = true
-        defer { saving = false }
-        let style = store.saved.style ?? theme.iconStyle
-        var n = 0
-        for app in store.selectedApps {
-            guard let data = IconPackBuilder.png(app: app, theme: theme, style: style, custom: store.photos[app.id], monogram: store.saved.monogram),
-                  let img = UIImage(data: data) else { continue }
-            UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil)
-            n += 1
+
+        let photos = choices.compactMap { app in
+            IconPackBuilder.png(app: app, theme: theme, style: style, custom: store.photos[app.id], monogram: store.saved.monogram)
         }
-        saved = n
-        if n == 0 { saveError = "Couldn't make the icons. Try again." } else { Haptics.success() }
+        guard photos.count == choices.count else {
+            saveError = "Couldn’t make all the chosen icons. Try saving one icon at a time."
+            return
+        }
+
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                for data in photos {
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+                }
+            }
+        } catch {
+            saveError = "Photos didn’t save the icons. Check access and available storage, then try again."
+            return
+        }
+
+        savedIDs.formUnion(choices.map(\.id))
+        note = choices.count == 1 ? "Saved \(choices[0].name)’s icon to Photos." : "Saved \(choices.count) icon photos."
+        Haptics.success()
+        if thenOpen { openEditor() }
     }
 }
 

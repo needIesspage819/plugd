@@ -25,7 +25,15 @@ Use [Sideloadly](https://sideloadly.io/) on your PC and connect an iPhone runnin
 
 To make your existing apps match without duplicates, hold an empty spot on your Home Screen and choose **Edit → Customize → Clear** or **Tinted**. The apps stay in place and open normally. [Apple's Home Screen guide](https://support.apple.com/guide/iphone/customize-apps-and-widgets-on-the-home-screen-iph385473442/ios)
 
-The optional **Icons** tab creates separate launchers for only the apps you select. They don't replace the originals, retain their badges, or guarantee a direct launch without a browser prompt. To remove an older pack, open **Settings → General → VPN & Device Management** and remove only the matching **Plugd · [theme] icons** profile. Leave the developer trust entry and your actual apps alone. [Apple's profile guide](https://support.apple.com/guide/iphone/install-or-remove-configuration-profiles-iph6c493b19/ios)
+For custom artwork without Safari, export a selected image in **Icons**, then in Apple Shortcuts add **Open App** and pick the installed app. Choose **Add to Home Screen** and use the exported image. This is a separate shortcut, not a replacement for the app icon; it does not carry the original app badge. iOS may show a shortcut banner. [Apple’s shortcut icon guide](https://support.apple.com/guide/shortcuts/apd735880972/ios)
+
+Optional browser-based icon profiles add separate launchers and may show a browser prompt. To remove an older pack, open **Settings → General → VPN & Device Management** and remove only the matching **Plugd · [theme] icons** profile. Leave the developer trust entry and your actual apps alone. [Apple's profile guide](https://support.apple.com/guide/iphone/install-or-remove-configuration-profiles-iph6c493b19/ios)
+
+## Keep a way back
+
+Experiment on a separate page. Hide, rather than delete, your original page using the page dots, so unchecking or checking the page does not move its apps. If you hide just one original icon, choose **Remove App → Remove from Home Screen**, not **Delete App**. [Apple's Home Screen and App Library guide](https://support.apple.com/en-us/108324)
+
+An in-app checkpoint saves Plugd choices, not iOS icon positions, widgets, shortcuts, or wallpaper. Keep your original page to preserve its positions. [Apple's device backup](https://support.apple.com/en-us/108770) includes the layout, but a full restore is not a theme switch.
 
 ## Automations (Shortcuts)
 
